@@ -1,13 +1,16 @@
 {
   "name": "seo-starter-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Local-first multi-site SEO/GEO dashboard, GSC question_queries extractor, optional read-only business cockpit plugin, 6 Agent Skills, and optional local stdio MCP.",
+  "description": "Local-first multi-site SEO/GEO workbench: GSC/GA4 snapshots, cookieless analytics collector, AI crawler monitor, 6 Agent Skills and an optional local stdio MCP.",
   "scripts": {
     "fetch": "node src/fetch-all.mjs",
     "indexnow": "node src/indexnow.mjs",
     "mcp": "node src/mcp-server.mjs",
-    "serve": "npx serve -l 4321 ."
+    "serve": "npx serve -l 4321 .",
+    "test": "node --test test/*.test.mjs",
+    "collector:dev": "cd collector && npx wrangler dev",
+    "collector:deploy": "cd collector && npx wrangler deploy"
   },
   "engines": { "node": ">=20.0.0" }
 }

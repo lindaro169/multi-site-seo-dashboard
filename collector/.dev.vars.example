@@ -1,0 +1,8 @@
+# 复制为 .dev.vars 后填写（只用于本地 wrangler dev 和部署前 source，严禁提交）
+# 三个都用随机长字符串，例如：openssl rand -hex 32
+INGEST_SECRET=
+STATS_TOKEN=
+HASH_SECRET=
+# 部署用
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_ACCOUNT_ID=
