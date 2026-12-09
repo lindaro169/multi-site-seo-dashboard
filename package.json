@@ -10,7 +10,10 @@
     "serve": "npx serve -l 4321 .",
     "test": "node --test test/*.test.mjs",
     "collector:dev": "cd collector && npx wrangler dev",
-    "collector:deploy": "cd collector && npx wrangler deploy"
+    "collector:deploy": "cd collector && npx wrangler deploy",
+    "competitor-gap": "node src/competitor-gap.mjs"
   },
-  "engines": { "node": ">=20.0.0" }
+  "engines": {
+    "node": ">=20.12.0"
+  }
 }
