@@ -1,0 +1,21 @@
+<!-- 贴进公共布局（如 Layout.astro）的 </body> 前，把 example.com 换成正式域名。
+     不写 Cookie；只在正式域名上发送；跳过后台和带敏感参数的链接；
+     自己人访问一次 ?internal=1 即不再计数（?internal=0 恢复），这个开关存在本机 localStorage。 -->
+<script>
+(function () {
+  var DOMAIN = 'example.com';
+  var h = location.hostname.replace(/^www\./, '');
+  if (h !== DOMAIN) return;
+  var q = new URLSearchParams(location.search);
+  try {
+    if (q.get('internal') === '1') localStorage.setItem('seo_kit_internal', '1');
+    if (q.get('internal') === '0') localStorage.removeItem('seo_kit_internal');
+    if (localStorage.getItem('seo_kit_internal') === '1') return;
+  } catch (e) {}
+  if (/^\/(admin|share)(\/|$)/.test(location.pathname)) return;
+  if (/(^|[?&])(otp|token|email|code)=/i.test(location.search)) return;
+  var data = JSON.stringify({ p: location.pathname, r: document.referrer, u: q.get('utm_source') || '', s: screen.width + 'x' + screen.height });
+  if (navigator.sendBeacon) navigator.sendBeacon('/s/t', new Blob([data], { type: 'application/json' }));
+  else fetch('/s/t', { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'application/json' } });
+})();
+</script>
