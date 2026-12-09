@@ -1,0 +1,12 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "seo-kit-collector",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-27",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "seo-kit-analytics", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
+  ],
+  // 每天 03:17 UTC 清理 90 天前的数据
+  "triggers": { "crons": ["17 3 * * *"] }
+}
