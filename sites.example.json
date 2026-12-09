@@ -1,0 +1,15 @@
+[
+  {
+    "id": "main-site",
+    "domain": "example.com",
+    "type": "b2b",
+    "gscSiteUrl": "sc-domain:example.com",
+    "cfZoneId": "",
+    "clarityTokenEnv": "CLARITY_TOKEN_SITE_1",
+    "indexNowKey": "",
+    "brandTerms": ["example", "examplebrand"],
+    "internalMetricsUrl": "",
+    "internalMetricsTokenEnv": "METRICS_TOKEN_SITE_1",
+    "adminUrl": ""
+  }
+]
