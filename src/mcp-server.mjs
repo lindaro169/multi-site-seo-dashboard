@@ -19,6 +19,11 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { domain: { type: 'string' }, limit: { type: 'number' } } },
   },
   {
+    name: 'get_cookieless_stats',
+    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, top landing pages, countries and fake traffic alerts.',
+    inputSchema: { type: 'object', properties: { site_id: { type: 'string' } } },
+  },
+  {
     name: 'get_top_ai_crawled_pages',
     description: 'Return 7-day AI search crawler hits and top crawled URLs per site.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
@@ -34,10 +39,16 @@ function handleTool(name, args = {}) {
   if (name === 'get_question_gaps') {
     return filterByDomain(readJson('question-gaps.json')).slice(0, args.limit || 25);
   }
+  if (name === 'get_cookieless_stats') {
+    const stats = readJson('cookieless-stats.json');
+    const sites = Array.isArray(stats?.sites) ? stats.sites : [];
+    return args.site_id ? sites.filter((s) => s.site_id === args.site_id) : sites;
+  }
   if (name === 'get_top_ai_crawled_pages') {
     return filterByDomain(readJson('overview.json')).map((s) => ({
       domain: s.domain,
       aiSearchBotHits7d: s.aiSearchBotHits7d,
+      aiReferralVisitors7d: s.aiReferralVisitors7d,
       topAiCrawledPages: s.topAiCrawledPages,
     }));
   }
@@ -54,7 +65,7 @@ rl.on('line', (line) => {
   try {
     let result;
     if (method === 'initialize') {
-      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'seo-starter-kit-local', version: '1.0.0' } };
+      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'seo-starter-kit-local', version: '1.1.0' } };
     } else if (method === 'tools/list') {
       result = { tools: TOOLS };
     } else if (method === 'tools/call') {

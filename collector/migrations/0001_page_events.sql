@@ -1,4 +1,5 @@
 -- 免 Cookie 访客统计：一行一次页面访问。不存 IP、不存完整 UA、不存查询参数。
+-- 只建一个索引：D1 每多一个索引，每次插入就多算一行写入（免费版每天 10 万行写入）。
 CREATE TABLE IF NOT EXISTS page_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   site_id TEXT NOT NULL,
@@ -14,4 +15,3 @@ CREATE TABLE IF NOT EXISTS page_events (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_page_events_day_site ON page_events (day, site_id);
-CREATE INDEX IF NOT EXISTS idx_page_events_site_visitor ON page_events (site_id, day, visitor_hash);
