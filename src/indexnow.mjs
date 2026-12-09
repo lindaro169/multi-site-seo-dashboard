@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 
+try { process.loadEnvFile('.env'); } catch { /* 没有 .env */ }
+
 const urls = process.argv.slice(2);
 if (!urls.length) {
   console.error('Usage: node src/indexnow.mjs <url1> [url2...]');

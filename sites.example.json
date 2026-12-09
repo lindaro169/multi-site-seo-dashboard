@@ -4,10 +4,14 @@
     "domain": "example.com",
     "type": "b2b",
     "gscSiteUrl": "sc-domain:example.com",
+    "ga4PropertyId": "",
     "cfZoneId": "",
     "clarityTokenEnv": "CLARITY_TOKEN_SITE_1",
     "indexNowKey": "",
-    "brandTerms": ["example", "examplebrand"],
+    "brandTerms": [
+      "example",
+      "examplebrand"
+    ],
     "internalMetricsUrl": "",
     "internalMetricsTokenEnv": "METRICS_TOKEN_SITE_1",
     "adminUrl": ""
