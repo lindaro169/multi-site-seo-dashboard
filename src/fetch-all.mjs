@@ -107,8 +107,7 @@ async function main() {
       (s) =>
         `- **${s.domain}**: 8-20 seeds=${s.strikingDistanceCount}, low-CTR=${s.lowCtrCount}, decay=${s.decayCount}, questions=${s.questionQueriesCount}, AI-search-bots(7d)=${s.aiSearchBotHits7d ?? 'N/A'}`
     ),
-  ].join('
-');
+  ].join('\n');
   fs.writeFileSync(path.join(DATA_DIR, 'digest.md'), digest);
   console.log(`Updated ${overview.length} site(s) in data/latest/`);
 }

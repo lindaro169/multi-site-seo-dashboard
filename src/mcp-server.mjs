@@ -63,10 +63,8 @@ rl.on('line', (line) => {
     } else {
       result = {};
     }
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '
-');
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
   } catch (err) {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } }) + '
-');
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } }) + '\n');
   }
 });

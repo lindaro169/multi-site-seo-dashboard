@@ -1,0 +1,10 @@
+node_modules/
+.env
+.dev.vars
+sites.json
+data/
+.wrangler/
+collector/.wrangler/
+*.local.json
+service-account*.json
+.DS_Store
