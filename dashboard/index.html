@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Multi-Site SEO & GEO Workbench</title>
+  <style>
+    body { margin: 0; font-family: Inter, -apple-system, sans-serif; background: #FAFAFA; color: #18181B; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    .sub { color: #71717A; font-size: 13px; margin-bottom: 24px; }
+    .card { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #E4E4E7; }
+    th { color: #71717A; font-weight: 600; font-size: 12px; }
+    code { font-family: "JetBrains Mono", monospace; font-size: 12px; background: #F4F4F5; padding: 2px 6px; border-radius: 4px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Local Multi-Site SEO & GEO Workbench</h1>
+    <div class="sub">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
+    <div id="cockpit-card" class="card hidden">
+      <strong>Read-Only Business Cockpit (Optional Plugin)</strong>
+      <table id="cockpit"><thead><tr><th>Site</th><th>Type</th><th>Today Revenue</th><th>Upstream Cost</th><th>Orders/Leads</th><th>Failed 24h</th><th>Admin</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <strong>Sites Overview</strong>
+      <table id="overview"><thead><tr><th>Domain</th><th>8–20 Seeds</th><th>Low CTR</th><th>90d Decay</th><th>Question Queries</th><th>7d AI Search Bots</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <strong>Top Question Queries (for FAQ & Schema Rewrite)</strong>
+      <table id="questions"><thead><tr><th>Domain</th><th>Query</th><th>Type</th><th>Impressions</th><th>Pos</th><th>Page</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <script>
+    async function load() {
+      const [ov, qs, biz] = await Promise.all([
+        fetch('../data/latest/overview.json').then(r => r.json()).catch(() => []),
+        fetch('../data/latest/question-gaps.json').then(r => r.json()).catch(() => []),
+        fetch('../data/latest/business-cockpit.json').then(r => r.json()).catch(() => []),
+      ]);
+      if (Array.isArray(biz) && biz.length > 0) {
+        document.getElementById('cockpit-card').classList.remove('hidden');
+        document.querySelector('#cockpit tbody').innerHTML = biz.map(b =>
+          `<tr><td><code>${b.site}</code></td><td>${b.type}</td><td>${b.revenue_usd_today ?? '—'}</td><td>${b.upstream_cost_usd_today ?? '—'}</td><td>${b.orders_or_leads_today ?? '—'}</td><td>${b.failed_jobs_24h ?? 0}</td><td>${b.admin_url ? `<a href="${b.admin_url}" target="_blank">Open /admin</a>` : '—'}</td></tr>`
+        ).join('');
+      }
+      document.querySelector('#overview tbody').innerHTML = ov.map(s =>
+        `<tr><td><code>${s.domain}</code></td><td>${s.strikingDistanceCount}</td><td>${s.lowCtrCount}</td><td>${s.decayCount}</td><td>${s.questionQueriesCount}</td><td>${s.aiSearchBotHits7d ?? 'N/A'}</td></tr>`
+      ).join('') || '<tr><td colspan="6">Run npm run fetch to populate data/latest/overview.json</td></tr>';
+      document.querySelector('#questions tbody').innerHTML = qs.slice(0, 20).map(q =>
+        `<tr><td><code>${q.domain}</code></td><td>${q.query}</td><td>${q.type}</td><td>${q.impressions}</td><td>${q.position}</td><td>${q.page}</td></tr>`
+      ).join('') || '<tr><td colspan="6">No question queries yet.</td></tr>';
+    }
+    load();
+  </script>
+</body>
+</html>

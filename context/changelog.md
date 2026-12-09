@@ -1,0 +1,2 @@
+# Site Optimization Changelog
+
