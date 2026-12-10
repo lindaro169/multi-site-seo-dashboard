@@ -14,6 +14,43 @@ const AI_SOURCES = [
 const SEARCH_ENGINES = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|yandex\.[a-z.]+|baidu\.com|search\.yahoo\.com|ecosia\.org|naver\.com|so\.com|sogou\.com)$/i;
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.co|facebook\.com|instagram\.com|linkedin\.com|lnkd\.in|reddit\.com|youtube\.com|tiktok\.com|pinterest\.com|xiaohongshu\.com|weibo\.com|v2ex\.com|news\.ycombinator\.com)$/i;
 
+// 机房/云服务器网络：真人很少从这里上网，刷量和采集脚本几乎都跑在这里。
+// 以网络编号（ASN）为准，名称只作补充。
+const DATACENTER_ASNS = new Set([
+  16509, 14618, // Amazon AWS
+  15169, 396982, // Google / Google Cloud
+  8075, // Microsoft Azure
+  14061, // DigitalOcean
+  63949, // Linode (Akamai Connected Cloud)
+  24940, 213230, // Hetzner
+  16276, // OVH
+  20473, // Vultr (Choopa)
+  51167, // Contabo
+  12876, // Scaleway
+  31898, // Oracle Cloud
+  45102, 37963, // Alibaba Cloud
+  132203, 45090, // Tencent Cloud
+  60781, 28753, // Leaseweb
+  9009, // M247
+  60068, 212238, // DataCamp / CDN77
+  47583, // Hostinger
+  8560, // IONOS
+  36352, // ColoCrossing
+  53667, // FranTech / BuyVM
+  8100, // QuadraNet
+  40021, // Contabo US
+  136907, // Huawei Cloud
+]);
+const DATACENTER_NAME = /\b(hosting|vps|dedicated|data ?cent(er|re)|colocation|servers?)\b/i;
+// 这些网络背后是真人：iCloud 私人中继（Akamai 36183、Cloudflare、Fastly）和 Cloudflare WARP
+const CONSUMER_RELAY_ASNS = new Set([13335, 36183, 54113, 209242]);
+
+export function isDatacenterNetwork(asn, asOrg = '') {
+  const n = Number(asn) || 0;
+  if (!n || CONSUMER_RELAY_ASNS.has(n)) return false;
+  return DATACENTER_ASNS.has(n) || DATACENTER_NAME.test(asOrg);
+}
+
 // 爬虫和无头浏览器不计入访客
 const BOT_UA = /bot|crawler|spider|crawling|slurp|headless|phantomjs|puppeteer|playwright|lighthouse|python-requests|curl\/|wget\/|go-http-client|axios\/|node-fetch/i;
 
@@ -104,7 +141,7 @@ export function constantTimeEqual(a = '', b = '') {
 /**
  * 把收到的一条访问整理成要入库的一行；返回 null 表示不记录（爬虫、缺字段）。
  */
-export async function buildEvent({ body, siteId, ip, ua, country, secret, siteHost, now = Date.now() }) {
+export async function buildEvent({ body, siteId, ip, ua, country, asn, asOrg, secret, siteHost, now = Date.now() }) {
   if (!siteId || !/^[a-z0-9][a-z0-9-]{0,39}$/i.test(siteId)) return null;
   if (isBotUserAgent(ua)) return null;
   const day = utcDay(now);
@@ -118,6 +155,9 @@ export async function buildEvent({ body, siteId, ip, ua, country, secret, siteHo
     referrer_host: src.host.slice(0, 100),
     is_ai_source: src.isAi ? 1 : 0,
     country: /^[A-Z]{2}$/.test(country || '') ? country : '',
+    asn: Number.isInteger(Number(asn)) && Number(asn) > 0 ? Number(asn) : 0,
+    as_org: String(asOrg || '').slice(0, 60),
+    is_datacenter: isDatacenterNetwork(asn, asOrg) ? 1 : 0,
     os_browser: osBrowser(ua),
     screen: cleanScreen(body?.s),
     created_at: Math.floor(now / 1000),
@@ -132,8 +172,9 @@ const LEGAL_PATHS = /^\/(privacy|terms|privacy-policy|terms-of-service|legal)(\/
  * 1. Linux + Chrome + 1920x1080 占比过高：服务器上跑的无头浏览器最常见的默认配置
  * 2. 法律页（/privacy、/terms）浏览占比过高：真人很少看，刷量脚本常拿它们凑数
  * 3. 某个外部来源的访问大多来自上面那个指纹：典型的伪造 Referer 刷量
+ * 4. 来自机房/云服务器网络的访问占比过高：真人很少从机房上网
  */
-export function detectFakeTraffic({ total, fingerprintCount, legalCount, referrers = [] }, { minEvents = 30 } = {}) {
+export function detectFakeTraffic({ total, fingerprintCount, legalCount, referrers = [], datacenterCount = 0, datacenterNetworks = [] }, { minEvents = 30 } = {}) {
   const alerts = [];
   if (total < minEvents) return alerts;
   const fpShare = fingerprintCount / total;
@@ -148,6 +189,14 @@ export function detectFakeTraffic({ total, fingerprintCount, legalCount, referre
     if (r.views >= Math.max(10, total * 0.1) && r.fingerprintViews / r.views >= 0.8) {
       alerts.push({ type: 'suspicious_referrer', host: r.host, share: round(r.views / total), message: `Referrer ${r.host}: ${pct(r.fingerprintViews / r.views)} of its views share the headless fingerprint` });
     }
+  }
+  const dcShare = datacenterCount / total;
+  if (dcShare >= 0.25) {
+    const names = datacenterNetworks.slice(0, 3).map((n) => `${n.as_org || 'AS' + n.asn} (AS${n.asn})`).join(', ');
+    alerts.push({
+      type: 'datacenter_traffic', share: round(dcShare), networks: datacenterNetworks.slice(0, 5),
+      message: `${pct(dcShare)} of views come from cloud/datacenter networks${names ? `: ${names}` : ''}`,
+    });
   }
   return alerts;
 }

@@ -7,10 +7,13 @@ import { onRequestPost } from '../snippets/pages-functions/functions/s/t.js';
 const env = { SITE_ID: 'main-site', SITE_DOMAIN: 'example.com', COLLECTOR_INGEST_SECRET: 'sec', COLLECTOR_URL: 'https://c.example.workers.dev' };
 
 function req(url, body = '{"p":"/"}') {
-  return new Request(url, {
+  const r = new Request(url, {
     method: 'POST', body,
     headers: { 'CF-Connecting-IP': '1.2.3.4', 'User-Agent': 'UA', 'CF-IPCountry': 'DE' },
   });
+  // Cloudflare 运行时会在 request.cf 上提供访客网络信息
+  Object.defineProperty(r, 'cf', { value: { asn: 14061, asOrganization: 'DIGITALOCEAN-ASN' } });
+  return r;
 }
 
 test('/s/t：正式域名把访问连同 IP/UA/国家转发给收数服务', async () => {
@@ -24,6 +27,8 @@ test('/s/t：正式域名把访问连同 IP/UA/国家转发给收数服务', asy
   assert.equal(h['X-Client-IP'], '1.2.3.4');
   assert.equal(h['X-Client-Country'], 'DE');
   assert.equal(h['X-Site-Id'], 'main-site');
+  assert.equal(h['X-Client-ASN'], '14061');
+  assert.equal(h['X-Client-AS-Org'], 'DIGITALOCEAN-ASN');
 });
 
 test('/s/t：本地和预览域名不转发', async () => {
