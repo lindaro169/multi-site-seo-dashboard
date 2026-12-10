@@ -11,7 +11,7 @@ Everything runs on your machine and writes plain JSON/Markdown snapshots. There 
 | Search Console | 90-day vs previous 90-day comparison per page × query: rank 8-20 opportunities, high-impression low-CTR pages, decaying pages, question queries for FAQ/Schema | Google Search Console API (service account) or a manual export |
 | GA4 | 7-day sessions, active users, engagement rate, key events, top 10 landing pages | Google Analytics Data API (same service account) |
 | AI crawlers | 7-day hits from AI search, AI training, search engine and SEO bots; top pages crawled by AI search bots; 4xx/5xx count | Cloudflare GraphQL Analytics (read-only token) |
-| Cookieless analytics | PV/UV, visitors referred by AI assistants, top landing pages, countries, fake traffic alerts | Your own collector Worker + D1 (see below) |
+| Cookieless analytics | PV/UV, visitors referred by AI assistants, top landing pages, countries, datacenter traffic share, fake traffic alerts | Your own collector Worker + D1 (see below) |
 | Behaviour | Clarity live insights status | Microsoft Clarity Data Export API |
 | Indexing | IndexNow push to Bing/Yandex + Google inspect links | IndexNow |
 | Competitor keywords (paid, optional) | Keywords competitors rank for that your site has no impressions for | [AgentAPI](https://agentapi.ai) `/v1/seo/bulk-data`, about $0.05 per competitor |
@@ -52,7 +52,7 @@ A small Cloudflare Worker + D1 database that you deploy once and share across al
 - No cookies, no stored IP addresses, no full user agents, no query strings, no cross-site tracking.
 - Visitors are counted with a daily salted hash of IP + user agent + site; the hash changes every day and cannot be reversed without your secret.
 - Visits from ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek and Grok are detected from the referrer **or** `utm_source`, so AI traffic without a referrer is not lost in Direct.
-- Fake traffic alerts: a high share of Linux + Chrome + 1920×1080 (typical headless browsers), a spike on `/privacy` or `/terms`, and referrers whose visits mostly share that fingerprint.
+- Fake traffic alerts: a high share of visits from cloud/datacenter networks (AWS, Google Cloud, DigitalOcean, Hetzner, OVH...; detected from the network number Cloudflare provides, not the IP), a high share of Linux + Chrome + 1920×1080 (typical headless browsers), a spike on `/privacy` or `/terms`, and referrers whose visits mostly share that fingerprint. iCloud Private Relay and Cloudflare WARP users are not counted as datacenter traffic. Alerts are signals to look closer, not proof: residential-proxy bots are not detected, and some VPN users may be flagged.
 - Known bots are not counted. Data older than 90 days is deleted daily.
 
 Free plan budget: D1 allows 100,000 rows written per day and each page view writes 2 (the row plus its index), so about 50,000 page views per day across all your sites. Workers allows 100,000 requests per day per account; each page view uses 2 (your site's `/s/t` and the collector), plus any requests your sites already run on Workers. Past that, Cloudflare's $5/month plan raises both limits.
@@ -62,7 +62,7 @@ Free plan budget: D1 allows 100,000 rows written per day and each page view writ
 ```bash
 cd collector
 npx wrangler d1 create seo-kit-analytics           # copy database_id into collector/wrangler.jsonc
-npx wrangler d1 migrations apply seo-kit-analytics --remote
+npx wrangler d1 migrations apply seo-kit-analytics --remote   # run again after every update
 openssl rand -hex 32 | npx wrangler secret put INGEST_SECRET
 openssl rand -hex 32 | npx wrangler secret put HASH_SECRET
 npx wrangler secret put STATS_TOKEN                # choose a long random value and keep it for .env

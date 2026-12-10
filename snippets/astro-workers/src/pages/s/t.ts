@@ -7,6 +7,7 @@ export const prerender = false;
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const env = (locals as any).runtime.env;
+  const cf = (locals as any).runtime.cf ?? (request as any).cf;
   const host = new URL(request.url).hostname.replace(/^www\./, '');
   if (!env.SITE_DOMAIN || host !== env.SITE_DOMAIN) return Response.json({ disabled: true });
   const init: RequestInit = {
@@ -20,6 +21,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
       'X-Client-IP': request.headers.get('CF-Connecting-IP') || '',
       'X-Client-UA': request.headers.get('User-Agent') || '',
       'X-Client-Country': request.headers.get('CF-IPCountry') || '',
+      // Cloudflare 免费提供的访客网络（运营商/机房），不是 IP
+      'X-Client-ASN': String(cf?.asn ?? ''),
+      'X-Client-AS-Org': String(cf?.asOrganization ?? '').slice(0, 60),
     },
   };
   const send = env.COLLECTOR ? env.COLLECTOR.fetch('https://collector/ingest', init) : fetch(`${env.COLLECTOR_URL}/ingest`, init);

@@ -34,7 +34,7 @@
     </div>
     <div id="cookieless-card" class="card hidden">
       <strong>Cookieless Analytics (7 days)</strong>
-      <table id="cookieless"><thead><tr><th>Site</th><th>PV / UV</th><th>AI Referral Visitors</th><th>Fake Traffic</th><th>Top Landing Pages</th><th>Top Countries</th></tr></thead><tbody></tbody></table>
+      <table id="cookieless"><thead><tr><th>Site</th><th>PV / UV</th><th>Datacenter</th><th>AI Referral Visitors</th><th>Fake Traffic</th><th>Top Landing Pages</th><th>Top Countries</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="card">
       <strong>Top Question Queries (for FAQ & Schema Rewrite)</strong>
@@ -72,11 +72,11 @@
             : '<span class="ok">● clean</span>';
           const pages = (s.top_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const countries = (s.top_countries || []).map((c) => `${esc(c.country)} ${esc(c.visitors)}`).join(', ');
-          return `<tr><td><code>${esc(s.site_id)}</code></td><td>${esc(s.pv)} / ${esc(s.uv)}</td><td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td><td>${alerts}</td><td>${pages || '—'}</td><td>${countries || '—'}</td></tr>`;
-        }).join('') || '<tr><td colspan="6">No visits recorded yet.</td></tr>';
+          return `<tr><td><code>${esc(s.site_id)}</code></td><td>${esc(s.pv)} / ${esc(s.uv)}</td><td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td><td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td><td>${alerts}</td><td>${pages || '—'}</td><td>${countries || '—'}</td></tr>`;
+        }).join('') || '<tr><td colspan="7">No visits recorded yet.</td></tr>';
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
-        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="6" class="alert">Collector error: ${esc(cl.error)}</td></tr>`;
+        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">Collector error: ${esc(cl.error)}</td></tr>`;
       }
 
       document.querySelector('#questions tbody').innerHTML = (qs || []).slice(0, 20).map((q) =>

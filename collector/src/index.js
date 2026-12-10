@@ -45,16 +45,19 @@ async function ingest(request, env) {
     ip: request.headers.get('X-Client-IP') || '',
     ua: request.headers.get('X-Client-UA') || '',
     country: request.headers.get('X-Client-Country') || '',
+    asn: request.headers.get('X-Client-ASN') || '',
+    asOrg: request.headers.get('X-Client-AS-Org') || '',
     secret: env.HASH_SECRET,
   });
   if (!event) return new Response(null, { status: 204 });
 
   await env.DB.prepare(
-    `INSERT INTO page_events (site_id, day, visitor_hash, path, source, referrer_host, is_ai_source, country, os_browser, screen, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`
+    `INSERT INTO page_events (site_id, day, visitor_hash, path, source, referrer_host, is_ai_source, country, os_browser, screen, created_at, asn, as_org, is_datacenter)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
   ).bind(
     event.site_id, event.day, event.visitor_hash, event.path, event.source, event.referrer_host,
     event.is_ai_source, event.country, event.os_browser, event.screen, event.created_at,
+    event.asn, event.as_org, event.is_datacenter,
   ).run();
   return new Response(null, { status: 204 });
 }
@@ -69,8 +72,9 @@ async function stats(request, env, url) {
   const db = env.DB;
   const q = (sql) => db.prepare(sql).bind(since).all().then((r) => r.results || []);
 
-  const [totals, aiSources, landings, countries, fingerprints, legal, referrers] = await Promise.all([
+  const [totals, aiSources, landings, countries, fingerprints, legal, referrers, dcNetworks] = await Promise.all([
     q(`SELECT site_id, COUNT(*) AS pv, COUNT(DISTINCT day || visitor_hash) AS uv,
+              SUM(is_datacenter) AS datacenter_pv,
               COUNT(DISTINCT CASE WHEN is_ai_source = 1 THEN day || visitor_hash END) AS ai_visitors
        FROM page_events WHERE day >= ?1 GROUP BY site_id`),
     q(`SELECT site_id, source, COUNT(DISTINCT day || visitor_hash) AS visitors
@@ -88,16 +92,20 @@ async function stats(request, env, url) {
     q(`SELECT site_id, referrer_host AS host, COUNT(*) AS views,
               SUM(CASE WHEN os_browser = 'Linux/Chrome' AND screen = '1920x1080' THEN 1 ELSE 0 END) AS fingerprint_views
        FROM page_events WHERE day >= ?1 AND referrer_host != '' GROUP BY site_id, referrer_host`),
+    q(`SELECT site_id, asn, MAX(as_org) AS as_org, COUNT(*) AS views
+       FROM page_events WHERE day >= ?1 AND is_datacenter = 1 GROUP BY site_id, asn ORDER BY views DESC`),
   ]);
 
   const top = (rows, siteId, n, map) => rows.filter((r) => r.site_id === siteId).slice(0, n).map(map);
   const sites = totals.map((t) => {
     const legalCount = legal.filter((r) => r.site_id === t.site_id && isLegalPath(r.path)).reduce((s, r) => s + r.n, 0);
     const fingerprintCount = fingerprints.find((r) => r.site_id === t.site_id)?.n || 0;
+    const networks = top(dcNetworks, t.site_id, 5, (r) => ({ asn: r.asn, as_org: r.as_org, views: r.views }));
     return {
       site_id: t.site_id,
       pv: t.pv,
       uv: t.uv,
+      datacenter_share: t.pv ? Math.round(((t.datacenter_pv || 0) / t.pv) * 1000) / 1000 : 0,
       ai_visitors: t.ai_visitors,
       ai_sources: top(aiSources, t.site_id, 10, (r) => ({ source: r.source.replace(/^ai:/, ''), visitors: r.visitors })),
       top_landing_pages: top(landings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),
@@ -108,6 +116,8 @@ async function stats(request, env, url) {
         legalCount,
         referrers: referrers.filter((r) => r.site_id === t.site_id)
           .map((r) => ({ host: r.host, views: r.views, fingerprintViews: r.fingerprint_views })),
+        datacenterCount: t.datacenter_pv || 0,
+        datacenterNetworks: networks,
       }),
     };
   });

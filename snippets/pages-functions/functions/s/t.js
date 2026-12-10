@@ -15,6 +15,9 @@ export async function onRequestPost({ request, env }) {
       'X-Client-IP': request.headers.get('CF-Connecting-IP') || '',
       'X-Client-UA': request.headers.get('User-Agent') || '',
       'X-Client-Country': request.headers.get('CF-IPCountry') || '',
+      // Cloudflare 免费提供的访客网络（运营商/机房），不是 IP
+      'X-Client-ASN': String(request.cf?.asn ?? ''),
+      'X-Client-AS-Org': String(request.cf?.asOrganization ?? '').slice(0, 60),
     },
   };
   const send = env.COLLECTOR ? env.COLLECTOR.fetch('https://collector/ingest', init) : fetch(`${env.COLLECTOR_URL}/ingest`, init);
