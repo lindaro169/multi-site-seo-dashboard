@@ -65,7 +65,7 @@ rl.on('line', (line) => {
   try {
     let result;
     if (method === 'initialize') {
-      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'seo-starter-kit-local', version: '1.1.0' } };
+      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.1.0' } };
     } else if (method === 'tools/list') {
       result = { tools: TOOLS };
     } else if (method === 'tools/call') {

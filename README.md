@@ -1,4 +1,4 @@
-# seo-starter-kit
+# multi-site-seo-dashboard
 
 Local-first multi-site SEO & GEO workbench for people who run several small sites and work with AI coding agents (Claude Code, Codex, Cursor, Windsurf).
 
@@ -23,7 +23,7 @@ Each source is optional. Anything not configured shows as `N/A`.
 Requires Node.js 20.12 or later.
 
 ```bash
-git clone <this repo> seo-starter-kit && cd seo-starter-kit
+git clone <this repo> multi-site-seo-dashboard && cd multi-site-seo-dashboard
 cp .env.example .env
 cp sites.example.json sites.json   # one entry per site
 npm run fetch                      # writes data/latest/*.json
@@ -61,8 +61,8 @@ Free plan budget: D1 allows 100,000 rows written per day and each page view writ
 
 ```bash
 cd collector
-npx wrangler d1 create seo-kit-analytics           # copy database_id into collector/wrangler.jsonc
-npx wrangler d1 migrations apply seo-kit-analytics --remote   # run again after every update
+npx wrangler d1 create seo-dashboard-analytics           # copy database_id into collector/wrangler.jsonc
+npx wrangler d1 migrations apply seo-dashboard-analytics --remote   # run again after every update
 openssl rand -hex 32 | npx wrangler secret put INGEST_SECRET
 openssl rand -hex 32 | npx wrangler secret put HASH_SECRET
 npx wrangler secret put STATS_TOKEN                # choose a long random value and keep it for .env
@@ -76,7 +76,7 @@ Then set `ANALYTICS_STATS_URL` (the Worker URL) and `ANALYTICS_STATS_TOKEN` in `
 1. Copy the `/s/t` forwarder into the site:
    - Cloudflare Pages: `snippets/pages-functions/functions/s/t.js` → `functions/s/t.js`
    - Astro on Cloudflare Workers: `snippets/astro-workers/src/pages/s/t.ts` → `src/pages/s/t.ts`
-2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and the secret `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). On Cloudflare you can instead add a service binding named `COLLECTOR` to `seo-kit-collector`.
+2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and the secret `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). On Cloudflare you can instead add a service binding named `COLLECTOR` to `seo-dashboard-collector`.
 3. Paste `snippets/tracker.html` before `</body>` in your shared layout and change `example.com` to your domain.
 
 The script only sends on your production domain, skips `/admin`, `/share` and URLs with `token`, `otp`, `email` or `code` parameters. Visit any page with `?internal=1` once to stop counting your own visits (`?internal=0` to undo). Data goes to your own domain first, so the collector is not visible to tech-detection tools.
@@ -96,7 +96,7 @@ The skills live in `.claude/skills/` and read the local snapshots.
 
 ### Optional local MCP (Claude Desktop)
 
-Point your MCP config to `node /ABS/PATH/TO/seo-starter-kit/src/mcp-server.mjs`. Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`.
+Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`. Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`.
 
 ## Commands
 
