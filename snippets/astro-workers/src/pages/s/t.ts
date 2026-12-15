@@ -1,6 +1,6 @@
 // Astro + @astrojs/cloudflare 站：放到 src/pages/s/t.ts（逻辑与 Pages 版相同）
 // wrangler.jsonc 的 vars 加 SITE_ID、SITE_DOMAIN、COLLECTOR_URL；Secret 加 COLLECTOR_INGEST_SECRET
-// 可选：services 绑定 { "binding": "COLLECTOR", "service": "seo-kit-collector" }
+// 可选：services 绑定 { "binding": "COLLECTOR", "service": "seo-dashboard-collector" }
 import type { APIRoute } from 'astro';
 
 export const prerender = false;

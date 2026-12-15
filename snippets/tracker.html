@@ -8,9 +8,9 @@
   if (h !== DOMAIN) return;
   var q = new URLSearchParams(location.search);
   try {
-    if (q.get('internal') === '1') localStorage.setItem('seo_kit_internal', '1');
-    if (q.get('internal') === '0') localStorage.removeItem('seo_kit_internal');
-    if (localStorage.getItem('seo_kit_internal') === '1') return;
+    if (q.get('internal') === '1') localStorage.setItem('seo_dashboard_internal', '1');
+    if (q.get('internal') === '0') localStorage.removeItem('seo_dashboard_internal');
+    if (localStorage.getItem('seo_dashboard_internal') === '1') return;
   } catch (e) {}
   if (/^\/(admin|share)(\/|$)/.test(location.pathname)) return;
   if (/(^|[?&])(otp|token|email|code)=/i.test(location.search)) return;
