@@ -18,50 +18,119 @@
     .ok { color: #15803D; }
     .muted { color: #71717A; }
     .hidden { display: none; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+    .topbar .sub { margin-bottom: 0; }
+    .lang-btn { background: #FFFFFF; border: 1px solid #E4E4E7; color: #18181B; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .lang-btn:hover { background: #F4F4F5; border-color: #A1A1AA; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>Local Multi-Site SEO & GEO Workbench</h1>
-    <div class="sub">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
+    <div class="topbar">
+      <div>
+        <h1 data-i18n="title">Local Multi-Site SEO & GEO Workbench</h1>
+        <div class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
+      </div>
+      <button id="lang-toggle" class="lang-btn" type="button">中文</button>
+    </div>
     <div id="cockpit-card" class="card hidden">
-      <strong>Read-Only Business Cockpit (Optional Plugin)</strong>
-      <table id="cockpit"><thead><tr><th>Site</th><th>Type</th><th>Today Revenue</th><th>Upstream Cost</th><th>Orders/Leads</th><th>Failed 24h</th><th>Admin</th></tr></thead><tbody></tbody></table>
+      <strong data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong>
+      <table id="cockpit"><thead><tr><th data-i18n="thSite">Site</th><th data-i18n="thType">Type</th><th data-i18n="thRevenue">Today Revenue</th><th data-i18n="thCost">Upstream Cost</th><th data-i18n="thOrders">Orders/Leads</th><th data-i18n="thFailed">Failed 24h</th><th data-i18n="thAdmin">Admin</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="card">
-      <strong>Sites Overview</strong>
-      <table id="overview"><thead><tr><th>Domain</th><th>8–20 Seeds</th><th>Low CTR</th><th>90d Decay</th><th>Question Queries</th><th>7d AI Search Bots</th><th>GA4 Sessions 7d</th><th>GA4 Key Events 7d</th><th>GSC Data</th></tr></thead><tbody></tbody></table>
+      <strong data-i18n="overviewTitle">Sites Overview</strong>
+      <table id="overview"><thead><tr><th data-i18n="thDomain">Domain</th><th data-i18n="thSeeds">8–20 Seeds</th><th data-i18n="thLowCtr">Low CTR</th><th data-i18n="thDecay">90d Decay</th><th data-i18n="thQuestions">Question Queries</th><th data-i18n="thBots">7d AI Search Bots</th><th data-i18n="thSessions">GA4 Sessions 7d</th><th data-i18n="thEvents">GA4 Key Events 7d</th><th data-i18n="thGsc">GSC Data</th></tr></thead><tbody></tbody></table>
     </div>
     <div id="cookieless-card" class="card hidden">
-      <strong>Cookieless Analytics (7 days)</strong>
-      <table id="cookieless"><thead><tr><th>Site</th><th>PV / UV</th><th>Datacenter</th><th>AI Referral Visitors</th><th>Fake Traffic</th><th>Top Landing Pages</th><th>Top Countries</th></tr></thead><tbody></tbody></table>
+      <strong data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong>
+      <table id="cookieless"><thead><tr><th data-i18n="thSite">Site</th><th data-i18n="thPvUv">PV / UV</th><th data-i18n="thDc">Datacenter</th><th data-i18n="thAiVisitors">AI Referral Visitors</th><th data-i18n="thFake">Fake Traffic</th><th data-i18n="thLanding">Top Landing Pages</th><th data-i18n="thCountries">Top Countries</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="card">
-      <strong>Top Question Queries (for FAQ & Schema Rewrite)</strong>
-      <table id="questions"><thead><tr><th>Domain</th><th>Query</th><th>Type</th><th>Impressions</th><th>Pos</th><th>Page</th></tr></thead><tbody></tbody></table>
+      <strong data-i18n="questionsTitle">Top Question Queries (for FAQ & Schema Rewrite)</strong>
+      <table id="questions"><thead><tr><th data-i18n="thDomain">Domain</th><th data-i18n="thQuery">Query</th><th data-i18n="thType">Type</th><th data-i18n="thImpressions">Impressions</th><th data-i18n="thPos">Pos</th><th data-i18n="thPage">Page</th></tr></thead><tbody></tbody></table>
     </div>
   </div>
   <script>
+    const I18N = {
+      en: {
+        title: 'Local Multi-Site SEO & GEO Workbench',
+        subtitle: 'Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code>',
+        toggle: '中文',
+        cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
+        overviewTitle: 'Sites Overview',
+        cookielessTitle: 'Cookieless Analytics (7 days)',
+        questionsTitle: 'Top Question Queries (for FAQ & Schema Rewrite)',
+        thSite: 'Site', thType: 'Type', thRevenue: 'Today Revenue', thCost: 'Upstream Cost', thOrders: 'Orders/Leads', thFailed: 'Failed 24h', thAdmin: 'Admin',
+        thDomain: 'Domain', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay', thQuestions: 'Question Queries', thBots: '7d AI Search Bots', thSessions: 'GA4 Sessions 7d', thEvents: 'GA4 Key Events 7d', thGsc: 'GSC Data',
+        thPvUv: 'PV / UV', thDc: 'Datacenter', thAiVisitors: 'AI Referral Visitors', thFake: 'Fake Traffic', thLanding: 'Top Landing Pages', thCountries: 'Top Countries',
+        thQuery: 'Query', thImpressions: 'Impressions', thPos: 'Pos', thPage: 'Page',
+        openAdmin: 'Open /admin',
+        emptyOverview: 'Run npm run fetch to populate data/latest/overview.json',
+        emptyVisits: 'No visits recorded yet.',
+        emptyQuestions: 'No question queries yet.',
+        collectorErr: 'Collector error: ',
+        clean: '● clean',
+      },
+      zh: {
+        title: '本地多站 SEO & GEO 看板',
+        subtitle: '免数据库本地快照 · 先运行 <code>npm run fetch</code>，再通过 <code>npm run serve</code> 打开',
+        toggle: 'EN',
+        cockpitTitle: '只读经营驾驶舱（可选插件）',
+        overviewTitle: '站点总览',
+        cookielessTitle: '免 Cookie 访客统计（近 7 天）',
+        questionsTitle: '高频问题词（用于 FAQ 与 Schema 改写）',
+        thSite: '站点', thType: '类型', thRevenue: '今日营收', thCost: '上游成本', thOrders: '订单 / 线索', thFailed: '24h 失败', thAdmin: '后台',
+        thDomain: '域名', thSeeds: '8–20 名机会词', thLowCtr: '高展低点', thDecay: '90 天衰减', thQuestions: '问题词数', thBots: '7 天 AI 爬虫', thSessions: 'GA4 会话 7d', thEvents: 'GA4 关键事件 7d', thGsc: 'GSC 状态',
+        thPvUv: 'PV / UV', thDc: '机房占比', thAiVisitors: 'AI 引荐访客', thFake: '假流量告警', thLanding: '热门着陆页', thCountries: '来源国家',
+        thQuery: '搜索词', thImpressions: '展示量', thPos: '排名', thPage: '着陆页',
+        openAdmin: '打开 /admin',
+        emptyOverview: '请先运行 npm run fetch 生成 data/latest/overview.json',
+        emptyVisits: '暂无访客记录。',
+        emptyQuestions: '暂无问题词数据。',
+        collectorErr: '收数服务错误：',
+        clean: '● 正常',
+      },
+    };
+
+    let lang = localStorage.getItem('dashboard_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+    if (lang !== 'zh' && lang !== 'en') lang = 'en';
+    let cachedData = null;
+
     // 数据里的搜索词、路径来自外部访客，一律转义后再显示
     const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
     const getJson = (f) => fetch('../data/latest/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const na = (v) => (v === null || v === undefined ? '<span class="muted">N/A</span>' : esc(v));
 
-    async function load() {
-      const [ov, qs, biz, cl] = await Promise.all(['overview.json', 'question-gaps.json', 'business-cockpit.json', 'cookieless-stats.json'].map(getJson));
+    function applyStaticI18n() {
+      const t = I18N[lang];
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.title = t.title;
+      document.getElementById('subtitle').innerHTML = t.subtitle;
+      document.getElementById('lang-toggle').textContent = t.toggle;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+    }
+
+    function render() {
+      applyStaticI18n();
+      if (!cachedData) return;
+      const t = I18N[lang];
+      const { ov, qs, biz, cl } = cachedData;
 
       if (Array.isArray(biz) && biz.length > 0) {
         document.getElementById('cockpit-card').classList.remove('hidden');
         document.querySelector('#cockpit tbody').innerHTML = biz.map((b) => {
           const admin = safeUrl(b.admin_url);
-          return `<tr><td><code>${esc(b.site)}</code></td><td>${esc(b.type)}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">Open /admin</a>` : '—'}</td></tr>`;
+          return `<tr><td><code>${esc(b.site)}</code></td><td>${esc(b.type)}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">${t.openAdmin}</a>` : '—'}</td></tr>`;
         }).join('');
       }
 
       document.querySelector('#overview tbody').innerHTML = (ov || []).map((s) =>
         `<tr><td><code>${esc(s.domain)}</code></td><td>${esc(s.strikingDistanceCount)}</td><td>${esc(s.lowCtrCount)}</td><td>${esc(s.decayCount)}</td><td>${esc(s.questionQueriesCount)}</td><td>${na(s.aiSearchBotHits7d)}</td><td>${na(s.ga4Sessions7d)}</td><td>${na(s.ga4KeyEvents7d)}</td><td class="muted">${esc(s.gscStatus || 'manual_files')}</td></tr>`
-      ).join('') || '<tr><td colspan="9">Run npm run fetch to populate data/latest/overview.json</td></tr>';
+      ).join('') || `<tr><td colspan="9">${t.emptyOverview}</td></tr>`;
 
       if (cl && Array.isArray(cl.sites)) {
         document.getElementById('cookieless-card').classList.remove('hidden');
@@ -69,19 +138,32 @@
           const ai = (s.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
           const alerts = (s.fake_traffic_alerts || []).length
             ? s.fake_traffic_alerts.map((a) => `<div class="alert">⚠ ${esc(a.message)}</div>`).join('')
-            : '<span class="ok">● clean</span>';
+            : `<span class="ok">${t.clean}</span>`;
           const pages = (s.top_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const countries = (s.top_countries || []).map((c) => `${esc(c.country)} ${esc(c.visitors)}`).join(', ');
           return `<tr><td><code>${esc(s.site_id)}</code></td><td>${esc(s.pv)} / ${esc(s.uv)}</td><td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td><td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td><td>${alerts}</td><td>${pages || '—'}</td><td>${countries || '—'}</td></tr>`;
-        }).join('') || '<tr><td colspan="7">No visits recorded yet.</td></tr>';
+        }).join('') || `<tr><td colspan="7">${t.emptyVisits}</td></tr>`;
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
-        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">Collector error: ${esc(cl.error)}</td></tr>`;
+        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;
       }
 
       document.querySelector('#questions tbody').innerHTML = (qs || []).slice(0, 20).map((q) =>
         `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td></tr>`
-      ).join('') || '<tr><td colspan="6">No question queries yet.</td></tr>';
+      ).join('') || `<tr><td colspan="6">${t.emptyQuestions}</td></tr>`;
+    }
+
+    document.getElementById('lang-toggle').addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('dashboard_lang', lang);
+      render();
+    });
+
+    async function load() {
+      applyStaticI18n();
+      const [ov, qs, biz, cl] = await Promise.all(['overview.json', 'question-gaps.json', 'business-cockpit.json', 'cookieless-stats.json'].map(getJson));
+      cachedData = { ov, qs, biz, cl };
+      render();
     }
     load();
   </script>
