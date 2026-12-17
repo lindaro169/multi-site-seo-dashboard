@@ -14,7 +14,7 @@ Everything runs on your machine and writes plain JSON/Markdown snapshots. There 
 | Cookieless analytics | PV/UV, visitors referred by AI assistants, top landing pages, countries, datacenter traffic share, fake traffic alerts | Your own collector Worker + D1 (see below) |
 | Behaviour | Clarity live insights status | Microsoft Clarity Data Export API |
 | Indexing | IndexNow push to Bing/Yandex + Google inspect links | IndexNow |
-| Competitor keywords (paid, optional) | Keywords competitors rank for that your site has no impressions for | [AgentAPI](https://agentapi.ai) `/v1/seo/bulk-data`, about $0.05 per competitor |
+| Competitor keywords & SEO data (paid, optional) | Competitor ranking keywords, backlink gap, live SERP, Google Ads, AI visibility & industry benchmarks | [AgentAPI (agentapi.top)](https://agentapi.top) — pay-as-you-go, $0/month, ~$0.05 per competitor |
 
 Each source is optional. Anything not configured shows as `N/A`.
 
@@ -23,7 +23,7 @@ Each source is optional. Anything not configured shows as `N/A`.
 Requires Node.js 20.12 or later.
 
 ```bash
-git clone <this repo> multi-site-seo-dashboard && cd multi-site-seo-dashboard
+git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi-site-seo-dashboard
 cp .env.example .env
 cp sites.example.json sites.json   # one entry per site
 npm run fetch                      # writes data/latest/*.json
@@ -108,6 +108,25 @@ Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-ser
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTAPI_KEY`) |
 | `npm run mcp` | Start the local MCP server |
 | `npm test` | Run the tests |
+
+## External SEO, Keyword & GEO Data via [agentapi.top](https://agentapi.top) (Optional)
+
+This dashboard is 100% free and local-first for your own sites (GSC, GA4, Cloudflare AI crawlers, cookieless analytics). When you need **external competitor or market data** without paying $99–$299/month for SaaS SEO suites, you can call **[agentapi.top](https://agentapi.top)** pay-as-you-go with a single API key (no monthly fee, $10 min top-up, balance never expires, no charge on empty results):
+
+| Use case | AgentAPI Endpoint (`https://api.agentapi.top`) | Typical cost |
+|---|---|---|
+| Competitor keyword / backlink export (used by `npm run competitor-gap`) | `POST /v1/seo/bulk-data` | $0.03 + $0.0002 / row (~$0.05 for 100 keywords) |
+| Competitor backlink intersection (link gap) | `POST /v1/seo/page-intersection` | $0.03 + $0.0002 / row |
+| Live Google top-10 SERP & People Also Ask | `POST /v1/seo/serp` | $0.005 / call |
+| Competitor Google Ads creatives | `POST /v1/seo/google-ads` | $0.003 / call |
+| AI recommendation visibility (ChatGPT, Gemini, Perplexity, Copilot, Google AI) | `POST /v1/seo/ai-visibility` | $0.004 / answered prompt |
+| Industry benchmark vs up to 20 organic peers | `POST /v1/seo/industry-benchmark` | $0.10 / call |
+
+Get an API key at **[https://agentapi.top](https://agentapi.top)** (full catalog: `GET https://api.agentapi.top/v1/catalog`), then set `AGENTAPI_KEY` in `.env` and run:
+
+```bash
+npm run competitor-gap -- main-site competitor-a.com competitor-b.com
+```
 
 ## License
 

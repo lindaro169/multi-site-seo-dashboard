@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const readJsonSafe = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 
-/** 把 DataForSEO ranked_keywords 的条目整理成简单字段 */
+/** 把 AgentAPI /v1/seo/bulk-data 返回的排名词条目整理成简单字段 */
 export function normalizeRankedKeyword(item, competitor) {
   const kd = item?.keyword_data || {};
   const serp = item?.ranked_serp_element?.serp_item || {};
@@ -79,10 +79,10 @@ async function main() {
     process.exit(1);
   }
   if (!process.env.AGENTAPI_KEY) {
-    console.error('Missing AGENTAPI_KEY in .env (get one at https://agentapi.ai/dashboard)');
+    console.error('Missing AGENTAPI_KEY in .env (get one at https://agentapi.top/dashboard)');
     process.exit(1);
   }
-  const baseUrl = process.env.AGENTAPI_BASE_URL || 'https://api.agentapi.ai';
+  const baseUrl = process.env.AGENTAPI_BASE_URL || 'https://api.agentapi.top';
   const all = [];
   let totalCost = 0;
   for (const domain of competitors.slice(0, 5)) {
