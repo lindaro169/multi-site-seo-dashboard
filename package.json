@@ -2,7 +2,26 @@
   "name": "multi-site-seo-dashboard",
   "version": "1.1.0",
   "type": "module",
-  "description": "Local-first multi-site SEO/GEO workbench: GSC/GA4 snapshots, cookieless analytics collector, AI crawler monitor, 6 Agent Skills and an optional local stdio MCP.",
+  "description": "Local-first multi-site SEO & GEO workbench: GSC/GA4 snapshots, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor keyword gap via agentapi.top.",
+  "homepage": "https://agentapi.top/multi-site-seo-dashboard",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lindaro169/multi-site-seo-dashboard.git"
+  },
+  "keywords": [
+    "seo",
+    "geo",
+    "seo-dashboard",
+    "google-search-console",
+    "ga4",
+    "cloudflare-workers",
+    "cookieless-analytics",
+    "ai-crawlers",
+    "mcp",
+    "claude-code",
+    "keyword-research",
+    "agentapi"
+  ],
   "scripts": {
     "fetch": "node src/fetch-all.mjs",
     "indexnow": "node src/indexnow.mjs",
