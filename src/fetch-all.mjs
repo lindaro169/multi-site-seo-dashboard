@@ -1,32 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { classifyOpportunities, mergeSnowballKeywords } from './lib/gsc-rules.mjs';
+import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
-import { fetchGa4Summary, fetchGscRows, fetchJson, getAccessToken, gscWindows, loadServiceAccount } from './lib/google.mjs';
+import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, getAccessToken, gscWindows, loadServiceAccount } from './lib/google.mjs';
+import { fetchClarityMultiDim } from './lib/clarity.mjs';
+import { fetchBingStats } from './lib/bing.mjs';
+import { checkGeoHygiene } from './lib/geo-hygiene.mjs';
+import { recordSiteSnapshot, summarizeHistoryTrend } from './lib/history.mjs';
 
 try { process.loadEnvFile('.env'); } catch { /* 没有 .env 就只用已有的环境变量 */ }
 
 const RAW_DIR = path.resolve('data/raw');
 const DATA_DIR = path.resolve('data/latest');
+const HISTORY_DIR = path.resolve('data/history');
+const CLARITY_HISTORY_DIR = path.join(HISTORY_DIR, 'clarity');
 fs.mkdirSync(RAW_DIR, { recursive: true });
 fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(HISTORY_DIR, { recursive: true });
+
+const args = new Set(process.argv.slice(2));
+const FORCE_CLARITY = args.has('--force-clarity');
+const SKIP_HYGIENE = args.has('--skip-hygiene');
 
 function readJsonSafe(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 }
 const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2));
 const errMsg = (e) => String(e?.message || e).slice(0, 200);
-
-async function fetchClarity(token) {
-  if (!token) return null;
-  const res = await fetch(
-    'https://www.clarity.ms/export-data/api/v1/project-live-insights?numOfDays=1&dimension1=URL',
-    { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15_000) }
-  );
-  if (res.status === 429) return { warning: 'Clarity 10/day quota reached' };
-  if (!res.ok) return { error: `Clarity HTTP ${res.status}` };
-  return res.json();
-}
 
 async function fetchInternalMetrics(url, token) {
   if (!url) return null;
@@ -45,9 +45,9 @@ async function fetchCookielessStats() {
   }, { timeoutMs: 15_000 });
 }
 
-/** 有服务账号就自动拉 GSC 写进 data/raw；没有就沿用手动放进去的文件 */
+/** 有服务账号就自动拉 GSC（含 scope=generativeAi）写进 data/raw；没有就沿用手动放进去的文件 */
 async function syncGsc(site, token) {
-  if (!token || !site.gscSiteUrl) return 'manual_files';
+  if (!token || !site.gscSiteUrl) return { status: 'manual_files', genAiStatus: 'manual_files' };
   const w = gscWindows();
   const [current, previous] = await Promise.all([
     fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }),
@@ -55,17 +55,38 @@ async function syncGsc(site, token) {
   ]);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), current);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), previous);
-  return `api:${current.length}_rows`;
+
+  let genAiStatus = 'unavailable';
+  try {
+    const [genCurrent, genPrevious] = await Promise.all([
+      fetchGscGenerativeAi({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }),
+      fetchGscGenerativeAi({ token, siteUrl: site.gscSiteUrl, startDate: w.previous[0], endDate: w.previous[1] }).catch(() => null),
+    ]);
+    writeJson(path.join(RAW_DIR, `${site.id}-gsc-genai-90d.json`), genCurrent);
+    if (genPrevious) writeJson(path.join(RAW_DIR, `${site.id}-gsc-genai-prev90d.json`), genPrevious);
+    genAiStatus = genCurrent.available ? `api:${genCurrent.pages.length}_pages` : genCurrent.reason;
+  } catch (err) {
+    genAiStatus = `error: ${errMsg(err)}`;
+  }
+
+  return { status: `api:${current.length}_rows`, genAiStatus };
 }
 
 async function main() {
   const sitesPath = fs.existsSync('sites.json') ? 'sites.json' : 'sites.example.json';
   const sites = readJsonSafe(sitesPath, []);
+  const today = new Date().toISOString().slice(0, 10);
+
   const overview = [];
   const priorityIssues = [];
   const questionGaps = [];
   const businessCockpit = [];
   const ga4Report = [];
+  const genAiReport = [];
+  const clarityReport = [];
+  const bingReport = [];
+  const geoHygieneReport = [];
+  const historyTrends = [];
 
   const serviceAccount = loadServiceAccount(process.env.GOOGLE_APPLICATION_CREDENTIALS);
   const googleToken = serviceAccount ? await getAccessToken(serviceAccount) : null;
@@ -73,10 +94,17 @@ async function main() {
   if (cookieless) writeJson(path.join(DATA_DIR, 'cookieless-stats.json'), cookieless);
 
   for (const site of sites) {
-    const gscStatus = await syncGsc(site, googleToken).catch((e) => `error: ${errMsg(e)}`);
+    const siteType = normalizeSiteType(site.type);
+    const gscSync = await syncGsc(site, googleToken).catch((e) => ({ status: `error: ${errMsg(e)}`, genAiStatus: 'error' }));
     const gscCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), []);
     const gscPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), []);
-    const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || []);
+    const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || [], { siteType });
+    const corePageSet = new Set((gscAnalysis.summary.corePages || []).map((p) => p.page));
+
+    const genAiCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-genai-90d.json`), null);
+    const genAiPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-genai-prev90d.json`), null);
+    const genAiAnalysis = analyzeGenerativeAi({ current: genAiCurrent, previous: genAiPrev, overallRows: gscCurrent });
+    genAiReport.push({ siteId: site.id, domain: site.domain, status: gscSync.genAiStatus, ...genAiAnalysis });
 
     const bots = await fetchCloudflareBots({
       token: process.env.CLOUDFLARE_API_TOKEN,
@@ -89,7 +117,30 @@ async function main() {
       : null;
     if (ga4) ga4Report.push({ siteId: site.id, domain: site.domain, ...ga4 });
 
-    const clarity = await fetchClarity(process.env[site.clarityTokenEnv || '']).catch((e) => ({ error: errMsg(e) }));
+    const clarityToken = process.env[site.clarityTokenEnv || ''];
+    const clarity = clarityToken
+      ? await fetchClarityMultiDim({
+          siteId: site.id,
+          token: clarityToken,
+          historyDir: CLARITY_HISTORY_DIR,
+          force: FORCE_CLARITY,
+          today,
+        }).catch((e) => ({ status: 'error', error: errMsg(e) }))
+      : null;
+    if (clarity) clarityReport.push({ siteId: site.id, domain: site.domain, ...clarity });
+
+    const bingApiKey = process.env[site.bingApiKeyEnv || ''] || process.env.BING_WEBMASTER_API_KEY || '';
+    const bingSiteUrl = site.bingSiteUrl || (site.domain ? `https://${site.domain}/` : '');
+    const bing = bingApiKey && bingSiteUrl
+      ? await fetchBingStats({ siteUrl: bingSiteUrl, apiKey: bingApiKey }).catch((e) => ({ error: errMsg(e) }))
+      : null;
+    if (bing) bingReport.push({ siteId: site.id, domain: site.domain, ...bing });
+
+    const hygiene = !SKIP_HYGIENE && site.domain
+      ? await checkGeoHygiene({ domain: site.domain, sitemapUrl: site.sitemapUrl }).catch((e) => ({ error: errMsg(e) }))
+      : null;
+    if (hygiene) geoHygieneReport.push({ siteId: site.id, domain: site.domain, ...hygiene });
+
     const biz = await fetchInternalMetrics(site.internalMetricsUrl, process.env[site.internalMetricsTokenEnv || '']).catch((e) => ({ error: errMsg(e) }));
     const cl = cookieless?.sites?.find((s) => s.site_id === site.id) || null;
 
@@ -97,48 +148,126 @@ async function main() {
     const quesFile = path.join(DATA_DIR, `${site.id}-question-keywords.json`);
     const prodMerged = mergeSnowballKeywords(
       readJsonSafe(prodFile, []),
-      [...gscAnalysis.buckets.striking_distance_8_20, ...gscAnalysis.buckets.micro_volume_high_intent],
+      [
+        ...gscAnalysis.buckets.striking_distance_8_20,
+        ...gscAnalysis.buckets.edge_7_20_zero_click,
+        ...gscAnalysis.buckets.micro_volume_high_intent,
+      ],
       'product'
     );
     const quesMerged = mergeSnowballKeywords(readJsonSafe(quesFile, []), gscAnalysis.questionQueries, 'question');
     writeJson(prodFile, prodMerged.items);
     writeJson(quesFile, quesMerged.items);
 
-    overview.push({
+    const overviewItem = {
       siteId: site.id,
       domain: site.domain,
+      siteType,
       updatedAt: new Date().toISOString(),
-      gscStatus,
+      gscStatus: gscSync.status,
+      gscGenAiStatus: gscSync.genAiStatus,
+      avgPosition: gscAnalysis.summary.avgPosition,
+      gscClicks90d: gscAnalysis.summary.totalClicks,
+      gscImpressions90d: gscAnalysis.summary.totalImpressions,
+      gscPagesWithImpressions: gscAnalysis.summary.indexedPagesWithImpressions,
+      brandImpressionShare: gscAnalysis.summary.brandImpressionShare,
+      corePagesCount: corePageSet.size,
       strikingDistanceCount: gscAnalysis.buckets.striking_distance_8_20.length,
+      edge7to20ZeroClickCount: gscAnalysis.buckets.edge_7_20_zero_click.length,
       lowCtrCount: gscAnalysis.buckets.high_imp_low_ctr.length,
       decayCount: gscAnalysis.buckets.decay_90d.length,
       questionQueriesCount: gscAnalysis.questionQueries.length,
+      genAiImpressions90d: genAiAnalysis.available ? genAiAnalysis.totals.impressions : null,
+      genAiClicks90d: genAiAnalysis.available ? genAiAnalysis.totals.clicks : null,
+      genAiImpressionShare: genAiAnalysis.available ? genAiAnalysis.aiImpressionShare : null,
       aiSearchBotHits7d: bots?.totals?.ai_search ?? null,
       errors4xx5xx7d: bots?.errors4xx5xx ?? null,
       topAiCrawledPages: bots?.topAiCrawledPages ?? [],
       ga4Sessions7d: ga4?.sessions7d ?? null,
       ga4KeyEvents7d: ga4?.keyEvents7d ?? null,
+      ga4ConversionRate7d: ga4?.conversionRate7d ?? null,
       cookielessPv7d: cl?.pv ?? null,
       cookielessUv7d: cl?.uv ?? null,
       aiReferralVisitors7d: cl?.ai_visitors ?? null,
       fakeTrafficAlerts: cl?.fake_traffic_alerts ?? [],
-      clarityStatus: clarity ? (clarity.error || clarity.warning || 'ok') : 'not_configured',
+      bingInIndex: bing && !bing.error ? bing.inIndex : null,
+      bingInIndexDelta14d: bing && !bing.error ? bing.inIndexDelta14d : null,
+      bingIndexDropAlert: Boolean(bing && !bing.error && bing.indexDropAlert),
+      bingClicks30d: bing && !bing.error ? bing.clicks30d : null,
+      sitemapUrlCount: hygiene && !hygiene.error ? hygiene.checks.sitemapUrlCount : null,
+      geoHygieneScore: hygiene && !hygiene.error ? `${hygiene.score}/${hygiene.maxScore}` : null,
+      clarityStatus: clarity ? (clarity.error || clarity.warning || clarity.status) : 'not_configured',
+      clarityFrictionPagesCount: clarity?.insights?.summary?.frictionPagesCount ?? null,
+    };
+    overview.push(overviewItem);
+
+    // 记录每日历史快照（同日覆盖，零数据库累积趋势）
+    const historyRows = recordSiteSnapshot(HISTORY_DIR, site.id, {
+      date: today,
+      avgPosition: overviewItem.avgPosition,
+      gscClicks90d: overviewItem.gscClicks90d,
+      gscImpressions90d: overviewItem.gscImpressions90d,
+      gscPagesWithImpressions: overviewItem.gscPagesWithImpressions,
+      brandImpressionShare: overviewItem.brandImpressionShare,
+      genAiImpressions90d: overviewItem.genAiImpressions90d,
+      genAiClicks90d: overviewItem.genAiClicks90d,
+      bingInIndex: overviewItem.bingInIndex,
+      sitemapUrlCount: overviewItem.sitemapUrlCount,
+      aiSearchBotHits7d: overviewItem.aiSearchBotHits7d,
+      aiReferralVisitors7d: overviewItem.aiReferralVisitors7d,
+      ga4Sessions7d: overviewItem.ga4Sessions7d,
+      ga4KeyEvents7d: overviewItem.ga4KeyEvents7d,
+      geoHygieneScore: hygiene && !hygiene.error ? hygiene.score : null,
     });
+    historyTrends.push(summarizeHistoryTrend(site.id, site.domain, historyRows));
 
     if (biz && !biz.error) {
       businessCockpit.push({ ...biz, admin_url: biz.admin_url || site.adminUrl || null });
     }
+
+    for (const item of gscAnalysis.buckets.edge_7_20_zero_click.slice(0, 10)) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'edge_7_20_zero_click',
+        isCorePage: corePageSet.has(item.page), ...item,
+      });
+    }
     for (const item of gscAnalysis.buckets.high_imp_low_ctr.slice(0, 10)) {
-      priorityIssues.push({ siteId: site.id, domain: site.domain, issueType: 'high_imp_low_ctr', ...item });
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'high_imp_low_ctr',
+        isCorePage: corePageSet.has(item.page), ...item,
+      });
     }
     for (const item of gscAnalysis.buckets.decay_90d.slice(0, 10)) {
-      priorityIssues.push({ siteId: site.id, domain: site.domain, issueType: 'decay_90d', ...item });
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'decay_90d',
+        isCorePage: corePageSet.has(item.page), ...item,
+      });
+    }
+    for (const p of genAiAnalysis.highImpLowCtrPages.slice(0, 5)) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'genai_high_imp_low_ctr',
+        isCorePage: corePageSet.has(p.page), page: p.page, impressions: p.aiImpressions, clicks: p.aiClicks, ctr: p.aiCtr,
+      });
+    }
+    if (bing && !bing.error && bing.indexDropAlert) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'bing_index_drop',
+        inIndex: bing.inIndex, inIndexDelta14d: bing.inIndexDelta14d, dropPct: bing.inIndexDropPct14d,
+        message: `Bing indexed pages dropped ${Math.round(bing.inIndexDropPct14d * 100)}% in 14d (now ${bing.inIndex})`,
+      });
+    }
+    for (const fp of (clarity?.insights?.frictionPages || []).slice(0, 5)) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'clarity_ux_friction',
+        page: fp.url, device: fp.device, sessions: fp.sessions, frictionScore: fp.frictionScore,
+        message: `${fp.path} (${fp.device}): ${fp.reasons.join(', ')}`,
+      });
     }
     for (const alert of cl?.fake_traffic_alerts ?? []) {
-      priorityIssues.push({ siteId: site.id, domain: site.domain, issueType: `fake_traffic:${alert.type}`, ...alert });
+      priorityIssues.push({ siteId: site.id, domain: site.domain, siteType, issueType: `fake_traffic:${alert.type}`, ...alert });
     }
     for (const q of gscAnalysis.questionQueries.slice(0, 25)) {
-      questionGaps.push({ siteId: site.id, domain: site.domain, ...q });
+      questionGaps.push({ siteId: site.id, domain: site.domain, siteType, ...q });
     }
   }
 
@@ -147,15 +276,22 @@ async function main() {
   writeJson(path.join(DATA_DIR, 'question-gaps.json'), questionGaps);
   writeJson(path.join(DATA_DIR, 'business-cockpit.json'), businessCockpit);
   writeJson(path.join(DATA_DIR, 'ga4.json'), ga4Report);
+  writeJson(path.join(DATA_DIR, 'gsc-genai.json'), genAiReport);
+  writeJson(path.join(DATA_DIR, 'clarity.json'), clarityReport);
+  writeJson(path.join(DATA_DIR, 'bing.json'), bingReport);
+  writeJson(path.join(DATA_DIR, 'geo-hygiene.json'), geoHygieneReport);
+  writeJson(path.join(DATA_DIR, 'history-trends.json'), historyTrends);
 
   const na = (v) => v ?? 'N/A';
   const digest = [
-    `# Weekly SEO/GEO Digest (${new Date().toISOString().slice(0, 10)})`,
+    `# Weekly SEO/GEO Digest (${today})`,
     '',
     ...overview.map((s) =>
-      `- **${s.domain}**: 8-20 seeds=${s.strikingDistanceCount}, low-CTR=${s.lowCtrCount}, decay=${s.decayCount}, questions=${s.questionQueriesCount}, ` +
-      `AI-search-bots(7d)=${na(s.aiSearchBotHits7d)}, GA4 sessions(7d)=${na(s.ga4Sessions7d)}, cookieless UV(7d)=${na(s.cookielessUv7d)}, ` +
-      `AI referral visitors(7d)=${na(s.aiReferralVisitors7d)}, fake-traffic alerts=${s.fakeTrafficAlerts.length}`
+      `- **${s.domain}** (${s.siteType}): avgPos=${na(s.avgPosition)}, 7-20 zero-click=${s.edge7to20ZeroClickCount}, 8-20 seeds=${s.strikingDistanceCount}, ` +
+      `low-CTR=${s.lowCtrCount}, decay=${s.decayCount}, GSC-AI=${na(s.genAiImpressions90d)}imp/${na(s.genAiClicks90d)}clk, ` +
+      `Bing-index=${na(s.bingInIndex)}${s.bingIndexDropAlert ? ' [DROP ALERT]' : ''}, GEO-hygiene=${na(s.geoHygieneScore)}, ` +
+      `AI-bots(7d)=${na(s.aiSearchBotHits7d)}, GA4=${na(s.ga4Sessions7d)}sess/${na(s.ga4KeyEvents7d)}ev, ` +
+      `AI-visitors(7d)=${na(s.aiReferralVisitors7d)}, Clarity-friction=${na(s.clarityFrictionPagesCount)}, fake-alerts=${s.fakeTrafficAlerts.length}`
     ),
   ].join('\n');
   fs.writeFileSync(path.join(DATA_DIR, 'digest.md'), digest);

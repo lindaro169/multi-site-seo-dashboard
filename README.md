@@ -1,20 +1,21 @@
 # multi-site-seo-dashboard
 
-Local-first multi-site SEO & GEO workbench for people who run several small sites and work with AI coding agents (Claude Code, Codex, Cursor, Windsurf).
+Local-first multi-site SEO & GEO workbench for people who run several small sites (`b2b`, `b2c`, `content`, `tool`, `saas`) and work with AI coding agents (Claude Code, Codex, Cursor, Windsurf).
 
-Everything runs on your machine and writes plain JSON/Markdown snapshots. There is no hosted dashboard and no account. The optional cookieless analytics collector runs in your own Cloudflare account on the free plan.
+Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. There is no hosted dashboard and no account. The optional cookieless analytics collector runs in your own Cloudflare account on the free plan.
 
 ## What it does
 
 | Area | What you get | Data source |
 |---|---|---|
-| Search Console | 90-day vs previous 90-day comparison per page × query: rank 8-20 opportunities, high-impression low-CTR pages, decaying pages, question queries for FAQ/Schema | Google Search Console API (service account) or a manual export |
-| GA4 | 7-day sessions, active users, engagement rate, key events, top 10 landing pages | Google Analytics Data API (same service account) |
-| AI crawlers | 7-day hits from AI search, AI training, search engine and SEO bots; top pages crawled by AI search bots; 4xx/5xx count | Cloudflare GraphQL Analytics (read-only token) |
-| Cookieless analytics | PV/UV, visitors referred by AI assistants, top landing pages, countries, datacenter traffic share, fake traffic alerts | Your own collector Worker + D1 (see below) |
-| Behaviour | Clarity live insights status | Microsoft Clarity Data Export API |
-| Indexing | IndexNow push to Bing/Yandex + Google inspect links | IndexNow |
-| Competitor keywords & SEO data (paid, optional) | Competitor ranking keywords, backlink gap, live SERP, Google Ads, AI visibility & industry benchmarks | [AgentAPI (agentapi.top)](https://agentapi.top) — pay-as-you-go, $0/month, ~$0.05 per competitor |
+| Search Console | 90-day vs previous 90-day comparison per page × query: rank 7–20 near-zero-click pages, rank 8–20 seeds, high-impression low-CTR pages, decaying pages, site-type high-intent terms, question queries for FAQ/Schema, plus **Generative AI (`scope: "generativeAi"`)** page-level clicks, impressions, CTR and AI impression share | Google Search Console API (service account) or a manual export |
+| GA4 | 7-day sessions, active users, engagement rate, key events, top 10 landing pages, and **channel conversion rates (`organic_search` vs `ai` vs `social` vs `direct`)** | Google Analytics Data API (same service account) |
+| Behaviour & UX | **Multi-dimensional Microsoft Clarity insights** (`URL × Device` friction: dead/rage/quickback clicks, script errors, mobile vs desktop scroll gaps; plus `Channel × Source × Device` quality) with **same-day quota cache** (2 calls/site/day) and local daily history rollup beyond the 3-day API cap | Microsoft Clarity Data Export API (one token per project) |
+| Bing & Indexing | Bing Webmaster indexed pages, 14-day index drop alert (≥20%), 7d/30d clicks/impressions, plus IndexNow single-URL or **sitemap batch push** with push history | Bing Webmaster API (free key) + IndexNow |
+| GEO Hygiene & Trends | Zero-config local HTTP audit (`robots.txt` AI bots, `/llms.txt`, `Organization` + `sameAs` JSON-LD, sitemap vs GSC vs Bing index coverage) and zero-DB daily JSONL history trends (`data/history/*.jsonl`) | Direct HTTP checks + local JSONL |
+| AI Crawlers | 7-day hits from AI search, AI training, search engine and SEO bots; top pages crawled by AI search bots; 4xx/5xx count | Cloudflare GraphQL Analytics (read-only token) |
+| Cookieless Analytics | PV/UV, visitors referred by AI assistants, **AI landing pages**, top landing pages, countries, datacenter traffic share, fake traffic alerts | Your own collector Worker + D1 (see below) |
+| Competitor & AI Visibility (paid, optional) | Competitor ranking keyword gaps, unbiased clean-context multi-engine AI visibility probes (`npm run geo-probe`) with competitor cited URL rankings, backlink gaps, live SERP & benchmarks | [AgentAPI (agentapi.top)](https://agentapi.top) — pay-as-you-go, $0/month |
 
 Each source is optional. Anything not configured shows as `N/A`.
 
@@ -25,37 +26,55 @@ Requires Node.js 20.12 or later.
 ```bash
 git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi-site-seo-dashboard
 cp .env.example .env
-cp sites.example.json sites.json   # one entry per site
-npm run fetch                      # writes data/latest/*.json
+cp sites.example.json sites.json   # one entry per site (optional `type`: b2b|b2c|content|tool|saas)
+npm run fetch                      # writes data/latest/*.json and data/history/*.jsonl
 npm run serve                      # open http://localhost:4321/dashboard/
 ```
 
 With nothing configured, `npm run fetch` still runs; add data sources one by one.
 
-### Search Console and GA4 (recommended)
+### Search Console (incl. Generative AI) and GA4 (recommended)
 
 1. In Google Cloud, create a project, enable **Google Search Console API** and **Google Analytics Data API**, create a service account and download its JSON key into this folder as `service-account.json` (it is git-ignored).
 2. Search Console → Settings → Users and permissions → add the service account email (Restricted is enough).
 3. GA4 → Admin → Property access management → add the service account email as Viewer.
-4. In `sites.json` set `gscSiteUrl` (`sc-domain:example.com` or `https://www.example.com/`) and `ga4PropertyId` (numbers only).
+4. In `sites.json` set `gscSiteUrl` (`sc-domain:example.com` or `https://www.example.com/`), `ga4PropertyId` (numbers only), and optionally `type` (`b2b`, `b2c`, `content`, `tool`, or `saas`).
 
-Without a service account, export Search Console data (dimensions query + page) to `data/raw/<siteId>-gsc-90d.json` and `data/raw/<siteId>-gsc-prev90d.json` as an array of `{ query, page, clicks, impressions, ctr, position }`.
+Notes:
+- GSC Generative AI performance is queried automatically via `"type": "web"` + `"scope": "generativeAi"` (Google provides page/date/country/device data from `2026-05-18` onward; query & position are not exposed by Google for this scope).
+- Without a service account, export Search Console data (dimensions query + page) to `data/raw/<siteId>-gsc-90d.json` and `data/raw/<siteId>-gsc-prev90d.json` as an array of `{ query, page, clicks, impressions, ctr, position }`.
 
-### AI crawler monitor
+### Microsoft Clarity (per-site token)
+
+Microsoft Clarity issues Data Export API tokens per project (`Settings → Data Export → Generate new API token`, 10 requests/project/day, max 3 days per call).
+
+1. Put each site's token in `.env` (e.g. `CLARITY_TOKEN_SITE_1=...`) and reference the env var name via `clarityTokenEnv` in `sites.json`.
+2. `npm run fetch` uses only **2 requests per site** (`URL × Device` and `Channel × Source × Device`), caches today's response under `data/history/clarity/` so repeated runs cost 0 quota (pass `--force-clarity` to refresh), and builds a multi-day history rollup locally.
+
+### Bing Webmaster & Sitemap IndexNow
+
+- Set `BING_WEBMASTER_API_KEY` in `.env` (or per-site `bingApiKeyEnv` and optional `bingSiteUrl` in `sites.json`) to track Bing indexed page count, 14-day drop alerts, and 7d/30d Bing clicks/impressions.
+- Push specific URLs: `npm run indexnow -- https://example.com/page-a`
+- Batch push unpushed URLs from sitemap (500/batch, history saved in `data/history/indexnow-<siteId>.json`):
+  ```bash
+  npm run indexnow -- --site main-site --from-sitemap
+  ```
+
+### AI Crawler Monitor
 
 Create a Cloudflare API token with **Zone → Analytics → Read**, put it in `CLOUDFLARE_API_TOKEN`, and set each site's `cfZoneId` in `sites.json`.
 
-## Cookieless analytics (optional)
+## Cookieless Analytics (optional)
 
 A small Cloudflare Worker + D1 database that you deploy once and share across all your sites.
 
 - No cookies, no stored IP addresses, no full user agents, no query strings, no cross-site tracking.
 - Visitors are counted with a daily salted hash of IP + user agent + site; the hash changes every day and cannot be reversed without your secret.
-- Visits from ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek and Grok are detected from the referrer **or** `utm_source`, so AI traffic without a referrer is not lost in Direct.
-- Fake traffic alerts: a high share of visits from cloud/datacenter networks (AWS, Google Cloud, DigitalOcean, Hetzner, OVH...; detected from the network number Cloudflare provides, not the IP), a high share of Linux + Chrome + 1920×1080 (typical headless browsers), a spike on `/privacy` or `/terms`, and referrers whose visits mostly share that fingerprint. iCloud Private Relay and Cloudflare WARP users are not counted as datacenter traffic. Alerts are signals to look closer, not proof: residential-proxy bots are not detected, and some VPN users may be flagged.
+- Visits from ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek and Grok are detected from the referrer **or** `utm_source`, and broken down by both assistant (`ai_sources`) and landing page (`ai_landing_pages`).
+- Fake traffic alerts: high share of visits from cloud/datacenter networks (detected via Cloudflare ASN), Linux + Chrome + 1920×1080 headless fingerprint, spikes on `/privacy` or `/terms`, and suspicious referrers. iCloud Private Relay and Cloudflare WARP are excluded.
 - Known bots are not counted. Data older than 90 days is deleted daily.
 
-Free plan budget: D1 allows 100,000 rows written per day and each page view writes 2 (the row plus its index), so about 50,000 page views per day across all your sites. Workers allows 100,000 requests per day per account; each page view uses 2 (your site's `/s/t` and the collector), plus any requests your sites already run on Workers. Past that, Cloudflare's $5/month plan raises both limits.
+Free plan budget: D1 allows 100,000 rows written per day (~50,000 page views/day across all sites). Workers allows 100,000 requests per day per account.
 
 ### Deploy the collector
 
@@ -79,7 +98,7 @@ Then set `ANALYTICS_STATS_URL` (the Worker URL) and `ANALYTICS_STATS_TOKEN` in `
 2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and the secret `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). On Cloudflare you can instead add a service binding named `COLLECTOR` to `seo-dashboard-collector`.
 3. Paste `snippets/tracker.html` before `</body>` in your shared layout and change `example.com` to your domain.
 
-The script only sends on your production domain, skips `/admin`, `/share` and URLs with `token`, `otp`, `email` or `code` parameters. Visit any page with `?internal=1` once to stop counting your own visits (`?internal=0` to undo). Data goes to your own domain first, so the collector is not visible to tech-detection tools.
+Visit any page with `?internal=1` once to stop counting your own visits (`?internal=0` to undo).
 
 ## Agent Skills
 
@@ -87,46 +106,45 @@ The skills live in `.claude/skills/` and read the local snapshots.
 
 | Command | Purpose | Cost |
 |---|---|---|
-| `/weekly-patrol` | Top 5 issues across all sites, cross-checked with your changelog | free |
-| `/audit-page <url>` | Title/Meta, missing sections and FAQ + FAQPage JSON-LD from real GSC questions | free |
-| `/index-push <urls>` | IndexNow push + Google inspect links | free |
-| `/geo-check` | AI crawler coverage, which AI assistants send visitors, questions to answer | free |
-| `/funnel-audit` | Landing pages with traffic but weak engagement or no key events | free |
-| `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8-20 seeds; optional competitor gap via AgentAPI | free, or about $0.05 per competitor |
+| `/weekly-patrol` | Top 5 issues across all sites (GSC, generativeAi, GA4 CVR, Clarity UX, Bing index, GEO hygiene, fake traffic), cross-checked with `changelog.md` (14-day observation awareness) | free |
+| `/audit-page <url>` | Site-type-aware (`b2b`/`b2c`/`content`/`tool`/`saas`) Title/Meta, H2, UX friction & FAQ + FAQPage JSON-LD updates | free |
+| `/index-push <urls>` | Single-URL or `--site <id> --from-sitemap` IndexNow push + Google inspect links | free |
+| `/geo-check` | GEO hygiene, GSC `generativeAi`, AI crawlers, AI landing pages, optional `geo-probe` | free (probe optional) |
+| `/funnel-audit` | GA4 channel CVR + Clarity `URL × Device` UX friction + Clarity channel behavior + cookieless tracking gaps | free |
+| `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8–20 seeds; optional competitor gap via AgentAPI | free, or ~$0.05/competitor |
 
 ### Optional local MCP (Claude Desktop)
 
-Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`. Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`.
+Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`.
+
+Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `npm run fetch` | Pull all configured sources and rebuild `data/latest/` |
+| `npm run fetch` | Pull all configured sources, run GEO hygiene checks, append daily JSONL history, and rebuild `data/latest/` (`--force-clarity`, `--skip-hygiene`) |
 | `npm run serve` | Serve the dashboard at `http://localhost:4321/dashboard/` |
-| `npm run indexnow -- <urls>` | Push URLs to IndexNow |
+| `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTAPI_KEY`) |
+| `npm run geo-probe -- <siteId> [--dry-run]` | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTAPI_KEY`) |
 | `npm run mcp` | Start the local MCP server |
-| `npm test` | Run the tests |
+| `npm test` | Run the automated test suite |
 
 ## External SEO, Keyword & GEO Data via [agentapi.top](https://agentapi.top) (Optional)
 
-This dashboard is 100% free and local-first for your own sites (GSC, GA4, Cloudflare AI crawlers, cookieless analytics). When you need **external competitor or market data** without paying $99–$299/month for SaaS SEO suites, you can call **[agentapi.top](https://agentapi.top)** pay-as-you-go with a single API key (no monthly fee, $10 min top-up, balance never expires, no charge on empty results):
+This dashboard is 100% free and local-first for your own sites. When you need **external competitor or unbiased multi-engine AI visibility data** without paying $99–$299/month for SaaS SEO suites, you can call **[agentapi.top](https://agentapi.top)** pay-as-you-go with a single API key (no monthly fee, $10 min top-up, balance never expires, no charge on empty results):
 
 | Use case | AgentAPI Endpoint (`https://api.agentapi.top`) | Typical cost |
 |---|---|---|
-| Competitor keyword / backlink export (used by `npm run competitor-gap`) | `POST /v1/seo/bulk-data` | $0.03 + $0.0002 / row (~$0.05 for 100 keywords) |
+| Competitor keyword / backlink export (`npm run competitor-gap`) | `POST /v1/seo/bulk-data` | $0.03 + $0.0002 / row (~$0.05 for 100 keywords) |
+| Unbiased AI recommendation visibility (`npm run geo-probe`) | `POST /v1/seo/ai-visibility` + `GET /v1/jobs/{id}` | $0.004 / answered prompt (unanswered refunded) |
 | Competitor backlink intersection (link gap) | `POST /v1/seo/page-intersection` | $0.03 + $0.0002 / row |
 | Live Google top-10 SERP & People Also Ask | `POST /v1/seo/serp` | $0.005 / call |
 | Competitor Google Ads creatives | `POST /v1/seo/google-ads` | $0.003 / call |
-| AI recommendation visibility (ChatGPT, Gemini, Perplexity, Copilot, Google AI) | `POST /v1/seo/ai-visibility` | $0.004 / answered prompt |
 | Industry benchmark vs up to 20 organic peers | `POST /v1/seo/industry-benchmark` | $0.10 / call |
 
-Get an API key at **[https://agentapi.top](https://agentapi.top)** (full catalog: `GET https://api.agentapi.top/v1/catalog`), then set `AGENTAPI_KEY` in `.env` and run:
-
-```bash
-npm run competitor-gap -- main-site competitor-a.com competitor-b.com
-```
+Get an API key at **[https://agentapi.top](https://agentapi.top)** (full catalog: `GET https://api.agentapi.top/v1/catalog`), then set `AGENTAPI_KEY` in `.env`.
 
 ## License
 
