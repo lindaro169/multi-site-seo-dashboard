@@ -1,7 +1,8 @@
 // 收数 Worker：各站把访问转发到 POST /ingest，看板用 GET /api/stats 拉汇总。
 // 密钥（wrangler secret put）：INGEST_SECRET（站点转发用）、STATS_TOKEN（看板读取用）、HASH_SECRET（访客哈希的盐）
 import {
-  buildEvent, constantTimeEqual, detectFakeTraffic, isLegalPath, utcDay,
+  buildEvent, constantTimeEqual, detectFakeTraffic, isLegalPath,
+  matchAllowedOrigin, parseAllowedOrigins, utcDay,
 } from './lib.js';
 
 const json = (data, status = 200) =>
@@ -14,6 +15,8 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === 'POST' && url.pathname === '/ingest') return await ingest(request, env);
+      if (request.method === 'OPTIONS' && url.pathname === '/collect') return handleCollectPreflight(request, env);
+      if (request.method === 'POST' && url.pathname === '/collect') return await collectDirect(request, env);
       if (request.method === 'GET' && url.pathname === '/api/stats') return await stats(request, env, url);
       return json({ error: 'not_found' }, 404);
     } catch (err) {
@@ -28,6 +31,64 @@ export default {
     await env.DB.prepare('DELETE FROM page_events WHERE day < ?1').bind(cutoff).run();
   },
 };
+
+async function insertEvent(env, event) {
+  await env.DB.prepare(
+    `INSERT INTO page_events (site_id, day, visitor_hash, path, source, referrer_host, is_ai_source, country, os_browser, screen, created_at, asn, as_org, is_datacenter)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
+  ).bind(
+    event.site_id, event.day, event.visitor_hash, event.path, event.source, event.referrer_host,
+    event.is_ai_source, event.country, event.os_browser, event.screen, event.created_at,
+    event.asn, event.as_org, event.is_datacenter,
+  ).run();
+}
+
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+function handleCollectPreflight(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const matched = matchAllowedOrigin(origin, parseAllowedOrigins(env.ALLOWED_ORIGINS));
+  if (!matched) return json({ error: 'origin_not_allowed' }, 403);
+  return new Response(null, { status: 204, headers: corsHeaders(origin) });
+}
+
+/**
+ * 浏览器直连收数模式（给 Shopify / WordPress / Webflow / 静态站等非 Cloudflare 托管站点使用）。
+ * 默认关闭，仅当配置了 ALLOWED_ORIGINS 白名单且 Origin 命中时生效；
+ * Cloudflare 会自动附带国家与 ASN 机房网络信息。
+ */
+async function collectDirect(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const matched = matchAllowedOrigin(origin, parseAllowedOrigins(env.ALLOWED_ORIGINS));
+  if (!matched) return json({ error: 'origin_not_allowed' }, 403);
+
+  const text = await request.text();
+  if (text.length > 2048) return json({ error: 'payload_too_large' }, 413);
+  let body;
+  try { body = JSON.parse(text || '{}'); } catch { return json({ error: 'bad_json' }, 400); }
+
+  const event = await buildEvent({
+    body,
+    siteId: matched.siteId,
+    siteHost: matched.siteHost,
+    ip: request.headers.get('CF-Connecting-IP') || '',
+    ua: request.headers.get('User-Agent') || '',
+    country: request.headers.get('CF-IPCountry') || '',
+    asn: request.cf?.asn ?? '',
+    asOrg: request.cf?.asOrganization ?? '',
+    secret: env.HASH_SECRET,
+  });
+  if (event) await insertEvent(env, event);
+  return new Response(null, { status: 204, headers: corsHeaders(origin) });
+}
 
 async function ingest(request, env) {
   if (!constantTimeEqual(request.headers.get('X-Ingest-Secret') || '', env.INGEST_SECRET || '')) {
@@ -51,14 +112,7 @@ async function ingest(request, env) {
   });
   if (!event) return new Response(null, { status: 204 });
 
-  await env.DB.prepare(
-    `INSERT INTO page_events (site_id, day, visitor_hash, path, source, referrer_host, is_ai_source, country, os_browser, screen, created_at, asn, as_org, is_datacenter)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
-  ).bind(
-    event.site_id, event.day, event.visitor_hash, event.path, event.source, event.referrer_host,
-    event.is_ai_source, event.country, event.os_browser, event.screen, event.created_at,
-    event.asn, event.as_org, event.is_datacenter,
-  ).run();
+  await insertEvent(env, event);
   return new Response(null, { status: 204 });
 }
 

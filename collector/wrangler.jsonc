@@ -7,6 +7,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "seo-dashboard-analytics", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
   ],
+  // 可选：启用非 Cloudflare 站点（Shopify / WordPress / 静态站）的浏览器直连模式 POST /collect。
+  // 格式："site-id-1=https://example.com,site-id-2=https://shop.example.org"（留空则默认关闭直连）
+  // "vars": { "ALLOWED_ORIGINS": "" },
   // 每天 03:17 UTC 清理 90 天前的数据
   "triggers": { "crons": ["17 3 * * *"] }
 }
