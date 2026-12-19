@@ -7,7 +7,7 @@ description: Run a weekly multi-site SEO/GEO anomaly patrol from local JSON snap
 2. Read `data/latest/overview.json`, `priority-issues.json`, `digest.md`, `ga4.json`, `gsc-genai.json`, `clarity.json`, `bing.json`, `geo-hygiene.json`, `history-trends.json`, `cookieless-stats.json` (if present) and `context/changelog.md`.
 3. Rank the top 5 highest-impact issues across all sites:
    - Rank 7–20 high-impression near-zero-click pages (`edge_7_20_zero_click`),
-   - Traffic decay >30% (`decay_90d`) or Bing index drop ≥20% (`bing_index_drop`),
+   - Traffic decay >30% (`decay_90d`) or Bing index drop ≥20% (`bing_index_drop`) — for any site with severe traffic decay, run `npm run diagnose-drop -- <siteId>` to pinpoint the exact cliff date, top losing pages/queries, and live Google URL Inspection index verdicts,
    - 4xx/5xx spikes, GEO hygiene failures (`robots.txt` blocking AI bots, missing `/llms.txt` or `Organization+sameAs`),
    - Clarity UX friction pages (`rageClicks`, `deadClicks`, high `quickbackSessionPct`, `scriptErrors`, mobile scroll gaps),
    - High-AI-impression low-CTR pages (`genai_high_imp_low_ctr`) and any `fakeTrafficAlerts`.

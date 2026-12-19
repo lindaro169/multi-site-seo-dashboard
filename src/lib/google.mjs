@@ -77,23 +77,85 @@ export function gscWindows(now = new Date()) {
   return { current: [day(start), day(end)], previous: [day(prevStart), day(prevEnd)] };
 }
 
+/** 支持的 GSC 搜索类型（默认只查 web；可在 sites.json 的 gscSearchTypes 里按需开启 webMultimodal / news 等） */
+export const GSC_SEARCH_TYPES = ['web', 'webMultimodal', 'news', 'discover', 'image', 'video'];
+
 /** 拉一个时间窗口的 query × page 数据，最多 4 页 × 25000 行 */
-export async function fetchGscRows({ token, siteUrl, startDate, endDate, maxPages = 4, fetchImpl }) {
+export async function fetchGscRows({ token, siteUrl, startDate, endDate, searchType = 'web', maxPages = 4, fetchImpl }) {
   const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`;
   const rows = [];
   for (let page = 0; page < maxPages; page++) {
+    const reqBody = { startDate, endDate, dimensions: ['query', 'page'], rowLimit: 25000, startRow: page * 25000 };
+    if (searchType && searchType !== 'web') reqBody.type = searchType;
     const data = await fetchJson(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ startDate, endDate, dimensions: ['query', 'page'], rowLimit: 25000, startRow: page * 25000 }),
+      body: JSON.stringify(reqBody),
     }, { fetchImpl });
     const batch = data.rows || [];
     for (const r of batch) {
-      rows.push({ query: r.keys?.[0] || '', page: r.keys?.[1] || '', clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 });
+      rows.push({
+        query: r.keys?.[0] || '',
+        page: r.keys?.[1] || '',
+        clicks: r.clicks || 0,
+        impressions: r.impressions || 0,
+        ctr: r.ctr || 0,
+        position: typeof r.position === 'number' ? r.position : null,
+      });
     }
     if (batch.length < 25000) break;
   }
   return rows;
+}
+
+/** 按日期拉取 GSC 每日趋势（用于流量暴跌诊断定位拐点日） */
+export async function fetchGscDaily({ token, siteUrl, startDate, endDate, searchType = 'web', fetchImpl }) {
+  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`;
+  const reqBody = { startDate, endDate, dimensions: ['date'], rowLimit: 1000 };
+  if (searchType && searchType !== 'web') reqBody.type = searchType;
+  const data = await fetchJson(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(reqBody),
+  }, { fetchImpl });
+  return (data.rows || [])
+    .map((r) => ({
+      date: r.keys?.[0] || '',
+      clicks: r.clicks || 0,
+      impressions: r.impressions || 0,
+      ctr: Number((r.ctr || 0).toFixed(4)),
+      position: typeof r.position === 'number' ? Number(r.position.toFixed(2)) : null,
+    }))
+    .filter((r) => r.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 调用 GSC URL Inspection API 查询单页实时索引状态（免费，每站每天上限 2000 次） */
+export async function inspectGscUrl({ token, siteUrl, inspectionUrl, languageCode = 'en-US', fetchImpl }) {
+  const url = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+  const data = await fetchJson(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inspectionUrl, siteUrl, languageCode }),
+  }, { fetchImpl });
+  const idx = data?.inspectionResult?.indexStatusResult || {};
+  const norm = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+  const googleCanonical = idx.googleCanonical || null;
+  const userCanonical = idx.userCanonical || null;
+  const canonicalMismatch = Boolean(googleCanonical && norm(googleCanonical) !== norm(userCanonical || inspectionUrl));
+  return {
+    url: inspectionUrl,
+    verdict: idx.verdict || 'VERDICT_UNSPECIFIED',
+    coverageState: idx.coverageState || null,
+    indexingState: idx.indexingState || null,
+    robotsTxtState: idx.robotsTxtState || null,
+    pageFetchState: idx.pageFetchState || null,
+    lastCrawlTime: idx.lastCrawlTime || null,
+    crawledAs: idx.crawledAs || null,
+    googleCanonical,
+    userCanonical,
+    canonicalMismatch,
+  };
 }
 
 /**

@@ -48,6 +48,11 @@ const TOOLS = [
     description: 'Return GA4 7-day channel conversion rates (SEO vs AI vs Social vs Direct) and top landing pages.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
+  {
+    name: 'get_drop_diagnosis',
+    description: 'Return the latest automated traffic-drop diagnosis report (drop cliff date, top losing pages/queries, URL Inspection index verdicts, changelog & AI cannibalization correlation) for a site.',
+    inputSchema: { type: 'object', properties: { site_id: { type: 'string' } }, required: ['site_id'] },
+  },
 ];
 
 function handleTool(name, args = {}) {
@@ -86,6 +91,11 @@ function handleTool(name, args = {}) {
   }
   if (name === 'get_channel_conversions') {
     return filterByDomain(readJson('ga4.json'));
+  }
+  if (name === 'get_drop_diagnosis') {
+    const id = String(args.site_id || '').replace(/[^a-z0-9._-]/gi, '');
+    if (!id) throw new Error('site_id is required');
+    return readJson(`${id}-drop-diagnosis.json`);
   }
   throw new Error(`Unknown tool: ${name}`);
 }

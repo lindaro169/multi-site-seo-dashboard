@@ -31,7 +31,8 @@
     "collector:dev": "cd collector && npx wrangler dev",
     "collector:deploy": "cd collector && npx wrangler deploy",
     "competitor-gap": "node src/competitor-gap.mjs",
-    "geo-probe": "node src/geo-probe.mjs"
+    "geo-probe": "node src/geo-probe.mjs",
+    "diagnose-drop": "node src/diagnose-drop.mjs"
   },
   "engines": {
     "node": ">=20.12.0"

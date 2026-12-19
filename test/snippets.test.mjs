@@ -86,3 +86,54 @@ test('前端脚本：?internal=1 之后自己人不计数，?internal=0 恢复',
   assert.equal(runTracker('https://example.com/blog', { store }).sent, null);
   assert.notEqual(runTracker('https://example.com/?internal=0', { store }).sent, null);
 });
+
+const directTrackerSrc = fs.readFileSync(new URL('../snippets/tracker-direct.html', import.meta.url), 'utf8')
+  .match(/<script>([\s\S]*)<\/script>/)[1];
+
+test('直连版前端脚本（Shopify/WordPress/静态站）：发送到 /collect 且保持隐私过滤', () => {
+  const u = new URL('https://www.example.com/blog/guide?utm_source=perplexity.ai');
+  let sent = null;
+  vm.runInNewContext(directTrackerSrc, {
+    location: { hostname: u.hostname, pathname: u.pathname, search: u.search },
+    document: { referrer: '' },
+    screen: { width: 1280, height: 800 },
+    URLSearchParams,
+    Blob: class { constructor(parts, opts) { this.text = parts.join(''); this.type = opts?.type; } },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { sendBeacon: (url, blob) => { sent = { url, type: blob.type, data: JSON.parse(blob.text) }; return true; } },
+  });
+  assert.equal(sent.url, 'https://stats.example.com/collect');
+  assert.equal(sent.type, 'text/plain');
+  assert.deepEqual(sent.data, { p: '/blog/guide', r: '', u: 'perplexity.ai', s: '1280x800' });
+});
+
+test('Vercel Serverless /api/s/t.js：转发 X-Forwarded-For、x-vercel-ip-country 与密钥', async () => {
+  const { default: handler } = await import('../snippets/vercel-api/api/s/t.js');
+  const prevEnv = { ...process.env };
+  const prevFetch = globalThis.fetch;
+  const calls = [];
+  process.env.SITE_ID = 'v-site';
+  process.env.SITE_DOMAIN = 'example.com';
+  process.env.COLLECTOR_URL = 'https://c.example.workers.dev';
+  process.env.COLLECTOR_INGEST_SECRET = 'vsec';
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 204 }); };
+
+  let statusCode = 0;
+  const res = { status: (c) => { statusCode = c; return { end: () => {}, json: (d) => d }; } };
+  try {
+    await handler({
+      method: 'POST',
+      headers: { host: 'www.example.com', 'x-forwarded-for': '8.8.8.8, 10.0.0.1', 'x-vercel-ip-country': 'GB', 'user-agent': 'UA' },
+      body: { p: '/pricing' },
+    }, res);
+  } finally {
+    globalThis.fetch = prevFetch;
+    process.env = prevEnv;
+  }
+  assert.equal(statusCode, 204);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://c.example.workers.dev/ingest');
+  assert.equal(calls[0].init.headers['X-Client-IP'], '8.8.8.8');
+  assert.equal(calls[0].init.headers['X-Client-Country'], 'GB');
+  assert.equal(calls[0].init.headers['X-Ingest-Secret'], 'vsec');
+});

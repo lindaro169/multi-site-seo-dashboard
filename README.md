@@ -42,6 +42,8 @@ With nothing configured, `npm run fetch` still runs; add data sources one by one
 
 Notes:
 - GSC Generative AI performance is queried automatically via `"type": "web"` + `"scope": "generativeAi"` (Google provides page/date/country/device data from `2026-05-18` onward; query & position are not exposed by Google for this scope).
+- Optional extra GSC search types: add `"gscSearchTypes": ["web", "webMultimodal", "news"]` per site in `sites.json` to also pull Google Lens / multimodal or Google News performance (defaults to `["web"]` only).
+- Automated traffic-drop diagnosis: run `npm run diagnose-drop -- <siteId>` to pinpoint the exact cliff date, list top losing pages/queries, run live Google URL Inspection API checks on the worst losers, and correlate with `context/changelog.md` & `gsc-genai.json`.
 - Without a service account, export Search Console data (dimensions query + page) to `data/raw/<siteId>-gsc-90d.json` and `data/raw/<siteId>-gsc-prev90d.json` as an array of `{ query, page, clicks, impressions, ctr, position }`.
 
 ### Microsoft Clarity (per-site token)
@@ -90,13 +92,22 @@ npx wrangler deploy
 
 Then set `ANALYTICS_STATS_URL` (the Worker URL) and `ANALYTICS_STATS_TOKEN` in `.env`.
 
-### Add tracking to each site (about 2 minutes)
+### Add tracking to each site (works on Cloudflare, Vercel, Shopify, WordPress & static sites)
 
-1. Copy the `/s/t` forwarder into the site:
+The collector Worker can live in **any Cloudflare account** (even a separate free Cloudflare account from where your sites are hosted — just connect over HTTPS using `COLLECTOR_URL` + `COLLECTOR_INGEST_SECRET`).
+
+**Option A — First-party `/s/t` proxy (recommended for Cloudflare / Vercel / Next.js, resists ad blockers):**
+1. Copy the `/s/t` forwarder into your site:
    - Cloudflare Pages: `snippets/pages-functions/functions/s/t.js` → `functions/s/t.js`
    - Astro on Cloudflare Workers: `snippets/astro-workers/src/pages/s/t.ts` → `src/pages/s/t.ts`
-2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and the secret `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). On Cloudflare you can instead add a service binding named `COLLECTOR` to `seo-dashboard-collector`.
+   - Next.js App Router (Vercel / Node): `snippets/vercel-nextjs/app/s/t/route.ts` → `app/s/t/route.ts`
+   - Generic Vercel Serverless: `snippets/vercel-api/api/s/t.js` → `api/s/t.js`
+2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). If the site and collector share the same Cloudflare account, you can optionally use a Service Binding named `COLLECTOR`.
 3. Paste `snippets/tracker.html` before `</body>` in your shared layout and change `example.com` to your domain.
+
+**Option B — Direct browser collection `POST /collect` (for Shopify, WordPress, Webflow, static HTML or any non-Cloudflare host):**
+1. On the collector Worker, set `ALLOWED_ORIGINS` (e.g. `npx wrangler secret put ALLOWED_ORIGINS` or `vars` in `collector/wrangler.jsonc`) with `"your-site-id=https://example.com,site-2=https://shop.example.org"`. Direct mode stays disabled (HTTP 403) unless `ALLOWED_ORIGINS` is explicitly configured.
+2. Paste `snippets/tracker-direct.html` before `</body>` and set `DOMAIN` and `COLLECTOR_ENDPOINT` (`https://<your-collector>/collect`). Because requests hit Cloudflare directly, even Shopify/WordPress/static sites automatically get free country + ASN datacenter fake-traffic detection.
 
 Visit any page with `?internal=1` once to stop counting your own visits (`?internal=0` to undo).
 
@@ -117,7 +128,7 @@ The skills live in `.claude/skills/` and read the local snapshots.
 
 Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`.
 
-Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`.
+Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`.
 
 ## Commands
 
@@ -128,6 +139,7 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 | `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTAPI_KEY`) |
 | `npm run geo-probe -- <siteId> [--dry-run]` | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTAPI_KEY`) |
+| `npm run diagnose-drop -- <siteId>` | Automated traffic-drop diagnosis: cliff date, top losing pages/queries, Google URL Inspection index checks & root-cause correlation |
 | `npm run mcp` | Start the local MCP server |
 | `npm test` | Run the automated test suite |
 

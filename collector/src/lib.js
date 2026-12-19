@@ -205,5 +205,60 @@ export function isLegalPath(path = '') {
   return LEGAL_PATHS.test(path);
 }
 
+/**
+ * 解析直连模式白名单（环境变量 ALLOWED_ORIGINS）。
+ * 支持两种写法：
+ *   1. "site-a=https://example.com,site-b=https://shop.example.org"
+ *   2. JSON 对象 '{"site-a":"https://example.com"}'
+ * 每个域名会自动同时放行带 www 与不带 www 的 https 来源。
+ */
+export function parseAllowedOrigins(raw = '') {
+  const map = new Map();
+  const s = String(raw || '').trim();
+  if (!s) return map;
+
+  const register = (siteId, originStr) => {
+    const id = String(siteId || '').trim();
+    if (!id || !/^[a-z0-9][a-z0-9-]{0,39}$/i.test(id)) return;
+    try {
+      const u = new URL(String(originStr || '').trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+      const baseHost = u.hostname.toLowerCase().replace(/^www\./, '');
+      const port = u.port ? `:${u.port}` : '';
+      map.set(`${u.protocol}//${baseHost}${port}`, { siteId: id, siteHost: baseHost });
+      map.set(`${u.protocol}//www.${baseHost}${port}`, { siteId: id, siteHost: baseHost });
+    } catch { /* ignore invalid origin */ }
+  };
+
+  if (s.startsWith('{')) {
+    try {
+      const obj = JSON.parse(s);
+      for (const [k, v] of Object.entries(obj)) {
+        if (/^https?:\/\//i.test(k)) register(v, k);
+        else register(k, v);
+      }
+      return map;
+    } catch { return map; }
+  }
+
+  for (const pair of s.split(',')) {
+    const eq = pair.indexOf('=');
+    if (eq < 1) continue;
+    register(pair.slice(0, eq), pair.slice(eq + 1));
+  }
+  return map;
+}
+
+export function matchAllowedOrigin(origin = '', allowedMap = new Map()) {
+  if (!origin || !(allowedMap instanceof Map) || allowedMap.size === 0) return null;
+  try {
+    const u = new URL(String(origin).trim());
+    const key = `${u.protocol}//${u.hostname.toLowerCase()}${u.port ? `:${u.port}` : ''}`;
+    return allowedMap.get(key) || null;
+  } catch {
+    return null;
+  }
+}
+
 function round(n) { return Math.round(n * 1000) / 1000; }
 function pct(n) { return `${Math.round(n * 100)}%`; }

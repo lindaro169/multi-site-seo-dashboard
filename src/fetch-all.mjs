@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
-import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, getAccessToken, gscWindows, loadServiceAccount } from './lib/google.mjs';
+import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, getAccessToken, GSC_SEARCH_TYPES, gscWindows, loadServiceAccount } from './lib/google.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
 import { fetchBingStats } from './lib/bing.mjs';
 import { checkGeoHygiene } from './lib/geo-hygiene.mjs';
@@ -69,7 +69,41 @@ async function syncGsc(site, token) {
     genAiStatus = `error: ${errMsg(err)}`;
   }
 
-  return { status: `api:${current.length}_rows`, genAiStatus };
+  const extraTypes = Array.isArray(site.gscSearchTypes)
+    ? [...new Set(site.gscSearchTypes.map((t) => String(t || '').trim()).filter((t) => t && t !== 'web' && GSC_SEARCH_TYPES.includes(t)))]
+    : [];
+  const extraSearchTypes = [];
+  for (const searchType of extraTypes) {
+    try {
+      const extraRows = await fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1], searchType, maxPages: 1 });
+      const clicks = extraRows.reduce((s, r) => s + r.clicks, 0);
+      const impressions = extraRows.reduce((s, r) => s + r.impressions, 0);
+      const byPage = new Map();
+      for (const r of extraRows) {
+        if (!r.page) continue;
+        const p = byPage.get(r.page) || { page: r.page, clicks: 0, impressions: 0 };
+        p.clicks += r.clicks;
+        p.impressions += r.impressions;
+        byPage.set(r.page, p);
+      }
+      const entry = {
+        searchType,
+        clicks,
+        impressions,
+        ctr: impressions > 0 ? Number((clicks / impressions).toFixed(4)) : 0,
+        topPages: [...byPage.values()].sort((a, b) => b.impressions - a.impressions).slice(0, 10),
+      };
+      if (searchType === 'webMultimodal' || searchType === 'discover') {
+        const gen = await fetchGscGenerativeAi({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1], searchType }).catch(() => null);
+        if (gen?.available) entry.generativeAi = gen.totals;
+      }
+      extraSearchTypes.push(entry);
+    } catch (err) {
+      extraSearchTypes.push({ searchType, error: errMsg(err) });
+    }
+  }
+
+  return { status: `api:${current.length}_rows`, genAiStatus, extraSearchTypes };
 }
 
 async function main() {
@@ -87,6 +121,7 @@ async function main() {
   const bingReport = [];
   const geoHygieneReport = [];
   const historyTrends = [];
+  const gscExtraTypesReport = [];
 
   const serviceAccount = loadServiceAccount(process.env.GOOGLE_APPLICATION_CREDENTIALS);
   const googleToken = serviceAccount ? await getAccessToken(serviceAccount) : null;
@@ -95,7 +130,10 @@ async function main() {
 
   for (const site of sites) {
     const siteType = normalizeSiteType(site.type);
-    const gscSync = await syncGsc(site, googleToken).catch((e) => ({ status: `error: ${errMsg(e)}`, genAiStatus: 'error' }));
+    const gscSync = await syncGsc(site, googleToken).catch((e) => ({ status: `error: ${errMsg(e)}`, genAiStatus: 'error', extraSearchTypes: [] }));
+    if (Array.isArray(gscSync.extraSearchTypes) && gscSync.extraSearchTypes.length > 0) {
+      gscExtraTypesReport.push({ siteId: site.id, domain: site.domain, types: gscSync.extraSearchTypes });
+    }
     const gscCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), []);
     const gscPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), []);
     const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || [], { siteType });
@@ -180,6 +218,7 @@ async function main() {
       genAiImpressions90d: genAiAnalysis.available ? genAiAnalysis.totals.impressions : null,
       genAiClicks90d: genAiAnalysis.available ? genAiAnalysis.totals.clicks : null,
       genAiImpressionShare: genAiAnalysis.available ? genAiAnalysis.aiImpressionShare : null,
+      extraSearchTypes: gscSync.extraSearchTypes || [],
       aiSearchBotHits7d: bots?.totals?.ai_search ?? null,
       errors4xx5xx7d: bots?.errors4xx5xx ?? null,
       topAiCrawledPages: bots?.topAiCrawledPages ?? [],
@@ -281,6 +320,7 @@ async function main() {
   writeJson(path.join(DATA_DIR, 'bing.json'), bingReport);
   writeJson(path.join(DATA_DIR, 'geo-hygiene.json'), geoHygieneReport);
   writeJson(path.join(DATA_DIR, 'history-trends.json'), historyTrends);
+  writeJson(path.join(DATA_DIR, 'gsc-extra-types.json'), gscExtraTypesReport);
 
   const na = (v) => v ?? 'N/A';
   const digest = [
