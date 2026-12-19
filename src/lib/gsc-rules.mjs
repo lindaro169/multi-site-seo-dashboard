@@ -4,8 +4,28 @@ export const QUESTION_REGEX =
 export const COMMERCIAL_COMPARE_REGEX =
   /\b(vs|versus|alternative|alternatives|cost|price|pricing|worth it|pros and cons)\b/i;
 
-export const HIGH_INTENT_SPEC_REGEX =
-  /\b(supplier|manufacturer|factory|wholesale|oem|odm|moq|bulk|custom|compatible|replacement|price|quote|certified|ce|ul|iso|\d+(mm|cm|inch|in|kw|btu|ml|oz|kg|lb|gsm|v|w))\b/i;
+export const SITE_TYPES = ['b2b', 'b2c', 'content', 'tool', 'saas', 'general'];
+
+export const HIGH_INTENT_REGEX_BY_TYPE = {
+  b2b: /\b(supplier|manufacturer|factory|wholesale|oem|odm|moq|bulk|custom|compatible|replacement|price|quote|certified|ce|ul|iso|\d+(mm|cm|inch|in|kw|btu|ml|oz|kg|lb|gsm|v|w))\b/i,
+  b2c: /\b(buy|price|cost|discount|coupon|deal|best|review|reviews|size|shipping|shop|store|online|gift|compare|vs|authentic|warranty)\b/i,
+  tool: /\b(free|online|calculator|converter|generator|checker|tester|tool|template|download|formatter|viewer|editor|no signup|api)\b/i,
+  saas: /\b(pricing|price|cost|alternative|alternatives|vs|versus|comparison|demo|free trial|enterprise|integration|api|review|best|software|platform)\b/i,
+  content: /\b(guide|tutorial|how to|explained|examples|checklist|template|vs|versus|best|top|review|2025|2026|comparison|meaning|difference)\b/i,
+  general: /\b(price|pricing|cost|buy|best|review|vs|versus|alternative|free|guide|quote|supplier|tool)\b/i,
+};
+
+/** 保留旧导出以兼容现有引用 */
+export const HIGH_INTENT_SPEC_REGEX = HIGH_INTENT_REGEX_BY_TYPE.b2b;
+
+export function normalizeSiteType(type) {
+  const t = String(type || '').trim().toLowerCase();
+  return SITE_TYPES.includes(t) ? t : 'general';
+}
+
+export function highIntentRegexForType(type) {
+  return HIGH_INTENT_REGEX_BY_TYPE[normalizeSiteType(type)] || HIGH_INTENT_REGEX_BY_TYPE.general;
+}
 
 export function isBrandQuery(query, brandTerms = []) {
   const q = String(query || '').toLowerCase();
@@ -38,7 +58,10 @@ export function extractQuestionQueries(rows, { minImpressions = 5 } = {}) {
   return [...byQuery.values()].sort((a, b) => b.impressions - a.impressions);
 }
 
-export function classifyOpportunities(currentRows, previousRows = [], brandTerms = []) {
+export function classifyOpportunities(currentRows, previousRows = [], brandTerms = [], { siteType = 'general' } = {}) {
+  const normalizedType = normalizeSiteType(siteType);
+  const highIntentRe = highIntentRegexForType(normalizedType);
+
   const prevMap = new Map();
   for (const r of previousRows) {
     prevMap.set(`${r.page || ''}||${(r.query || '').toLowerCase()}`, r);
@@ -46,35 +69,64 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
 
   const buckets = {
     striking_distance_8_20: [],
+    edge_7_20_zero_click: [],
     high_imp_low_ctr: [],
     decay_90d: [],
     micro_volume_high_intent: [],
   };
 
+  let totalClicks = 0;
+  let totalImpressions = 0;
+  let weightedPosSum = 0;
+  let brandClicks = 0;
+  let brandImpressions = 0;
+  const pageStats = new Map();
+
   for (const r of currentRows) {
     const q = (r.query || '').trim();
-    if (!q || isBrandQuery(q, brandTerms)) continue;
     const imp = r.impressions || 0;
     const clicks = r.clicks || 0;
     const ctr = r.ctr || 0;
     const pos = r.position || 99;
-    const prev = prevMap.get(`${r.page || ''}||${q.toLowerCase()}`);
+    const page = r.page || '';
+
+    totalClicks += clicks;
+    totalImpressions += imp;
+    weightedPosSum += pos * imp;
+    if (page && imp > 0) {
+      const ps = pageStats.get(page) || { page, clicks: 0, impressions: 0 };
+      ps.clicks += clicks;
+      ps.impressions += imp;
+      pageStats.set(page, ps);
+    }
+
+    if (!q) continue;
+    if (isBrandQuery(q, brandTerms)) {
+      brandClicks += clicks;
+      brandImpressions += imp;
+      continue;
+    }
+
+    const prev = prevMap.get(`${page}||${q.toLowerCase()}`);
     const impDelta = prev ? imp - (prev.impressions || 0) : null;
     const clickDelta = prev ? clicks - (prev.clicks || 0) : null;
 
     const item = {
       query: q,
-      page: r.page || '',
+      page,
       impressions: imp,
       clicks,
       ctr: Number(ctr.toFixed(4)),
       position: Number(pos.toFixed(2)),
       impDelta,
       clickDelta,
-      isHighIntentSpec: HIGH_INTENT_SPEC_REGEX.test(q),
+      isHighIntentSpec: highIntentRe.test(q),
     };
 
     if (pos >= 8 && pos <= 20 && imp >= 5) buckets.striking_distance_8_20.push(item);
+    if (pos >= 7 && pos <= 20 && imp >= 100 && (clicks <= 1 || ctr < 0.01)) {
+      buckets.edge_7_20_zero_click.push(item);
+    }
     if (pos <= 10 && imp >= 50 && ctr < 0.025) buckets.high_imp_low_ctr.push(item);
     if (prev && (prev.clicks >= 5 || prev.impressions >= 50)) {
       const clickDrop = prev.clicks > 0 ? (prev.clicks - clicks) / prev.clicks : 0;
@@ -88,10 +140,102 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
     buckets[k].sort((a, b) => b.impressions - a.impressions);
   }
 
+  const corePages = [...pageStats.values()]
+    .filter((p) => p.clicks >= 20 || (totalClicks > 0 && p.clicks / totalClicks >= 0.1))
+    .sort((a, b) => b.clicks - a.clicks)
+    .slice(0, 20);
+
+  const summary = {
+    siteType: normalizedType,
+    totalClicks,
+    totalImpressions,
+    avgPosition: totalImpressions > 0 ? Number((weightedPosSum / totalImpressions).toFixed(2)) : null,
+    indexedPagesWithImpressions: pageStats.size,
+    brandClicks,
+    brandImpressions,
+    nonBrandClicks: totalClicks - brandClicks,
+    nonBrandImpressions: totalImpressions - brandImpressions,
+    brandImpressionShare: totalImpressions > 0 ? Number((brandImpressions / totalImpressions).toFixed(4)) : 0,
+    corePages,
+  };
+
   return {
+    summary,
     buckets,
     top20Seeds8to20: buckets.striking_distance_8_20.slice(0, 20),
     questionQueries: extractQuestionQueries(currentRows),
+  };
+}
+
+/**
+ * 结合 GSC 常规数据与 scope=generativeAi 数据，算出站点及页面级的 AI 曝光占比、AI 点击占比与高展低点异常。
+ */
+export function analyzeGenerativeAi({ current = null, previous = null, overallRows = [] } = {}) {
+  if (!current || !current.available) {
+    return {
+      available: false,
+      reason: current?.reason || 'not_configured',
+      totals: { clicks: 0, impressions: 0, ctr: 0 },
+      overallTotals: { clicks: 0, impressions: 0 },
+      aiImpressionShare: null,
+      aiClickShare: null,
+      impDelta: null,
+      clickDelta: null,
+      topPages: [],
+      highImpLowCtrPages: [],
+      byDate: [],
+    };
+  }
+
+  const overallByPage = new Map();
+  let overallClicks = 0;
+  let overallImpressions = 0;
+  for (const r of overallRows) {
+    const page = r.page || '';
+    const clicks = r.clicks || 0;
+    const imp = r.impressions || 0;
+    overallClicks += clicks;
+    overallImpressions += imp;
+    if (!page) continue;
+    const prev = overallByPage.get(page) || { clicks: 0, impressions: 0 };
+    prev.clicks += clicks;
+    prev.impressions += imp;
+    overallByPage.set(page, prev);
+  }
+
+  const pages = (current.pages || []).map((p) => {
+    const ov = overallByPage.get(p.page) || { clicks: 0, impressions: 0 };
+    return {
+      page: p.page,
+      aiClicks: p.clicks,
+      aiImpressions: p.impressions,
+      aiCtr: p.ctr,
+      overallClicks: ov.clicks,
+      overallImpressions: ov.impressions,
+      aiImpressionShare: ov.impressions > 0 ? Number(Math.min(1, p.impressions / ov.impressions).toFixed(4)) : null,
+      aiClickShare: ov.clicks > 0 ? Number(Math.min(1, p.clicks / ov.clicks).toFixed(4)) : null,
+    };
+  }).sort((a, b) => b.aiImpressions - a.aiImpressions);
+
+  const highImpLowCtrPages = pages.filter((p) => p.aiImpressions >= 50 && p.aiCtr < 0.02);
+
+  const aiClicks = current.totals?.clicks || 0;
+  const aiImpressions = current.totals?.impressions || 0;
+  const prevAvailable = Boolean(previous && previous.available);
+
+  return {
+    available: true,
+    startDate: current.startDate,
+    endDate: current.endDate,
+    totals: { clicks: aiClicks, impressions: aiImpressions, ctr: current.totals?.ctr || 0 },
+    overallTotals: { clicks: overallClicks, impressions: overallImpressions },
+    aiImpressionShare: overallImpressions > 0 ? Number(Math.min(1, aiImpressions / overallImpressions).toFixed(4)) : null,
+    aiClickShare: overallClicks > 0 ? Number(Math.min(1, aiClicks / overallClicks).toFixed(4)) : null,
+    impDelta: prevAvailable ? aiImpressions - (previous.totals?.impressions || 0) : null,
+    clickDelta: prevAvailable ? aiClicks - (previous.totals?.clicks || 0) : null,
+    topPages: pages.slice(0, 30),
+    highImpLowCtrPages: highImpLowCtrPages.slice(0, 20),
+    byDate: current.byDate || [],
   };
 }
 
