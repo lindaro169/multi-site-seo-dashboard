@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { fetchGa4Summary, fetchGscRows, fetchJson, gscWindows, signJwt } from '../src/lib/google.mjs';
+import {
+  classifyGa4Channel, fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows,
+  fetchJson, GSC_GENAI_MIN_DATE, gscWindows, signJwt,
+} from '../src/lib/google.mjs';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -40,21 +43,88 @@ test('GSC：按 query × page 拉取，满 25000 行自动翻页，字段整理�
   assert.deepEqual(rows[0], { query: 'how to x', page: 'https://example.com/a', clicks: 1, impressions: 10, ctr: 0.1, position: 9.5 });
 });
 
-test('GA4：汇总指标和前 10 着陆页', async () => {
+test('GSC generativeAi：保留 type=web 与 scope=generativeAi，仅请求 page/date 维度且自动截断最早日期', async () => {
+  const bodies = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    assert.equal(body.type, 'web');
+    assert.equal(body.scope, 'generativeAi');
+    assert.equal(body.startDate, GSC_GENAI_MIN_DATE);
+    if (body.dimensions[0] === 'page') {
+      return json({
+        rows: [
+          { keys: ['https://example.com/guide'], clicks: 12, impressions: 400, ctr: 0.03 },
+          { keys: ['https://example.com/pricing'], clicks: 3, impressions: 200, ctr: 0.015 },
+        ],
+      });
+    }
+    return json({
+      rows: [
+        { keys: ['2026-11-01'], clicks: 7, impressions: 300, ctr: 0.0233 },
+        { keys: ['2026-11-02'], clicks: 8, impressions: 300, ctr: 0.0267 },
+      ],
+    });
+  };
+  const r = await fetchGscGenerativeAi({
+    token: 't',
+    siteUrl: 'sc-domain:example.com',
+    startDate: '2026-04-01',
+    endDate: '2026-11-30',
+    fetchImpl,
+  });
+  assert.equal(r.available, true);
+  assert.equal(r.startDate, '2026-05-18');
+  assert.deepEqual(r.totals, { clicks: 15, impressions: 600, ctr: 0.025 });
+  assert.equal(r.pages.length, 2);
+  assert.equal(r.byDate.length, 2);
+  assert.deepEqual(bodies.map((b) => b.dimensions[0]).sort(), ['date', 'page']);
+});
+
+test('GSC generativeAi：结束日早于 2026-05-18 时直接返回不可用且不发请求', async () => {
+  let called = 0;
+  const r = await fetchGscGenerativeAi({
+    token: 't',
+    siteUrl: 'sc-domain:example.com',
+    startDate: '2026-01-01',
+    endDate: '2026-05-17',
+    fetchImpl: async () => { called++; return json({}); },
+  });
+  assert.equal(called, 0);
+  assert.equal(r.available, false);
+});
+
+test('GA4：汇总指标、前 10 着陆页以及按渠道拆分的转化率（含 AI 识别）', async () => {
+  assert.equal(classifyGa4Channel('chatgpt.com', 'Referral'), 'ai');
+  assert.equal(classifyGa4Channel('google', 'Organic Search'), 'organic_search');
+  assert.equal(classifyGa4Channel('t.co', 'Organic Social'), 'social');
+
   const fetchImpl = async (url, init) => {
     assert.match(url, /analyticsdata\.googleapis\.com\/v1beta\/properties\/123:runReport$/);
     const body = JSON.parse(init.body);
     if (!body.dimensions) {
       assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'activeUsers', 'engagementRate', 'keyEvents']);
-      return json({ rows: [{ metricValues: [{ value: '120' }, { value: '90' }, { value: '0.61234' }, { value: '7' }] }] });
+      return json({ rows: [{ metricValues: [{ value: '120' }, { value: '90' }, { value: '0.61234' }, { value: '12' }] }] });
     }
-    return json({ rows: [{ dimensionValues: [{ value: '/pricing' }], metricValues: [{ value: '40' }, { value: '0.5' }, { value: '3' }] }] });
+    if (body.dimensions[0].name === 'landingPage') {
+      return json({ rows: [{ dimensionValues: [{ value: '/pricing' }], metricValues: [{ value: '40' }, { value: '0.5' }, { value: '4' }] }] });
+    }
+    return json({
+      rows: [
+        { dimensionValues: [{ value: 'google' }, { value: 'Organic Search' }], metricValues: [{ value: '60' }, { value: '0.7' }, { value: '6' }] },
+        { dimensionValues: [{ value: 'chatgpt.com' }, { value: 'Referral' }], metricValues: [{ value: '20' }, { value: '0.8' }, { value: '5' }] },
+        { dimensionValues: [{ value: 'x.com' }, { value: 'Organic Social' }], metricValues: [{ value: '40' }, { value: '0.3' }, { value: '1' }] },
+      ],
+    });
   };
   const r = await fetchGa4Summary({ token: 't', propertyId: '123', fetchImpl });
-  assert.deepEqual(r, {
-    sessions7d: 120, activeUsers7d: 90, engagementRate7d: 0.612, keyEvents7d: 7,
-    topLandingPages: [{ page: '/pricing', sessions: 40, engagementRate: 0.5, keyEvents: 3 }],
-  });
+  assert.equal(r.sessions7d, 120);
+  assert.equal(r.conversionRate7d, 0.1);
+  assert.deepEqual(r.topLandingPages, [{ page: '/pricing', sessions: 40, engagementRate: 0.5, keyEvents: 4, conversionRate: 0.1 }]);
+  const ai = r.channels.find((c) => c.channel === 'ai');
+  const seo = r.channels.find((c) => c.channel === 'organic_search');
+  assert.equal(ai.conversionRate, 0.25);
+  assert.equal(seo.conversionRate, 0.1);
 });
 
 test('请求失败：5xx 重试一次；4xx 直接报错且带 Google 的说明', async () => {

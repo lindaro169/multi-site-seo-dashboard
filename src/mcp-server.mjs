@@ -10,7 +10,7 @@ const readJson = (name) => {
 const TOOLS = [
   {
     name: 'get_site_anomalies',
-    description: 'Return overview and priority SEO/GEO anomalies from local snapshots.',
+    description: 'Return overview and priority SEO/GEO anomalies (7-20 near-zero click, low CTR, 90d decay, Bing index drops, Clarity UX friction, fake traffic) from local snapshots.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
   {
@@ -20,7 +20,7 @@ const TOOLS = [
   },
   {
     name: 'get_cookieless_stats',
-    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, top landing pages, countries and fake traffic alerts.',
+    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, AI landing pages, top landing pages, countries and fake traffic alerts.',
     inputSchema: { type: 'object', properties: { site_id: { type: 'string' } } },
   },
   {
@@ -28,13 +28,33 @@ const TOOLS = [
     description: 'Return 7-day AI search crawler hits and top crawled URLs per site.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
+  {
+    name: 'get_genai_report',
+    description: 'Return Google Search Console Generative AI (AI Overviews / AI Mode) performance per site and top AI-cited pages.',
+    inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
+  {
+    name: 'get_clarity_insights',
+    description: 'Return Microsoft Clarity multi-dimensional UX friction pages (URL x Device: dead/rage/quickback clicks, scroll depth, script errors) and channel behavior quality.',
+    inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
+  {
+    name: 'get_geo_hygiene',
+    description: 'Return local GEO infrastructure hygiene (robots.txt AI bots, /llms.txt, Organization+sameAs, sitemap count) and Bing Webmaster index health.',
+    inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
+  {
+    name: 'get_channel_conversions',
+    description: 'Return GA4 7-day channel conversion rates (SEO vs AI vs Social vs Direct) and top landing pages.',
+    inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
 ];
 
 function handleTool(name, args = {}) {
   const domain = args.domain?.toLowerCase();
-  const filterByDomain = (arr) => (domain ? arr.filter((x) => (x.domain || '').toLowerCase() === domain) : arr);
+  const filterByDomain = (arr) => (domain ? (Array.isArray(arr) ? arr : []).filter((x) => (x.domain || '').toLowerCase() === domain) : arr);
   if (name === 'get_site_anomalies') {
-    return { overview: filterByDomain(readJson('overview.json')), issues: filterByDomain(readJson('priority-issues.json')).slice(0, 20) };
+    return { overview: filterByDomain(readJson('overview.json')), issues: filterByDomain(readJson('priority-issues.json')).slice(0, 30) };
   }
   if (name === 'get_question_gaps') {
     return filterByDomain(readJson('question-gaps.json')).slice(0, args.limit || 25);
@@ -52,6 +72,21 @@ function handleTool(name, args = {}) {
       topAiCrawledPages: s.topAiCrawledPages,
     }));
   }
+  if (name === 'get_genai_report') {
+    return filterByDomain(readJson('gsc-genai.json'));
+  }
+  if (name === 'get_clarity_insights') {
+    return filterByDomain(readJson('clarity.json'));
+  }
+  if (name === 'get_geo_hygiene') {
+    return {
+      hygiene: filterByDomain(readJson('geo-hygiene.json')),
+      bing: filterByDomain(readJson('bing.json')),
+    };
+  }
+  if (name === 'get_channel_conversions') {
+    return filterByDomain(readJson('ga4.json'));
+  }
   throw new Error(`Unknown tool: ${name}`);
 }
 
@@ -65,7 +100,7 @@ rl.on('line', (line) => {
   try {
     let result;
     if (method === 'initialize') {
-      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.1.0' } };
+      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.2.0' } };
     } else if (method === 'tools/list') {
       result = { tools: TOOLS };
     } else if (method === 'tools/call') {

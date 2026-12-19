@@ -72,7 +72,7 @@ async function stats(request, env, url) {
   const db = env.DB;
   const q = (sql) => db.prepare(sql).bind(since).all().then((r) => r.results || []);
 
-  const [totals, aiSources, landings, countries, fingerprints, legal, referrers, dcNetworks] = await Promise.all([
+  const [totals, aiSources, landings, aiLandings, countries, fingerprints, legal, referrers, dcNetworks] = await Promise.all([
     q(`SELECT site_id, COUNT(*) AS pv, COUNT(DISTINCT day || visitor_hash) AS uv,
               SUM(is_datacenter) AS datacenter_pv,
               COUNT(DISTINCT CASE WHEN is_ai_source = 1 THEN day || visitor_hash END) AS ai_visitors
@@ -82,6 +82,11 @@ async function stats(request, env, url) {
     // 着陆页：每个访客每天的第一条访问
     q(`SELECT e.site_id, e.path, COUNT(*) AS visitors FROM page_events e
        JOIN (SELECT site_id, day, visitor_hash, MIN(id) AS first_id FROM page_events WHERE day >= ?1
+             GROUP BY site_id, day, visitor_hash) f ON e.id = f.first_id
+       GROUP BY e.site_id, e.path ORDER BY visitors DESC`),
+    // AI 引荐着陆页：仅统计带 AI 来源标记的访客首屏落点
+    q(`SELECT e.site_id, e.path, COUNT(*) AS visitors FROM page_events e
+       JOIN (SELECT site_id, day, visitor_hash, MIN(id) AS first_id FROM page_events WHERE day >= ?1 AND is_ai_source = 1
              GROUP BY site_id, day, visitor_hash) f ON e.id = f.first_id
        GROUP BY e.site_id, e.path ORDER BY visitors DESC`),
     q(`SELECT site_id, country, COUNT(DISTINCT day || visitor_hash) AS visitors
@@ -108,6 +113,7 @@ async function stats(request, env, url) {
       datacenter_share: t.pv ? Math.round(((t.datacenter_pv || 0) / t.pv) * 1000) / 1000 : 0,
       ai_visitors: t.ai_visitors,
       ai_sources: top(aiSources, t.site_id, 10, (r) => ({ source: r.source.replace(/^ai:/, ''), visitors: r.visitors })),
+      ai_landing_pages: top(aiLandings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),
       top_landing_pages: top(landings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),
       top_countries: top(countries, t.site_id, 5, (r) => ({ country: r.country, visitors: r.visitors })),
       fake_traffic_alerts: detectFakeTraffic({

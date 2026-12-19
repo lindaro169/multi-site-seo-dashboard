@@ -1,4 +1,4 @@
-// 用 Google 服务账号自动拉取 Search Console 和 GA4 数据，不需要安装任何 SDK。
+// 用 Google 服务账号自动拉取 Search Console（含 generativeAi 报告）和 GA4（含渠道转化率）数据，不需要安装任何 SDK。
 // 准备：在 Google Cloud 建服务账号并下载 JSON 密钥，.env 里填 GOOGLE_APPLICATION_CREDENTIALS=密钥文件路径；
 // 再把服务账号邮箱加为 Search Console 资源的用户、GA4 媒体资源的查看者。
 import fs from 'node:fs';
@@ -8,6 +8,12 @@ const SCOPES = [
   'https://www.googleapis.com/auth/webmasters.readonly',
   'https://www.googleapis.com/auth/analytics.readonly',
 ].join(' ');
+
+/** Google Search Console API 中 scope=generativeAi 的最早可用数据日期 */
+export const GSC_GENAI_MIN_DATE = '2026-05-18';
+
+const AI_SOURCE_REGEX =
+  /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com|chat\.deepseek\.com|grok\.com)$|^(chatgpt|openai|perplexity|claude|anthropic|gemini|copilot|deepseek|grok)$/i;
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -90,13 +96,108 @@ export async function fetchGscRows({ token, siteUrl, startDate, endDate, maxPage
   return rows;
 }
 
-/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 */
+/**
+ * 拉取 GSC Generative AI（AI Overviews / AI Mode）表现报告。
+ * Google 官方写法：保留 type: "web"，加上 scope: "generativeAi"。
+ * 注意：该 scope 不支持 query 维度也不返回 position，仅支持 page / date / country / device。
+ */
+export async function fetchGscGenerativeAi({ token, siteUrl, startDate, endDate, searchType = 'web', fetchImpl }) {
+  if (endDate < GSC_GENAI_MIN_DATE) {
+    return {
+      available: false,
+      reason: `before_${GSC_GENAI_MIN_DATE}`,
+      startDate,
+      endDate,
+      totals: { clicks: 0, impressions: 0, ctr: 0 },
+      pages: [],
+      byDate: [],
+    };
+  }
+  const effectiveStart = startDate < GSC_GENAI_MIN_DATE ? GSC_GENAI_MIN_DATE : startDate;
+  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`;
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+  const [pageData, dateData] = await Promise.all([
+    fetchJson(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        startDate: effectiveStart,
+        endDate,
+        type: searchType,
+        scope: 'generativeAi',
+        dimensions: ['page'],
+        rowLimit: 25000,
+      }),
+    }, { fetchImpl }),
+    fetchJson(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        startDate: effectiveStart,
+        endDate,
+        type: searchType,
+        scope: 'generativeAi',
+        dimensions: ['date'],
+        rowLimit: 1000,
+      }),
+    }, { fetchImpl }),
+  ]);
+
+  const pages = (pageData.rows || []).map((r) => ({
+    page: r.keys?.[0] || '',
+    clicks: r.clicks || 0,
+    impressions: r.impressions || 0,
+    ctr: Number((r.ctr || 0).toFixed(4)),
+  })).sort((a, b) => b.impressions - a.impressions);
+
+  const byDate = (dateData.rows || []).map((r) => ({
+    date: r.keys?.[0] || '',
+    clicks: r.clicks || 0,
+    impressions: r.impressions || 0,
+    ctr: Number((r.ctr || 0).toFixed(4)),
+  })).sort((a, b) => a.date.localeCompare(b.date));
+
+  const sumSource = byDate.length > 0 ? byDate : pages;
+  const clicks = sumSource.reduce((s, r) => s + r.clicks, 0);
+  const impressions = sumSource.reduce((s, r) => s + r.impressions, 0);
+  const ctr = impressions > 0 ? Number((clicks / impressions).toFixed(4)) : 0;
+
+  return {
+    available: true,
+    startDate: effectiveStart,
+    endDate,
+    searchType,
+    totals: { clicks, impressions, ctr },
+    pages,
+    byDate,
+  };
+}
+
+/** 把 GA4 的 sessionSource + sessionDefaultChannelGroup 归类为易对比的渠道桶 */
+export function classifyGa4Channel(source = '', channelGroup = '') {
+  const src = String(source || '').trim().toLowerCase().replace(/^www\./, '');
+  const grp = String(channelGroup || '').trim().toLowerCase();
+  if (AI_SOURCE_REGEX.test(src)) return 'ai';
+  if (grp.includes('organic search')) return 'organic_search';
+  if (grp.includes('paid')) return 'paid';
+  if (grp.includes('social')) return 'social';
+  if (grp === 'direct' || src === '(direct)') return 'direct';
+  if (grp.includes('email')) return 'email';
+  if (grp.includes('referral')) return 'referral';
+  return 'other';
+}
+
+const round3 = (n) => Number(Number(n || 0).toFixed(3));
+const round4 = (n) => Number(Number(n || 0).toFixed(4));
+
+/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 + 渠道转化率（SEO vs AI vs Social vs Direct） */
 export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}:runReport`;
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   const dateRanges = [{ startDate: '7daysAgo', endDate: 'yesterday' }];
   const metricNames = ['sessions', 'activeUsers', 'engagementRate', 'keyEvents'];
-  const [totals, landing] = await Promise.all([
+  const [totals, landing, channelRows] = await Promise.all([
     fetchJson(url, { method: 'POST', headers, body: JSON.stringify({ dateRanges, metrics: metricNames.map((name) => ({ name })) }) }, { fetchImpl }),
     fetchJson(url, {
       method: 'POST', headers,
@@ -106,19 +207,74 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
         orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 10,
       }),
     }, { fetchImpl }),
+    fetchJson(url, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        dateRanges,
+        dimensions: [{ name: 'sessionSource' }, { name: 'sessionDefaultChannelGroup' }],
+        metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }],
+        orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 50,
+      }),
+    }, { fetchImpl }),
   ]);
+
   const t = totals.rows?.[0]?.metricValues || [];
   const num = (v) => Number(v?.value || 0);
+  const sessions7d = num(t[0]);
+  const keyEvents7d = num(t[3]);
+
+  const byChannel = new Map();
+  const sourceBreakdown = [];
+  for (const r of channelRows.rows || []) {
+    const source = r.dimensionValues?.[0]?.value || '(not set)';
+    const group = r.dimensionValues?.[1]?.value || '';
+    const sessions = num(r.metricValues?.[0]);
+    const eng = num(r.metricValues?.[1]);
+    const keyEvents = num(r.metricValues?.[2]);
+    const channel = classifyGa4Channel(source, group);
+    sourceBreakdown.push({
+      source,
+      channel,
+      sessions,
+      engagementRate: round3(eng),
+      keyEvents,
+      conversionRate: sessions > 0 ? round4(keyEvents / sessions) : 0,
+    });
+    const acc = byChannel.get(channel) || { channel, sessions: 0, engagedWeighted: 0, keyEvents: 0 };
+    acc.sessions += sessions;
+    acc.engagedWeighted += eng * sessions;
+    acc.keyEvents += keyEvents;
+    byChannel.set(channel, acc);
+  }
+
+  const channels = [...byChannel.values()]
+    .map((c) => ({
+      channel: c.channel,
+      sessions: c.sessions,
+      engagementRate: c.sessions > 0 ? round3(c.engagedWeighted / c.sessions) : 0,
+      keyEvents: c.keyEvents,
+      conversionRate: c.sessions > 0 ? round4(c.keyEvents / c.sessions) : 0,
+    }))
+    .sort((a, b) => b.sessions - a.sessions);
+
   return {
-    sessions7d: num(t[0]),
+    sessions7d,
     activeUsers7d: num(t[1]),
-    engagementRate7d: Number(num(t[2]).toFixed(3)),
-    keyEvents7d: num(t[3]),
-    topLandingPages: (landing.rows || []).map((r) => ({
-      page: r.dimensionValues?.[0]?.value || '',
-      sessions: num(r.metricValues?.[0]),
-      engagementRate: Number(num(r.metricValues?.[1]).toFixed(3)),
-      keyEvents: num(r.metricValues?.[2]),
-    })),
+    engagementRate7d: round3(num(t[2])),
+    keyEvents7d,
+    conversionRate7d: sessions7d > 0 ? round4(keyEvents7d / sessions7d) : 0,
+    topLandingPages: (landing.rows || []).map((r) => {
+      const sessions = num(r.metricValues?.[0]);
+      const keyEvents = num(r.metricValues?.[2]);
+      return {
+        page: r.dimensionValues?.[0]?.value || '',
+        sessions,
+        engagementRate: round3(num(r.metricValues?.[1])),
+        keyEvents,
+        conversionRate: sessions > 0 ? round4(keyEvents / sessions) : 0,
+      };
+    }),
+    channels,
+    sourceBreakdown: sourceBreakdown.slice(0, 15),
   };
 }

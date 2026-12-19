@@ -1,6 +1,7 @@
 ---
 name: index-push
-description: Submit new or updated URLs to Bing/Yandex via IndexNow and print Google Search Console inspect links.
+description: Submit new, updated, or sitemap URLs to Bing/Yandex via IndexNow and print Google Search Console inspect links.
 ---
-# /index-push <url1> [url2 ...]
-Run `npm run indexnow -- <url1> <url2> ...` (needs `indexNowKey` for the site in `sites.json`). It pushes to Bing & Yandex and prints a Google Search Console URL Inspection link for each URL; Google has no push API for normal pages, so request indexing there manually.
+# /index-push <url1> [url2 ...] | --site <siteId> --from-sitemap [--all]
+- Single or multiple URLs: run `npm run indexnow -- <url1> <url2> ...` (needs `indexNowKey` in `sites.json` or `INDEXNOW_KEY` in `.env`). Pushes to Bing & Yandex and prints Google Search Console URL Inspection links.
+- Batch push from sitemap (useful when Bing index count lags behind sitemap count): run `npm run indexnow -- --site <siteId> --from-sitemap` (pushes only unpushed URLs in batches of 500 and tracks history in `data/history/indexnow-<siteId>.json`; pass `--all` to force re-push).

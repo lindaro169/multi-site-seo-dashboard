@@ -5,23 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Local Multi-Site SEO & GEO Workbench</title>
   <style>
-    body { margin: 0; font-family: Inter, -apple-system, sans-serif; background: #FAFAFA; color: #18181B; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: #FAFAFA; color: #18181B; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px; }
     h1 { font-size: 20px; margin: 0 0 6px; }
     .sub { color: #71717A; font-size: 13px; margin-bottom: 24px; }
     .card { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 10px; padding: 16px; margin-bottom: 18px; overflow-x: auto; }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+    .card-note { color: #71717A; font-size: 12px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #E4E4E7; vertical-align: top; }
-    th { color: #71717A; font-weight: 600; font-size: 12px; }
-    code { font-family: "JetBrains Mono", monospace; font-size: 12px; background: #F4F4F5; padding: 2px 6px; border-radius: 4px; }
+    th { color: #71717A; font-weight: 600; font-size: 12px; white-space: nowrap; }
+    code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: #F4F4F5; padding: 2px 6px; border-radius: 4px; }
+    .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #F4F4F5; color: #3F3F46; white-space: nowrap; }
+    .pill-core { background: #FEF3C7; color: #92400E; }
+    .pill-ok { background: #DCFCE7; color: #166534; }
+    .pill-warn { background: #FEE2E2; color: #991B1B; }
     .alert { color: #B91C1C; font-weight: 600; }
-    .ok { color: #15803D; }
-    .muted { color: #71717A; }
+    .ok { color: #15803D; font-weight: 500; }
+    .muted { color: #71717A; font-size: 12px; }
     .hidden { display: none; }
     .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
     .topbar .sub { margin-bottom: 0; }
     .lang-btn { background: #FFFFFF; border: 1px solid #E4E4E7; color: #18181B; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .lang-btn:hover { background: #F4F4F5; border-color: #A1A1AA; }
+    .sub-table { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #E4E4E7; }
+    .sub-title { font-size: 12px; font-weight: 600; color: #52525B; margin-bottom: 6px; }
+    @media (max-width: 640px) {
+      .wrap { padding: 16px 12px; }
+      th, td { padding: 8px 6px; font-size: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -33,21 +45,150 @@
       </div>
       <button id="lang-toggle" class="lang-btn" type="button">中文</button>
     </div>
+
     <div id="cockpit-card" class="card hidden">
-      <strong data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong>
+      <div class="card-head"><strong data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong></div>
       <table id="cockpit"><thead><tr><th data-i18n="thSite">Site</th><th data-i18n="thType">Type</th><th data-i18n="thRevenue">Today Revenue</th><th data-i18n="thCost">Upstream Cost</th><th data-i18n="thOrders">Orders/Leads</th><th data-i18n="thFailed">Failed 24h</th><th data-i18n="thAdmin">Admin</th></tr></thead><tbody></tbody></table>
     </div>
+
     <div class="card">
-      <strong data-i18n="overviewTitle">Sites Overview</strong>
-      <table id="overview"><thead><tr><th data-i18n="thDomain">Domain</th><th data-i18n="thSeeds">8–20 Seeds</th><th data-i18n="thLowCtr">Low CTR</th><th data-i18n="thDecay">90d Decay</th><th data-i18n="thQuestions">Question Queries</th><th data-i18n="thBots">7d AI Search Bots</th><th data-i18n="thSessions">GA4 Sessions 7d</th><th data-i18n="thEvents">GA4 Key Events 7d</th><th data-i18n="thGsc">GSC Data</th></tr></thead><tbody></tbody></table>
+      <div class="card-head"><strong data-i18n="overviewTitle">Sites Overview</strong></div>
+      <table id="overview"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thType">Type</th>
+        <th data-i18n="thAvgPos">Avg Pos</th>
+        <th data-i18n="thEdge0">7–20 0-Click</th>
+        <th data-i18n="thSeeds">8–20 Seeds</th>
+        <th data-i18n="thLowCtr">Low CTR</th>
+        <th data-i18n="thDecay">90d Decay</th>
+        <th data-i18n="thGenAi">GSC AI (90d)</th>
+        <th data-i18n="thBing">Bing Index</th>
+        <th data-i18n="thHygiene">GEO Hygiene</th>
+        <th data-i18n="thBots">7d AI Bots</th>
+        <th data-i18n="thClarity">Clarity UX</th>
+      </tr></thead><tbody></tbody></table>
     </div>
+
+    <div id="edge-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="edgeTitle">High-Impression Near-Zero-Click Opportunities (Rank 7–20)</strong>
+        <span class="card-note" data-i18n="edgeNote">Pages marked Core already bring steady clicks — edit carefully</span>
+      </div>
+      <table id="edge"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thQuery">Query</th>
+        <th data-i18n="thImpressions">Impressions</th>
+        <th data-i18n="thClicks">Clicks</th>
+        <th data-i18n="thCtr">CTR</th>
+        <th data-i18n="thPos">Pos</th>
+        <th data-i18n="thPage">Page</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div id="ga4-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="ga4Title">GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)</strong>
+      </div>
+      <table id="ga4-channels"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thChannel">Channel</th>
+        <th data-i18n="thSessions">Sessions</th>
+        <th data-i18n="thEngage">Engagement</th>
+        <th data-i18n="thEvents">Key Events</th>
+        <th data-i18n="thCvr">CVR</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div id="genai-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="genAiTitle">GSC Generative AI Performance (AI Overviews / AI Mode)</strong>
+        <span class="card-note" data-i18n="genAiNote">scope=generativeAi · page-level clicks, impressions &amp; AI share</span>
+      </div>
+      <table id="genai-sites"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thAiImp">AI Impressions</th>
+        <th data-i18n="thAiClicks">AI Clicks</th>
+        <th data-i18n="thAiCtr">AI CTR</th>
+        <th data-i18n="thAiShare">AI Imp Share</th>
+        <th data-i18n="thHighImpLowCtr">High-AI-Imp Low-CTR</th>
+        <th data-i18n="thTopAiPages">Top AI-Cited Pages</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div id="clarity-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong>
+      </div>
+      <table id="clarity-friction"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thPage">Page</th>
+        <th data-i18n="thDevice">Device</th>
+        <th data-i18n="thSessions">Sessions</th>
+        <th data-i18n="thScroll">Scroll Depth</th>
+        <th data-i18n="thFriction">Dead / Rage / Quickback / JS Err</th>
+      </tr></thead><tbody></tbody></table>
+      <div id="clarity-channels-wrap" class="sub-table hidden">
+        <div class="sub-title" data-i18n="clarityChannelsSub">Clarity Behavior Quality by Channel</div>
+        <table id="clarity-channels"><thead><tr>
+          <th data-i18n="thDomain">Domain</th>
+          <th data-i18n="thChannel">Channel</th>
+          <th data-i18n="thSessions">Sessions</th>
+          <th data-i18n="thScroll">Avg Scroll</th>
+          <th data-i18n="thActiveTime">Active Time</th>
+          <th data-i18n="thQuickback">Quickback</th>
+          <th data-i18n="thDeadRage">Dead / Rage</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
     <div id="cookieless-card" class="card hidden">
-      <strong data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong>
-      <table id="cookieless"><thead><tr><th data-i18n="thSite">Site</th><th data-i18n="thPvUv">PV / UV</th><th data-i18n="thDc">Datacenter</th><th data-i18n="thAiVisitors">AI Referral Visitors</th><th data-i18n="thFake">Fake Traffic</th><th data-i18n="thLanding">Top Landing Pages</th><th data-i18n="thCountries">Top Countries</th></tr></thead><tbody></tbody></table>
+      <div class="card-head"><strong data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong></div>
+      <table id="cookieless"><thead><tr>
+        <th data-i18n="thSite">Site</th>
+        <th data-i18n="thPvUv">PV / UV</th>
+        <th data-i18n="thDc">Datacenter</th>
+        <th data-i18n="thAiVisitors">AI Referral Visitors</th>
+        <th data-i18n="thAiLandings">AI Landing Pages</th>
+        <th data-i18n="thFake">Fake Traffic</th>
+        <th data-i18n="thLanding">Top Landing Pages</th>
+      </tr></thead><tbody></tbody></table>
     </div>
+
+    <div id="hygiene-card" class="card hidden">
+      <div class="card-head"><strong data-i18n="hygieneTitle">GEO Infrastructure Hygiene &amp; Index Coverage</strong></div>
+      <table id="hygiene"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thScore">Score</th>
+        <th data-i18n="thRobots">robots.txt AI Bots</th>
+        <th data-i18n="thLlms">/llms.txt</th>
+        <th data-i18n="thOrgSchema">Organization + sameAs</th>
+        <th data-i18n="thCoverage">Sitemap / GSC Pages / Bing Index</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div id="history-card" class="card hidden">
+      <div class="card-head"><strong data-i18n="historyTitle">Historical Trends (Local JSONL Snapshots)</strong></div>
+      <table id="history"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thSnapshots">Snapshots</th>
+        <th data-i18n="thAvgPos">Avg Pos (Δ)</th>
+        <th data-i18n="thGscPages">GSC Pages (Δ)</th>
+        <th data-i18n="thAiImp">GSC AI Imp (Δ)</th>
+        <th data-i18n="thBing">Bing Index (Δ)</th>
+        <th data-i18n="thAiVisitors">AI Visitors 7d (Δ)</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
     <div class="card">
-      <strong data-i18n="questionsTitle">Top Question Queries (for FAQ & Schema Rewrite)</strong>
-      <table id="questions"><thead><tr><th data-i18n="thDomain">Domain</th><th data-i18n="thQuery">Query</th><th data-i18n="thType">Type</th><th data-i18n="thImpressions">Impressions</th><th data-i18n="thPos">Pos</th><th data-i18n="thPage">Page</th></tr></thead><tbody></tbody></table>
+      <div class="card-head"><strong data-i18n="questionsTitle">Top Question Queries (for FAQ &amp; Schema Rewrite)</strong></div>
+      <table id="questions"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thQuery">Query</th>
+        <th data-i18n="thType">Type</th>
+        <th data-i18n="thImpressions">Impressions</th>
+        <th data-i18n="thPos">Pos</th>
+        <th data-i18n="thPage">Page</th>
+      </tr></thead><tbody></tbody></table>
     </div>
   </div>
   <script>
@@ -58,18 +199,38 @@
         toggle: '中文',
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
+        edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
+        edgeNote: 'Pages marked Core already bring steady clicks — edit carefully',
+        ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
+        genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
+        genAiNote: 'scope=generativeAi · page-level clicks, impressions & AI share',
+        clarityTitle: 'Microsoft Clarity Multi-Dim UX & Channel Behavior (3d + Local History)',
+        clarityChannelsSub: 'Clarity Behavior Quality by Channel',
         cookielessTitle: 'Cookieless Analytics (7 days)',
+        hygieneTitle: 'GEO Infrastructure Hygiene & Index Coverage',
+        historyTitle: 'Historical Trends (Local JSONL Snapshots)',
         questionsTitle: 'Top Question Queries (for FAQ & Schema Rewrite)',
         thSite: 'Site', thType: 'Type', thRevenue: 'Today Revenue', thCost: 'Upstream Cost', thOrders: 'Orders/Leads', thFailed: 'Failed 24h', thAdmin: 'Admin',
-        thDomain: 'Domain', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay', thQuestions: 'Question Queries', thBots: '7d AI Search Bots', thSessions: 'GA4 Sessions 7d', thEvents: 'GA4 Key Events 7d', thGsc: 'GSC Data',
-        thPvUv: 'PV / UV', thDc: 'Datacenter', thAiVisitors: 'AI Referral Visitors', thFake: 'Fake Traffic', thLanding: 'Top Landing Pages', thCountries: 'Top Countries',
-        thQuery: 'Query', thImpressions: 'Impressions', thPos: 'Pos', thPage: 'Page',
+        thDomain: 'Domain', thAvgPos: 'Avg Pos', thEdge0: '7–20 0-Click', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay',
+        thGenAi: 'GSC AI (90d)', thBing: 'Bing Index', thHygiene: 'GEO Hygiene', thBots: '7d AI Bots', thClarity: 'Clarity UX',
+        thQuery: 'Query', thImpressions: 'Impressions', thClicks: 'Clicks', thCtr: 'CTR', thPos: 'Pos', thPage: 'Page',
+        thChannel: 'Channel', thSessions: 'Sessions', thEngage: 'Engagement', thEvents: 'Key Events', thCvr: 'CVR',
+        thAiImp: 'AI Impressions', thAiClicks: 'AI Clicks', thAiCtr: 'AI CTR', thAiShare: 'AI Imp Share', thHighImpLowCtr: 'High-AI-Imp Low-CTR', thTopAiPages: 'Top AI-Cited Pages',
+        thDevice: 'Device', thScroll: 'Scroll Depth', thFriction: 'Dead / Rage / Quickback / JS Err', thActiveTime: 'Active Time', thQuickback: 'Quickback', thDeadRage: 'Dead / Rage',
+        thPvUv: 'PV / UV', thDc: 'Datacenter', thAiVisitors: 'AI Referral Visitors', thAiLandings: 'AI Landing Pages', thFake: 'Fake Traffic', thLanding: 'Top Landing Pages',
+        thScore: 'Score', thRobots: 'robots.txt AI Bots', thLlms: '/llms.txt', thOrgSchema: 'Organization + sameAs', thCoverage: 'Sitemap / GSC Pages / Bing Index',
+        thSnapshots: 'Snapshots', thGscPages: 'GSC Pages (Δ)',
         openAdmin: 'Open /admin',
         emptyOverview: 'Run npm run fetch to populate data/latest/overview.json',
         emptyVisits: 'No visits recorded yet.',
         emptyQuestions: 'No question queries yet.',
+        emptyClarityFriction: 'No major UX friction pages detected in the last 3 days.',
         collectorErr: 'Collector error: ',
         clean: '● clean',
+        allAllowed: 'All allowed',
+        blocked: 'Blocked: ',
+        present: 'OK',
+        missing: 'Missing',
       },
       zh: {
         title: '本地多站 SEO & GEO 看板',
@@ -77,18 +238,38 @@
         toggle: 'EN',
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
+        edgeTitle: '高曝光极低点击机会页（排名 7–20）',
+        edgeNote: '标注 Core 的页面已有稳定点击，修改时请谨慎',
+        ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
+        genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
+        genAiNote: 'scope=generativeAi · 页面级 AI 曝光、点击与占比',
+        clarityTitle: 'Microsoft Clarity 多维体验与渠道质量（近 3 天 + 本地历史）',
+        clarityChannelsSub: 'Clarity 按渠道行为质量',
         cookielessTitle: '免 Cookie 访客统计（近 7 天）',
+        hygieneTitle: 'GEO 基建体检与索引覆盖率',
+        historyTitle: '历史趋势（本地 JSONL 快照）',
         questionsTitle: '高频问题词（用于 FAQ 与 Schema 改写）',
         thSite: '站点', thType: '类型', thRevenue: '今日营收', thCost: '上游成本', thOrders: '订单 / 线索', thFailed: '24h 失败', thAdmin: '后台',
-        thDomain: '域名', thSeeds: '8–20 名机会词', thLowCtr: '高展低点', thDecay: '90 天衰减', thQuestions: '问题词数', thBots: '7 天 AI 爬虫', thSessions: 'GA4 会话 7d', thEvents: 'GA4 关键事件 7d', thGsc: 'GSC 状态',
-        thPvUv: 'PV / UV', thDc: '机房占比', thAiVisitors: 'AI 引荐访客', thFake: '假流量告警', thLanding: '热门着陆页', thCountries: '来源国家',
-        thQuery: '搜索词', thImpressions: '展示量', thPos: '排名', thPage: '着陆页',
+        thDomain: '域名', thAvgPos: '均排名', thEdge0: '7–20 零点击', thSeeds: '8–20 机会词', thLowCtr: '高展低点', thDecay: '90 天衰减',
+        thGenAi: 'GSC AI (90d)', thBing: 'Bing 收录', thHygiene: 'GEO 体检', thBots: '7d AI 爬虫', thClarity: 'Clarity 体验',
+        thQuery: '搜索词', thImpressions: '展示量', thClicks: '点击', thCtr: '点击率', thPos: '排名', thPage: '着陆页',
+        thChannel: '渠道', thSessions: '会话数', thEngage: '互动率', thEvents: '关键事件', thCvr: '转化率',
+        thAiImp: 'AI 展示', thAiClicks: 'AI 点击', thAiCtr: 'AI CTR', thAiShare: 'AI 展示占比', thHighImpLowCtr: '高展低点页', thTopAiPages: '热门 AI 引用页',
+        thDevice: '设备', thScroll: '滚动深度', thFriction: '死点 / 怒点 / 秒退 / JS报错', thActiveTime: '活跃时长', thQuickback: '秒退率', thDeadRage: '死点 / 怒点',
+        thPvUv: 'PV / UV', thDc: '机房占比', thAiVisitors: 'AI 引荐访客', thAiLandings: 'AI 落地页', thFake: '假流量告警', thLanding: '热门着陆页',
+        thScore: '得分', thRobots: 'robots.txt AI 爬虫', thLlms: '/llms.txt', thOrgSchema: 'Organization + sameAs', thCoverage: 'Sitemap / GSC 页 / Bing 收录',
+        thSnapshots: '快照数', thGscPages: 'GSC 曝光页 (Δ)',
         openAdmin: '打开 /admin',
         emptyOverview: '请先运行 npm run fetch 生成 data/latest/overview.json',
         emptyVisits: '暂无访客记录。',
         emptyQuestions: '暂无问题词数据。',
+        emptyClarityFriction: '近 3 天未发现明显 UX 摩擦异常页。',
         collectorErr: '收数服务错误：',
         clean: '● 正常',
+        allAllowed: '全部放行',
+        blocked: '拦截: ',
+        present: '正常',
+        missing: '缺失',
       },
     };
 
@@ -101,6 +282,13 @@
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
     const getJson = (f) => fetch('../data/latest/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const na = (v) => (v === null || v === undefined ? '<span class="muted">N/A</span>' : esc(v));
+    const pct = (v) => (v === null || v === undefined ? '<span class="muted">N/A</span>' : `${(Number(v) * 100).toFixed(1)}%`);
+    const fmtDelta = (val, invertGood = false) => {
+      if (val === null || val === undefined || val === 0) return '';
+      const good = invertGood ? val < 0 : val > 0;
+      const sign = val > 0 ? '+' : '';
+      return ` <span class="${good ? 'ok' : 'alert'}">(${sign}${esc(val)})</span>`;
+    };
 
     function applyStaticI18n() {
       const t = I18N[lang];
@@ -118,7 +306,7 @@
       applyStaticI18n();
       if (!cachedData) return;
       const t = I18N[lang];
-      const { ov, qs, biz, cl } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history } = cachedData;
 
       if (Array.isArray(biz) && biz.length > 0) {
         document.getElementById('cockpit-card').classList.remove('hidden');
@@ -128,24 +316,190 @@
         }).join('');
       }
 
-      document.querySelector('#overview tbody').innerHTML = (ov || []).map((s) =>
-        `<tr><td><code>${esc(s.domain)}</code></td><td>${esc(s.strikingDistanceCount)}</td><td>${esc(s.lowCtrCount)}</td><td>${esc(s.decayCount)}</td><td>${esc(s.questionQueriesCount)}</td><td>${na(s.aiSearchBotHits7d)}</td><td>${na(s.ga4Sessions7d)}</td><td>${na(s.ga4KeyEvents7d)}</td><td class="muted">${esc(s.gscStatus || 'manual_files')}</td></tr>`
-      ).join('') || `<tr><td colspan="9">${t.emptyOverview}</td></tr>`;
+      document.querySelector('#overview tbody').innerHTML = (ov || []).map((s) => {
+        const genCell = s.genAiImpressions90d !== null && s.genAiImpressions90d !== undefined
+          ? `${esc(s.genAiImpressions90d)} / ${esc(s.genAiClicks90d)}`
+          : '<span class="muted">N/A</span>';
+        const bingCell = s.bingInIndex !== null && s.bingInIndex !== undefined
+          ? `${esc(s.bingInIndex)}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
+          : '<span class="muted">N/A</span>';
+        const clarityCell = s.clarityFrictionPagesCount !== null && s.clarityFrictionPagesCount !== undefined
+          ? (s.clarityFrictionPagesCount > 0 ? `<span class="pill pill-warn">${esc(s.clarityFrictionPagesCount)} friction</span>` : `<span class="pill pill-ok">0 friction</span>`)
+          : `<span class="muted">${esc(s.clarityStatus || 'N/A')}</span>`;
+        return `<tr>
+          <td><code>${esc(s.domain)}</code></td>
+          <td><span class="pill">${esc(s.siteType || 'general')}</span></td>
+          <td>${na(s.avgPosition)}</td>
+          <td>${esc(s.edge7to20ZeroClickCount ?? 0)}</td>
+          <td>${esc(s.strikingDistanceCount ?? 0)}</td>
+          <td>${esc(s.lowCtrCount ?? 0)}</td>
+          <td>${esc(s.decayCount ?? 0)}</td>
+          <td>${genCell}</td>
+          <td>${bingCell}</td>
+          <td>${na(s.geoHygieneScore)}</td>
+          <td>${na(s.aiSearchBotHits7d)}</td>
+          <td>${clarityCell}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="12">${t.emptyOverview}</td></tr>`;
+
+      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click');
+      if (edgeItems.length > 0) {
+        document.getElementById('edge-card').classList.remove('hidden');
+        document.querySelector('#edge tbody').innerHTML = edgeItems.slice(0, 15).map((i) =>
+          `<tr>
+            <td><code>${esc(i.domain)}</code></td>
+            <td>${esc(i.query)}</td>
+            <td>${esc(i.impressions)}</td>
+            <td>${esc(i.clicks)}</td>
+            <td>${pct(i.ctr)}</td>
+            <td>${esc(i.position)}</td>
+            <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>
+          </tr>`
+        ).join('');
+      }
+
+      const ga4ChannelRows = [];
+      for (const site of (ga4 || [])) {
+        for (const ch of (site.channels || [])) {
+          ga4ChannelRows.push({ domain: site.domain, ...ch });
+        }
+      }
+      if (ga4ChannelRows.length > 0) {
+        document.getElementById('ga4-card').classList.remove('hidden');
+        document.querySelector('#ga4-channels tbody').innerHTML = ga4ChannelRows.map((r) =>
+          `<tr>
+            <td><code>${esc(r.domain)}</code></td>
+            <td><span class="pill ${r.channel === 'ai' ? 'pill-ok' : ''}">${esc(r.channel)}</span></td>
+            <td>${esc(r.sessions)}</td>
+            <td>${pct(r.engagementRate)}</td>
+            <td>${esc(r.keyEvents)}</td>
+            <td><strong>${pct(r.conversionRate)}</strong></td>
+          </tr>`
+        ).join('');
+      }
+
+      const genAiAvailable = (genAi || []).filter((g) => g.available);
+      if (genAiAvailable.length > 0) {
+        document.getElementById('genai-card').classList.remove('hidden');
+        document.querySelector('#genai-sites tbody').innerHTML = genAiAvailable.map((g) => {
+          const topPages = (g.topPages || []).slice(0, 3).map((p) =>
+            `<div><code>${esc(p.page)}</code> ${esc(p.aiImpressions)} imp / ${esc(p.aiClicks)} clk</div>`
+          ).join('');
+          return `<tr>
+            <td><code>${esc(g.domain)}</code></td>
+            <td>${esc(g.totals?.impressions)}${fmtDelta(g.impDelta)}</td>
+            <td>${esc(g.totals?.clicks)}${fmtDelta(g.clickDelta)}</td>
+            <td>${pct(g.totals?.ctr)}</td>
+            <td>${pct(g.aiImpressionShare)}</td>
+            <td>${esc((g.highImpLowCtrPages || []).length)}</td>
+            <td>${topPages || '—'}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      const claritySites = (clarity || []).filter((c) => c.insights);
+      if (claritySites.length > 0) {
+        document.getElementById('clarity-card').classList.remove('hidden');
+        const frictionRows = [];
+        const channelRows = [];
+        for (const c of claritySites) {
+          for (const f of (c.insights.frictionPages || []).slice(0, 8)) frictionRows.push({ domain: c.domain, ...f });
+          for (const ch of (c.insights.channels || []).slice(0, 8)) channelRows.push({ domain: c.domain, ...ch });
+        }
+        document.querySelector('#clarity-friction tbody').innerHTML = frictionRows.length
+          ? frictionRows.map((f) =>
+              `<tr>
+                <td><code>${esc(f.domain)}</code></td>
+                <td><code>${esc(f.path)}</code></td>
+                <td>${esc(f.device)}</td>
+                <td>${esc(f.sessions)}</td>
+                <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
+                <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>
+              </tr>`
+            ).join('')
+          : `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>`;
+
+        if (channelRows.length > 0) {
+          document.getElementById('clarity-channels-wrap').classList.remove('hidden');
+          document.querySelector('#clarity-channels tbody').innerHTML = channelRows.map((ch) =>
+            `<tr>
+              <td><code>${esc(ch.domain)}</code></td>
+              <td>${esc(ch.channel)}</td>
+              <td>${esc(ch.sessions)}</td>
+              <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
+              <td>${esc(ch.avgActiveTimeSec)}s</td>
+              <td>${esc(ch.avgQuickbackPct)}%</td>
+              <td>${esc(ch.deadClicks)} / ${esc(ch.rageClicks)}</td>
+            </tr>`
+          ).join('');
+        }
+      }
 
       if (cl && Array.isArray(cl.sites)) {
         document.getElementById('cookieless-card').classList.remove('hidden');
         document.querySelector('#cookieless tbody').innerHTML = cl.sites.map((s) => {
           const ai = (s.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
+          const aiPages = (s.ai_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const alerts = (s.fake_traffic_alerts || []).length
             ? s.fake_traffic_alerts.map((a) => `<div class="alert">⚠ ${esc(a.message)}</div>`).join('')
             : `<span class="ok">${t.clean}</span>`;
           const pages = (s.top_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
-          const countries = (s.top_countries || []).map((c) => `${esc(c.country)} ${esc(c.visitors)}`).join(', ');
-          return `<tr><td><code>${esc(s.site_id)}</code></td><td>${esc(s.pv)} / ${esc(s.uv)}</td><td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td><td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td><td>${alerts}</td><td>${pages || '—'}</td><td>${countries || '—'}</td></tr>`;
+          return `<tr>
+            <td><code>${esc(s.site_id)}</code></td>
+            <td>${esc(s.pv)} / ${esc(s.uv)}</td>
+            <td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td>
+            <td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td>
+            <td>${aiPages || '—'}</td>
+            <td>${alerts}</td>
+            <td>${pages || '—'}</td>
+          </tr>`;
         }).join('') || `<tr><td colspan="7">${t.emptyVisits}</td></tr>`;
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
         document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;
+      }
+
+      const validHygiene = (hygiene || []).filter((h) => h && h.checks);
+      if (validHygiene.length > 0) {
+        const ovByDomain = new Map((ov || []).map((s) => [s.domain, s]));
+        document.getElementById('hygiene-card').classList.remove('hidden');
+        document.querySelector('#hygiene tbody').innerHTML = validHygiene.map((h) => {
+          const c = h.checks;
+          const s = ovByDomain.get(h.domain) || {};
+          const robotsCell = c.aiBotsAllowed
+            ? `<span class="ok">${t.allAllowed}</span>`
+            : `<span class="alert">${t.blocked}${esc((c.blockedAiBots || []).join(', '))}</span>`;
+          const llmsCell = c.llmsTxtOk ? `<span class="ok">${t.present} (${esc(c.llmsTxtBytes)}B)</span>` : `<span class="alert">${t.missing}</span>`;
+          const orgCell = c.hasOrganizationSchema
+            ? (c.sameAsCount > 0 ? `<span class="ok">Org + ${esc(c.sameAsCount)} sameAs</span>` : `<span class="pill pill-core">Org (0 sameAs)</span>`)
+            : `<span class="alert">${t.missing}</span>`;
+          const scoreCls = h.score === h.maxScore ? 'pill-ok' : (h.score <= 2 ? 'pill-warn' : 'pill-core');
+          return `<tr>
+            <td><code>${esc(h.domain)}</code></td>
+            <td><span class="pill ${scoreCls}">${esc(h.score)}/${esc(h.maxScore)}</span></td>
+            <td>${robotsCell}</td>
+            <td>${llmsCell}</td>
+            <td>${orgCell}</td>
+            <td>${esc(c.sitemapUrlCount)} / ${na(s.gscPagesWithImpressions)} / ${na(s.bingInIndex)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      if (Array.isArray(history) && history.length > 0) {
+        document.getElementById('history-card').classList.remove('hidden');
+        document.querySelector('#history tbody').innerHTML = history.map((h) => {
+          const l = h.latest || {};
+          const d = h.deltaVsPrev || {};
+          return `<tr>
+            <td><code>${esc(h.domain)}</code></td>
+            <td>${esc(h.pointsCount)} <span class="muted">(${esc(h.firstDate)} → ${esc(h.latestDate)})</span></td>
+            <td>${na(l.avgPosition)}${fmtDelta(d.avgPosition, true)}</td>
+            <td>${na(l.gscPagesWithImpressions)}${fmtDelta(d.gscPagesWithImpressions)}</td>
+            <td>${na(l.genAiImpressions90d)}${fmtDelta(d.genAiImpressions90d)}</td>
+            <td>${na(l.bingInIndex)}${fmtDelta(d.bingInIndex)}</td>
+            <td>${na(l.aiReferralVisitors7d)}${fmtDelta(d.aiReferralVisitors7d)}</td>
+          </tr>`;
+        }).join('');
       }
 
       document.querySelector('#questions tbody').innerHTML = (qs || []).slice(0, 20).map((q) =>
@@ -161,8 +515,11 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, qs, biz, cl] = await Promise.all(['overview.json', 'question-gaps.json', 'business-cockpit.json', 'cookieless-stats.json'].map(getJson));
-      cachedData = { ov, qs, biz, cl };
+      const [ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history] = await Promise.all([
+        'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
+        'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'clarity.json', 'geo-hygiene.json', 'history-trends.json',
+      ].map(getJson));
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history };
       render();
     }
     load();

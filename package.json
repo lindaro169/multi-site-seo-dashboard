@@ -1,8 +1,8 @@
 {
   "name": "multi-site-seo-dashboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
-  "description": "Local-first multi-site SEO & GEO workbench: GSC/GA4 snapshots, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor keyword gap via agentapi.top.",
+  "description": "Local-first multi-site SEO & GEO workbench: GSC (incl. generativeAi) & GA4 channel CVR, Clarity multi-dim UX analytics, Bing index & GEO hygiene checks, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor/AI-visibility probes via agentapi.top.",
   "homepage": "https://agentapi.top/multi-site-seo-dashboard",
   "repository": {
     "type": "git",
@@ -30,7 +30,8 @@
     "test": "node --test test/*.test.mjs",
     "collector:dev": "cd collector && npx wrangler dev",
     "collector:deploy": "cd collector && npx wrangler deploy",
-    "competitor-gap": "node src/competitor-gap.mjs"
+    "competitor-gap": "node src/competitor-gap.mjs",
+    "geo-probe": "node src/geo-probe.mjs"
   },
   "engines": {
     "node": ">=20.12.0"
