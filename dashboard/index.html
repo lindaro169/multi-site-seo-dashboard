@@ -115,6 +115,20 @@
       </tr></thead><tbody></tbody></table>
     </div>
 
+    <div id="extra-types-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="extraTypesTitle">GSC Extra Search Types (webMultimodal / News / Discover)</strong>
+      </div>
+      <table id="extra-types"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thType">Search Type</th>
+        <th data-i18n="thImpressions">Impressions</th>
+        <th data-i18n="thClicks">Clicks</th>
+        <th data-i18n="thCtr">CTR</th>
+        <th data-i18n="thGenAi">GenAI (Imp / Clk)</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
     <div id="clarity-card" class="card hidden">
       <div class="card-head">
         <strong data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong>
@@ -204,6 +218,7 @@
         ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
         genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
         genAiNote: 'scope=generativeAi · page-level clicks, impressions & AI share',
+        extraTypesTitle: 'GSC Extra Search Types (webMultimodal / News / Discover)',
         clarityTitle: 'Microsoft Clarity Multi-Dim UX & Channel Behavior (3d + Local History)',
         clarityChannelsSub: 'Clarity Behavior Quality by Channel',
         cookielessTitle: 'Cookieless Analytics (7 days)',
@@ -243,6 +258,7 @@
         ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
         genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
         genAiNote: 'scope=generativeAi · 页面级 AI 曝光、点击与占比',
+        extraTypesTitle: 'GSC 扩展搜索类型（视觉搜图 webMultimodal / News / Discover）',
         clarityTitle: 'Microsoft Clarity 多维体验与渠道质量（近 3 天 + 本地历史）',
         clarityChannelsSub: 'Clarity 按渠道行为质量',
         cookielessTitle: '免 Cookie 访客统计（近 7 天）',
@@ -306,7 +322,7 @@
       applyStaticI18n();
       if (!cachedData) return;
       const t = I18N[lang];
-      const { ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history } = cachedData;
 
       if (Array.isArray(biz) && biz.length > 0) {
         document.getElementById('cockpit-card').classList.remove('hidden');
@@ -394,6 +410,19 @@
             <td>${esc((g.highImpLowCtrPages || []).length)}</td>
             <td>${topPages || '—'}</td>
           </tr>`;
+        }).join('');
+      }
+
+      const extraRows = [];
+      for (const site of (extraTypes || [])) {
+        for (const item of (site.types || [])) extraRows.push({ domain: site.domain, ...item });
+      }
+      if (extraRows.length > 0) {
+        document.getElementById('extra-types-card').classList.remove('hidden');
+        document.querySelector('#extra-types tbody').innerHTML = extraRows.map((r) => {
+          if (r.error) return `<tr><td><code>${esc(r.domain)}</code></td><td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td></tr>`;
+          const genCell = r.generativeAi ? `${esc(r.generativeAi.impressions)} / ${esc(r.generativeAi.clicks)}` : '<span class="muted">N/A</span>';
+          return `<tr><td><code>${esc(r.domain)}</code></td><td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td></tr>`;
         }).join('');
       }
 
@@ -515,11 +544,11 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
-        'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'clarity.json', 'geo-hygiene.json', 'history-trends.json',
+        'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-extra-types.json', 'clarity.json', 'geo-hygiene.json', 'history-trends.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, clarity, hygiene, history };
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history };
       render();
     }
     load();

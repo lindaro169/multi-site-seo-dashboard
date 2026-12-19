@@ -4,6 +4,9 @@
     "domain": "example.com",
     "type": "b2b",
     "gscSiteUrl": "sc-domain:example.com",
+    "gscSearchTypes": [
+      "web"
+    ],
     "ga4PropertyId": "",
     "cfZoneId": "",
     "clarityTokenEnv": "CLARITY_TOKEN_SITE_1",
