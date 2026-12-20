@@ -10,7 +10,7 @@ const readJson = (name) => {
 const TOOLS = [
   {
     name: 'get_site_anomalies',
-    description: 'Return overview and priority SEO/GEO anomalies (7-20 near-zero click, low CTR, 90d decay, Bing index drops, Clarity UX friction, fake traffic) from local snapshots.',
+    description: 'Return overview and priority SEO/GEO anomalies (7-20 near-zero click, low CTR, 90d decay, Bing index drops, Bing AI citation drops, Clarity UX friction, fake traffic) from local snapshots.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
   {
@@ -31,6 +31,11 @@ const TOOLS = [
   {
     name: 'get_genai_report',
     description: 'Return Google Search Console Generative AI (AI Overviews / AI Mode) performance per site and top AI-cited pages.',
+    inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
+  {
+    name: 'get_bing_ai_performance',
+    description: 'Return Bing Webmaster Tools AI Performance (Copilot / Bing AI answer citations) from manual CSV exports: total citations, 7d trend & drop alert, top grounding queries & cited pages, intent/topic mix, low citation-share queries and question queries.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
   {
@@ -79,6 +84,9 @@ function handleTool(name, args = {}) {
   }
   if (name === 'get_genai_report') {
     return filterByDomain(readJson('gsc-genai.json'));
+  }
+  if (name === 'get_bing_ai_performance') {
+    return filterByDomain(readJson('bing-ai.json'));
   }
   if (name === 'get_clarity_insights') {
     return filterByDomain(readJson('clarity.json'));
