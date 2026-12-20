@@ -62,6 +62,21 @@ Microsoft Clarity issues Data Export API tokens per project (`Settings → Data 
   npm run indexnow -- --site main-site --from-sitemap
   ```
 
+### Optional: Bing AI Performance (manual CSV import)
+
+Bing Webmaster Tools → **AI Performance** shows how often Copilot, Bing AI summaries and partner AI answers cite your pages. Microsoft offers no API for this report, so this is **not automatic**: it is an optional deep-dive (e.g. once a month) for people willing to export by hand. If you never add the files, nothing related to it appears on the dashboard. The automatic AI signals are GSC `generativeAi`, AI referral visitors from the cookieless collector, Cloudflare AI crawler hits and `geo-probe`.
+
+To use it:
+
+1. In Bing Webmaster Tools open AI Performance, pick a date range (30 days or more is recommended so the 7-day comparison works) and export each view as **CSV**: the overview trend, **Grounding queries** and **Pages**.
+2. Save them to `data/raw/` with names starting with `<siteId>-bing-ai`, e.g. `main-site-bing-ai-overview.csv`, `main-site-bing-ai-queries.csv`, `main-site-bing-ai-pages.csv`.
+3. Run `npm run fetch`. Results go to `data/latest/bing-ai.json`, the dashboard, the digest and the `get_bing_ai_performance` MCP tool.
+
+Notes:
+- File type is detected from the columns (`Date`/`Citations`/`Cited Pages`, `Grounding Query`/`Intent`/`Topic`/`Citations`/`Citation Share`, `Page`/`Citations`), so file names after the prefix and column order do not matter. English and Chinese headers, comma/tab separators, `M/D/YYYY` dates and UTF-16 text from Excel are all accepted.
+- `.xlsx` is not parsed; export CSV instead (the overview cell shows `xlsx_not_supported_export_csv`).
+- An export older than 14 days is flagged as stale. Citations are not clicks, and Bing samples this data.
+
 ### AI Crawler Monitor
 
 Create a Cloudflare API token with **Zone → Analytics → Read**, put it in `CLOUDFLARE_API_TOKEN`, and set each site's `cfZoneId` in `sites.json`.
@@ -128,7 +143,7 @@ The skills live in `.claude/skills/` and read the local snapshots.
 
 Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`.
 
-Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`.
+Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_bing_ai_performance`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`.
 
 ## Commands
 
