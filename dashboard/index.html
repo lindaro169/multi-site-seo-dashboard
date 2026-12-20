@@ -63,6 +63,7 @@
         <th data-i18n="thDecay">90d Decay</th>
         <th data-i18n="thGenAi">GSC AI (90d)</th>
         <th data-i18n="thBing">Bing Index</th>
+        <th id="th-bingai" class="hidden" data-i18n="thBingAi">Bing AI Citations</th>
         <th data-i18n="thHygiene">GEO Hygiene</th>
         <th data-i18n="thBots">7d AI Bots</th>
         <th data-i18n="thClarity">Clarity UX</th>
@@ -113,6 +114,32 @@
         <th data-i18n="thHighImpLowCtr">High-AI-Imp Low-CTR</th>
         <th data-i18n="thTopAiPages">Top AI-Cited Pages</th>
       </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div id="bingai-card" class="card hidden">
+      <div class="card-head">
+        <strong data-i18n="bingAiTitle">Bing AI Performance (Copilot / Bing AI Answers)</strong>
+        <span class="card-note" data-i18n="bingAiNote">From manual CSV exports · citations are not clicks</span>
+      </div>
+      <table id="bingai-sites"><thead><tr>
+        <th data-i18n="thDomain">Domain</th>
+        <th data-i18n="thCitations">Citations</th>
+        <th data-i18n="thCitations7d">7d (vs prev 7d)</th>
+        <th data-i18n="thAvgCitedPages">Avg Cited Pages/Day</th>
+        <th data-i18n="thTopGrounding">Top Grounding Queries</th>
+        <th data-i18n="thTopCitedPages">Top Cited Pages</th>
+        <th data-i18n="thIntentMix">Intent / Topic Mix</th>
+      </tr></thead><tbody></tbody></table>
+      <div id="bingai-lowshare-wrap" class="sub-table hidden">
+        <div class="sub-title" data-i18n="bingAiLowShareSub">Low Citation Share Queries (competitors get most AI citations)</div>
+        <table id="bingai-lowshare"><thead><tr>
+          <th data-i18n="thDomain">Domain</th>
+          <th data-i18n="thQuery">Query</th>
+          <th data-i18n="thCitations">Citations</th>
+          <th data-i18n="thShare">Your Share</th>
+          <th data-i18n="thIntentMix">Intent / Topic</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
     </div>
 
     <div id="extra-types-card" class="card hidden">
@@ -219,6 +246,12 @@
         genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
         genAiNote: 'scope=generativeAi · page-level clicks, impressions & AI share',
         extraTypesTitle: 'GSC Extra Search Types (webMultimodal / News / Discover)',
+        bingAiTitle: 'Bing AI Performance (Copilot / Bing AI Answers)',
+        bingAiNote: 'From manual CSV exports · citations are not clicks',
+        bingAiLowShareSub: 'Low Citation Share Queries (competitors get most AI citations)',
+        thBingAi: 'Bing AI Citations', thCitations: 'Citations', thCitations7d: '7d (vs prev 7d)', thAvgCitedPages: 'Avg Cited Pages/Day',
+        thTopGrounding: 'Top Grounding Queries', thTopCitedPages: 'Top Cited Pages', thIntentMix: 'Intent / Topic', thShare: 'Your Share',
+        staleExport: 'export is {n}d old', concentration: 'Top 3 pages = {p} of citations',
         clarityTitle: 'Microsoft Clarity Multi-Dim UX & Channel Behavior (3d + Local History)',
         clarityChannelsSub: 'Clarity Behavior Quality by Channel',
         cookielessTitle: 'Cookieless Analytics (7 days)',
@@ -259,6 +292,12 @@
         genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
         genAiNote: 'scope=generativeAi · 页面级 AI 曝光、点击与占比',
         extraTypesTitle: 'GSC 扩展搜索类型（视觉搜图 webMultimodal / News / Discover）',
+        bingAiTitle: 'Bing AI 表现（Copilot / Bing AI 答案引用）',
+        bingAiNote: '来自手动导出的 CSV · 引用不等于点击',
+        bingAiLowShareSub: '引用份额偏低的 Grounding Query（AI 引用大多给了竞品）',
+        thBingAi: 'Bing AI 引用', thCitations: '引用数', thCitations7d: '近 7 天（环比）', thAvgCitedPages: '日均被引页面',
+        thTopGrounding: '头部 Grounding Query', thTopCitedPages: '头部被引页面', thIntentMix: '意图 / 主题', thShare: '本站份额',
+        staleExport: '导出已过 {n} 天', concentration: '前 3 页占 {p} 引用',
         clarityTitle: 'Microsoft Clarity 多维体验与渠道质量（近 3 天 + 本地历史）',
         clarityChannelsSub: 'Clarity 按渠道行为质量',
         cookielessTitle: '免 Cookie 访客统计（近 7 天）',
@@ -322,7 +361,7 @@
       applyStaticI18n();
       if (!cachedData) return;
       const t = I18N[lang];
-      const { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi } = cachedData;
 
       if (Array.isArray(biz) && biz.length > 0) {
         document.getElementById('cockpit-card').classList.remove('hidden');
@@ -332,6 +371,9 @@
         }).join('');
       }
 
+      // Bing AI 只能手动导出，没有任何站点导入过就不显示这一列
+      const showBingAi = (ov || []).some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
+      document.getElementById('th-bingai').classList.toggle('hidden', !showBingAi);
       document.querySelector('#overview tbody').innerHTML = (ov || []).map((s) => {
         const genCell = s.genAiImpressions90d !== null && s.genAiImpressions90d !== undefined
           ? `${esc(s.genAiImpressions90d)} / ${esc(s.genAiClicks90d)}`
@@ -339,6 +381,9 @@
         const bingCell = s.bingInIndex !== null && s.bingInIndex !== undefined
           ? `${esc(s.bingInIndex)}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
           : '<span class="muted">N/A</span>';
+        const bingAiCell = s.bingAiCitations !== null && s.bingAiCitations !== undefined
+          ? `${esc(s.bingAiCitations)}${s.bingAiDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}`
+          : `<span class="muted">${s.bingAiStatus && s.bingAiStatus !== 'no_export' ? esc(s.bingAiStatus) : 'N/A'}</span>`;
         const clarityCell = s.clarityFrictionPagesCount !== null && s.clarityFrictionPagesCount !== undefined
           ? (s.clarityFrictionPagesCount > 0 ? `<span class="pill pill-warn">${esc(s.clarityFrictionPagesCount)} friction</span>` : `<span class="pill pill-ok">0 friction</span>`)
           : `<span class="muted">${esc(s.clarityStatus || 'N/A')}</span>`;
@@ -352,11 +397,12 @@
           <td>${esc(s.decayCount ?? 0)}</td>
           <td>${genCell}</td>
           <td>${bingCell}</td>
+          ${showBingAi ? `<td>${bingAiCell}</td>` : ''}
           <td>${na(s.geoHygieneScore)}</td>
           <td>${na(s.aiSearchBotHits7d)}</td>
           <td>${clarityCell}</td>
         </tr>`;
-      }).join('') || `<tr><td colspan="12">${t.emptyOverview}</td></tr>`;
+      }).join('') || `<tr><td colspan="${showBingAi ? 13 : 12}">${t.emptyOverview}</td></tr>`;
 
       const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click');
       if (edgeItems.length > 0) {
@@ -411,6 +457,37 @@
             <td>${topPages || '—'}</td>
           </tr>`;
         }).join('');
+      }
+
+      const bingAiSites = (bingAi || []).filter((b) => b.available);
+      if (bingAiSites.length > 0) {
+        document.getElementById('bingai-card').classList.remove('hidden');
+        const pctDelta = (v) => (v === null || v === undefined ? '' : ` <span class="${v >= 0 ? 'ok' : 'alert'}">(${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%)</span>`);
+        const mix = (list) => (list || []).slice(0, 2).map((x) => `${esc(x.name)} ${pct(x.share)}`).join(' · ');
+        document.querySelector('#bingai-sites tbody').innerHTML = bingAiSites.map((b) => {
+          const notes = [];
+          if (b.stale) notes.push(`<span class="pill pill-warn">${esc(t.staleExport.replace('{n}', b.staleDays))}</span>`);
+          if (b.concentrationRisk) notes.push(`<span class="pill pill-core">${esc(t.concentration.replace('{p}', `${Math.round(b.top3PageShare * 100)}%`))}</span>`);
+          const topQ = (b.topQueries || []).slice(0, 3).map((q) => `<div>${esc(q.query)} <span class="muted">${esc(q.citations)}</span></div>`).join('');
+          const topP = (b.topPages || []).slice(0, 3).map((p) => `<div><code>${esc(p.page)}</code> <span class="muted">${esc(p.citations)}</span></div>`).join('');
+          const mixCell = [mix(b.intents), mix(b.topics)].filter(Boolean).map((m) => `<div>${m}</div>`).join('');
+          return `<tr>
+            <td><code>${esc(b.domain)}</code>${notes.length ? `<div>${notes.join(' ')}</div>` : ''}<div class="muted">${esc(b.firstDate || '')} → ${esc(b.latestDate || '')}</div></td>
+            <td>${esc(b.totals?.citations)}${b.citationDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}</td>
+            <td>${na(b.citations7d)}${pctDelta(b.citationsDeltaPct7d)}</td>
+            <td>${na(b.totals?.avgCitedPages)}</td>
+            <td>${topQ || '—'}</td>
+            <td>${topP || '—'}</td>
+            <td>${mixCell || '—'}</td>
+          </tr>`;
+        }).join('');
+        const lowShare = bingAiSites.flatMap((b) => (b.lowShareQueries || []).slice(0, 8).map((q) => ({ domain: b.domain, ...q })));
+        if (lowShare.length > 0) {
+          document.getElementById('bingai-lowshare-wrap').classList.remove('hidden');
+          document.querySelector('#bingai-lowshare tbody').innerHTML = lowShare.map((q) =>
+            `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td></tr>`
+          ).join('');
+        }
       }
 
       const extraRows = [];
@@ -544,11 +621,12 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
         'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-extra-types.json', 'clarity.json', 'geo-hygiene.json', 'history-trends.json',
+        'bing-ai.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history };
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi };
       render();
     }
     load();

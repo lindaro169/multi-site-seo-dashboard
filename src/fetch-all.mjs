@@ -5,6 +5,7 @@ import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
 import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, getAccessToken, GSC_SEARCH_TYPES, gscWindows, loadServiceAccount } from './lib/google.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
 import { fetchBingStats } from './lib/bing.mjs';
+import { analyzeBingAiPerformance, loadBingAiExports } from './lib/bing-ai.mjs';
 import { checkGeoHygiene } from './lib/geo-hygiene.mjs';
 import { recordSiteSnapshot, summarizeHistoryTrend } from './lib/history.mjs';
 
@@ -119,6 +120,7 @@ async function main() {
   const genAiReport = [];
   const clarityReport = [];
   const bingReport = [];
+  const bingAiReport = [];
   const geoHygieneReport = [];
   const historyTrends = [];
   const gscExtraTypesReport = [];
@@ -173,6 +175,14 @@ async function main() {
       ? await fetchBingStats({ siteUrl: bingSiteUrl, apiKey: bingApiKey }).catch((e) => ({ error: errMsg(e) }))
       : null;
     if (bing) bingReport.push({ siteId: site.id, domain: site.domain, ...bing });
+
+    // Bing AI Performance 没有 API，读手动导出的 data/raw/<siteId>-bing-ai*.csv
+    const bingAiExports = loadBingAiExports(RAW_DIR, site.id);
+    const bingAi = { status: bingAiExports.status, ...analyzeBingAiPerformance({ ...bingAiExports, today }) };
+    if (bingAiExports.unknownFiles?.length) bingAi.unknownFiles = bingAiExports.unknownFiles;
+    if (bingAiExports.status !== 'no_export') {
+      bingAiReport.push({ siteId: site.id, domain: site.domain, files: bingAiExports.files, ...bingAi });
+    }
 
     const hygiene = !SKIP_HYGIENE && site.domain
       ? await checkGeoHygiene({ domain: site.domain, sitemapUrl: site.sitemapUrl }).catch((e) => ({ error: errMsg(e) }))
@@ -233,6 +243,12 @@ async function main() {
       bingInIndexDelta14d: bing && !bing.error ? bing.inIndexDelta14d : null,
       bingIndexDropAlert: Boolean(bing && !bing.error && bing.indexDropAlert),
       bingClicks30d: bing && !bing.error ? bing.clicks30d : null,
+      bingAiStatus: bingAi.status,
+      bingAiCitations: bingAi.available ? bingAi.totals.citations : null,
+      bingAiCitations7d: bingAi.available ? bingAi.citations7d : null,
+      bingAiCitationsDeltaPct7d: bingAi.available ? bingAi.citationsDeltaPct7d : null,
+      bingAiDropAlert: Boolean(bingAi.citationDropAlert),
+      bingAiStaleDays: bingAi.available ? bingAi.staleDays : null,
       sitemapUrlCount: hygiene && !hygiene.error ? hygiene.checks.sitemapUrlCount : null,
       geoHygieneScore: hygiene && !hygiene.error ? `${hygiene.score}/${hygiene.maxScore}` : null,
       clarityStatus: clarity ? (clarity.error || clarity.warning || clarity.status) : 'not_configured',
@@ -295,6 +311,20 @@ async function main() {
         message: `Bing indexed pages dropped ${Math.round(bing.inIndexDropPct14d * 100)}% in 14d (now ${bing.inIndex})`,
       });
     }
+    if (bingAi.citationDropAlert) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'bing_ai_citation_drop',
+        citations7d: bingAi.citations7d, citationsPrev7d: bingAi.citationsPrev7d, dropPct: bingAi.citationsDeltaPct7d,
+        message: `Bing AI citations dropped ${Math.round(-bingAi.citationsDeltaPct7d * 100)}% week over week (${bingAi.citationsPrev7d} → ${bingAi.citations7d})`,
+      });
+    }
+    for (const q of (bingAi.lowShareQueries || []).slice(0, 5)) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'bing_ai_low_citation_share',
+        query: q.query, citations: q.citations, citationShare: q.citationShare, intent: q.intent, topic: q.topic,
+        message: `"${q.query}": only ${Math.round(q.citationShare * 100)}% of Bing AI citations go to this site`,
+      });
+    }
     for (const fp of (clarity?.insights?.frictionPages || []).slice(0, 5)) {
       priorityIssues.push({
         siteId: site.id, domain: site.domain, siteType, issueType: 'clarity_ux_friction',
@@ -318,6 +348,7 @@ async function main() {
   writeJson(path.join(DATA_DIR, 'gsc-genai.json'), genAiReport);
   writeJson(path.join(DATA_DIR, 'clarity.json'), clarityReport);
   writeJson(path.join(DATA_DIR, 'bing.json'), bingReport);
+  writeJson(path.join(DATA_DIR, 'bing-ai.json'), bingAiReport);
   writeJson(path.join(DATA_DIR, 'geo-hygiene.json'), geoHygieneReport);
   writeJson(path.join(DATA_DIR, 'history-trends.json'), historyTrends);
   writeJson(path.join(DATA_DIR, 'gsc-extra-types.json'), gscExtraTypesReport);
@@ -329,7 +360,9 @@ async function main() {
     ...overview.map((s) =>
       `- **${s.domain}** (${s.siteType}): avgPos=${na(s.avgPosition)}, 7-20 zero-click=${s.edge7to20ZeroClickCount}, 8-20 seeds=${s.strikingDistanceCount}, ` +
       `low-CTR=${s.lowCtrCount}, decay=${s.decayCount}, GSC-AI=${na(s.genAiImpressions90d)}imp/${na(s.genAiClicks90d)}clk, ` +
-      `Bing-index=${na(s.bingInIndex)}${s.bingIndexDropAlert ? ' [DROP ALERT]' : ''}, GEO-hygiene=${na(s.geoHygieneScore)}, ` +
+      `Bing-index=${na(s.bingInIndex)}${s.bingIndexDropAlert ? ' [DROP ALERT]' : ''}, ` +
+      (s.bingAiStatus !== 'no_export' ? `Bing-AI-citations=${na(s.bingAiCitations)}${s.bingAiDropAlert ? ' [DROP ALERT]' : ''}, ` : '') +
+      `GEO-hygiene=${na(s.geoHygieneScore)}, ` +
       `AI-bots(7d)=${na(s.aiSearchBotHits7d)}, GA4=${na(s.ga4Sessions7d)}sess/${na(s.ga4KeyEvents7d)}ev, ` +
       `AI-visitors(7d)=${na(s.aiReferralVisitors7d)}, Clarity-friction=${na(s.clarityFrictionPagesCount)}, fake-alerts=${s.fakeTrafficAlerts.length}`
     ),
