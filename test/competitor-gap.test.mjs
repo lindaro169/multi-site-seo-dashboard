@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchCompetitorKeywords, keywordGap, normalizeRankedKeyword } from '../src/competitor-gap.mjs';
 
-// AgentAPI /v1/seo/bulk-data 返回条目的结构（只保留用到的字段）
+// AgentGate /v1/seo/bulk-data 返回条目的结构（只保留用到的字段）
 const item = (keyword, volume, rank, url) => ({
   keyword_data: { keyword, keyword_info: { search_volume: volume }, search_intent_info: { main_intent: 'commercial' } },
   ranked_serp_element: { serp_item: { rank_group: rank, url } },
@@ -27,14 +27,14 @@ test('差集：去掉自己已有的词（不分大小写），多个竞品共�
   assert.deepEqual(gap[0].competitors.map((c) => c.domain), ['a.com', 'b.com']);
 });
 
-test('调用 AgentAPI：参数、鉴权、费用；查无数据不报错', async () => {
+test('调用 AgentGate：参数、鉴权、费用；查无数据不报错', async () => {
   let sent;
   const ok = async (url, init) => {
     sent = { url, init };
     return Response.json({ ok: true, meta: { cost_usd: 0.05 }, data: { count: 1, items: [item('x', 10, 1, '')] } });
   };
-  const r = await fetchCompetitorKeywords({ baseUrl: 'https://api.agentapi.top/', apiKey: 'sk_live_1', domain: 'a.com', fetchImpl: ok });
-  assert.equal(sent.url, 'https://api.agentapi.top/v1/seo/bulk-data');
+  const r = await fetchCompetitorKeywords({ baseUrl: 'https://api.agentgate.top/', apiKey: 'sk_live_1', domain: 'a.com', fetchImpl: ok });
+  assert.equal(sent.url, 'https://api.agentgate.top/v1/seo/bulk-data');
   assert.equal(sent.init.headers.Authorization, 'Bearer sk_live_1');
   assert.deepEqual(JSON.parse(sent.init.body), { domain: 'a.com', type: 'keywords', limit: 100 });
   assert.equal(r.costUsd, 0.05);

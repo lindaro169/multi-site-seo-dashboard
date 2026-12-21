@@ -2,8 +2,8 @@
   "name": "multi-site-seo-dashboard",
   "version": "1.2.0",
   "type": "module",
-  "description": "Local-first multi-site SEO & GEO workbench: GSC (incl. generativeAi) & GA4 channel CVR, Clarity multi-dim UX analytics, Bing index & GEO hygiene checks, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor/AI-visibility probes via agentapi.top.",
-  "homepage": "https://agentapi.top/multi-site-seo-dashboard",
+  "description": "Local-first multi-site SEO & GEO workbench: GSC (incl. generativeAi) & GA4 channel CVR, Clarity multi-dim UX analytics, Bing index & GEO hygiene checks, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor/AI-visibility probes via agentgate.top.",
+  "homepage": "https://agentgate.top/multi-site-seo-dashboard",
   "repository": {
     "type": "git",
     "url": "https://github.com/lindaro169/multi-site-seo-dashboard.git"
@@ -20,7 +20,7 @@
     "mcp",
     "claude-code",
     "keyword-research",
-    "agentapi"
+    "agentgate"
   ],
   "scripts": {
     "fetch": "node src/fetch-all.mjs",
