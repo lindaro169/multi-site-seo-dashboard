@@ -1,4 +1,4 @@
-// 无记忆 AI 推荐可见度抽测（调用 AgentAPI POST /v1/seo/ai-visibility + GET /v1/jobs/:id）。
+// 无记忆 AI 推荐可见度抽测（调用 AgentGate POST /v1/seo/ai-visibility + GET /v1/jobs/:id）。
 // 用法：
 //   npm run geo-probe -- <siteId> [--prompts "q1,q2"] [--engines chatgpt,perplexity,google_ai_overview] [--country us] [--limit 8] [--dry-run]
 // 费用：$0.004 / 条答上的回答（提交时按 prompts × engines 预扣，没答上的自动退回）。
@@ -81,7 +81,7 @@ export function extractTopCitedUrls(answers = [], ownDomain = '') {
 }
 
 export async function runAiVisibilityProbe({
-  baseUrl = 'https://api.agentapi.top',
+  baseUrl = 'https://api.agentgate.top',
   apiKey,
   prompts,
   brand,
@@ -104,11 +104,11 @@ export async function runAiVisibilityProbe({
   });
   const submitJson = await submitRes.json().catch(() => ({}));
   if (!submitRes.ok) {
-    throw new Error(`AgentAPI HTTP ${submitRes.status}: ${submitJson?.error?.message || submitJson?.error?.code || 'submit failed'}`);
+    throw new Error(`AgentGate HTTP ${submitRes.status}: ${submitJson?.error?.message || submitJson?.error?.code || 'submit failed'}`);
   }
 
   const jobId = submitJson?.data?.job_id;
-  if (!jobId) throw new Error('AgentAPI did not return job_id');
+  if (!jobId) throw new Error('AgentGate did not return job_id');
 
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() <= deadline) {
@@ -118,7 +118,7 @@ export async function runAiVisibilityProbe({
     });
     const pollJson = await pollRes.json().catch(() => ({}));
     if (!pollRes.ok) {
-      throw new Error(`AgentAPI poll HTTP ${pollRes.status}: ${pollJson?.error?.message || 'poll failed'}`);
+      throw new Error(`AgentGate poll HTTP ${pollRes.status}: ${pollJson?.error?.message || 'poll failed'}`);
     }
     const status = pollJson?.data?.status;
     if (status === 'succeeded') {
@@ -206,15 +206,15 @@ async function main() {
     return;
   }
 
-  if (!process.env.AGENTAPI_KEY) {
-    console.error('Missing AGENTAPI_KEY in .env (get one at https://agentapi.top/dashboard)');
+  if (!process.env.AGENTGATE_KEY) {
+    console.error('Missing AGENTGATE_KEY in .env (get one at https://agentgate.top/dashboard)');
     process.exit(1);
   }
 
   console.log(`Submitting ${prompts.length} prompt(s) × ${engines.length} engine(s) for ${site.domain} (max hold $${maxCost})...`);
   const result = await runAiVisibilityProbe({
-    baseUrl: process.env.AGENTAPI_BASE_URL || 'https://api.agentapi.top',
-    apiKey: process.env.AGENTAPI_KEY,
+    baseUrl: process.env.AGENTGATE_BASE_URL || 'https://api.agentgate.top',
+    apiKey: process.env.AGENTGATE_KEY,
     prompts,
     brand,
     domain: site.domain,

@@ -73,7 +73,7 @@ test('runAiVisibilityProbe：异步提交 -> 轮询 running -> succeeded 并提�
   };
 
   const res = await runAiVisibilityProbe({
-    baseUrl: 'https://api.agentapi.top',
+    baseUrl: 'https://api.agentgate.top',
     apiKey: 'agy_test',
     prompts: ['best tofu cat litter for kittens'],
     brand: 'Acme Pet',

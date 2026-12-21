@@ -15,7 +15,7 @@ Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. 
 | GEO Hygiene & Trends | Zero-config local HTTP audit (`robots.txt` AI bots, `/llms.txt`, `Organization` + `sameAs` JSON-LD, sitemap vs GSC vs Bing index coverage) and zero-DB daily JSONL history trends (`data/history/*.jsonl`) | Direct HTTP checks + local JSONL |
 | AI Crawlers | 7-day hits from AI search, AI training, search engine and SEO bots; top pages crawled by AI search bots; 4xx/5xx count | Cloudflare GraphQL Analytics (read-only token) |
 | Cookieless Analytics | PV/UV, visitors referred by AI assistants, **AI landing pages**, top landing pages, countries, datacenter traffic share, fake traffic alerts | Your own collector Worker + D1 (see below) |
-| Competitor & AI Visibility (paid, optional) | Competitor ranking keyword gaps, unbiased clean-context multi-engine AI visibility probes (`npm run geo-probe`) with competitor cited URL rankings, backlink gaps, live SERP & benchmarks | [AgentAPI (agentapi.top)](https://agentapi.top) — pay-as-you-go, $0/month |
+| Competitor & AI Visibility (paid, optional) | Competitor ranking keyword gaps, unbiased clean-context multi-engine AI visibility probes (`npm run geo-probe`) with competitor cited URL rankings, backlink gaps, live SERP & benchmarks | [AgentGate (agentgate.top)](https://agentgate.top) — pay-as-you-go, $0/month |
 
 Each source is optional. Anything not configured shows as `N/A`.
 
@@ -137,7 +137,7 @@ The skills live in `.claude/skills/` and read the local snapshots.
 | `/index-push <urls>` | Single-URL or `--site <id> --from-sitemap` IndexNow push + Google inspect links | free |
 | `/geo-check` | GEO hygiene, GSC `generativeAi`, AI crawlers, AI landing pages, optional `geo-probe` | free (probe optional) |
 | `/funnel-audit` | GA4 channel CVR + Clarity `URL × Device` UX friction + Clarity channel behavior + cookieless tracking gaps | free |
-| `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8–20 seeds; optional competitor gap via AgentAPI | free, or ~$0.05/competitor |
+| `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8–20 seeds; optional competitor gap via AgentGate | free, or ~$0.05/competitor |
 
 ### Optional local MCP (Claude Desktop)
 
@@ -152,17 +152,17 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 | `npm run fetch` | Pull all configured sources, run GEO hygiene checks, append daily JSONL history, and rebuild `data/latest/` (`--force-clarity`, `--skip-hygiene`) |
 | `npm run serve` | Serve the dashboard at `http://localhost:4321/dashboard/` |
 | `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
-| `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTAPI_KEY`) |
-| `npm run geo-probe -- <siteId> [--dry-run]` | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTAPI_KEY`) |
+| `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTGATE_KEY`) |
+| `npm run geo-probe -- <siteId> [--dry-run]` | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTGATE_KEY`) |
 | `npm run diagnose-drop -- <siteId>` | Automated traffic-drop diagnosis: cliff date, top losing pages/queries, Google URL Inspection index checks & root-cause correlation |
 | `npm run mcp` | Start the local MCP server |
 | `npm test` | Run the automated test suite |
 
-## External SEO, Keyword & GEO Data via [agentapi.top](https://agentapi.top) (Optional)
+## External SEO, Keyword & GEO Data via [agentgate.top](https://agentgate.top) (Optional)
 
-This dashboard is 100% free and local-first for your own sites. When you need **external competitor or unbiased multi-engine AI visibility data** without paying $99–$299/month for SaaS SEO suites, you can call **[agentapi.top](https://agentapi.top)** pay-as-you-go with a single API key (no monthly fee, $10 min top-up, balance never expires, no charge on empty results):
+This dashboard is 100% free and local-first for your own sites. When you need **external competitor or unbiased multi-engine AI visibility data** without paying $99–$299/month for SaaS SEO suites, you can call **[agentgate.top](https://agentgate.top)** pay-as-you-go with a single API key (no monthly fee, $10 min top-up, balance never expires, no charge on empty results):
 
-| Use case | AgentAPI Endpoint (`https://api.agentapi.top`) | Typical cost |
+| Use case | AgentGate Endpoint (`https://api.agentgate.top`) | Typical cost |
 |---|---|---|
 | Competitor keyword / backlink export (`npm run competitor-gap`) | `POST /v1/seo/bulk-data` | $0.03 + $0.0002 / row (~$0.05 for 100 keywords) |
 | Unbiased AI recommendation visibility (`npm run geo-probe`) | `POST /v1/seo/ai-visibility` + `GET /v1/jobs/{id}` | $0.004 / answered prompt (unanswered refunded) |
@@ -171,7 +171,7 @@ This dashboard is 100% free and local-first for your own sites. When you need **
 | Competitor Google Ads creatives | `POST /v1/seo/google-ads` | $0.003 / call |
 | Industry benchmark vs up to 20 organic peers | `POST /v1/seo/industry-benchmark` | $0.10 / call |
 
-Get an API key at **[https://agentapi.top](https://agentapi.top)** (full catalog: `GET https://api.agentapi.top/v1/catalog`), then set `AGENTAPI_KEY` in `.env`.
+Get an API key at **[https://agentgate.top](https://agentgate.top)** (full catalog: `GET https://api.agentgate.top/v1/catalog`), then set `AGENTGATE_KEY` in `.env`.
 
 ## License
 

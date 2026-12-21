@@ -1,13 +1,13 @@
 // 竞品关键词差集：竞品在 Google 有排名、而你的站在 GSC 里一次都没出现过的词。
 // 用法：npm run competitor-gap -- <siteId> <competitor1.com> [competitor2.com ...]
-// 每个竞品调一次 AgentAPI /v1/seo/bulk-data（最多 100 词，约 $0.05/次），需要 .env 里的 AGENTAPI_KEY。
+// 每个竞品调一次 AgentGate /v1/seo/bulk-data（最多 100 词，约 $0.05/次），需要 .env 里的 AGENTGATE_KEY。
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const readJsonSafe = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 
-/** 把 AgentAPI /v1/seo/bulk-data 返回的排名词条目整理成简单字段 */
+/** 把 AgentGate /v1/seo/bulk-data 返回的排名词条目整理成简单字段 */
 export function normalizeRankedKeyword(item, competitor) {
   const kd = item?.keyword_data || {};
   const serp = item?.ranked_serp_element?.serp_item || {};
@@ -54,8 +54,8 @@ export async function fetchCompetitorKeywords({ baseUrl, apiKey, domain, limit =
     signal: AbortSignal.timeout(60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 404) return { items: [], costUsd: 0 }; // 查无数据，AgentAPI 不扣费
-  if (!res.ok) throw new Error(`AgentAPI HTTP ${res.status}: ${json?.error?.message || json?.error?.code || 'request failed'}`);
+  if (res.status === 404) return { items: [], costUsd: 0 }; // 查无数据，AgentGate 不扣费
+  if (!res.ok) throw new Error(`AgentGate HTTP ${res.status}: ${json?.error?.message || json?.error?.code || 'request failed'}`);
   return {
     items: (json?.data?.items || []).map((i) => normalizeRankedKeyword(i, domain)).filter(Boolean),
     costUsd: json?.meta?.cost_usd ?? 0,
@@ -78,15 +78,15 @@ async function main() {
     console.error('Usage: npm run competitor-gap -- <siteId> <competitor1.com> [competitor2.com ...]');
     process.exit(1);
   }
-  if (!process.env.AGENTAPI_KEY) {
-    console.error('Missing AGENTAPI_KEY in .env (get one at https://agentapi.top/dashboard)');
+  if (!process.env.AGENTGATE_KEY) {
+    console.error('Missing AGENTGATE_KEY in .env (get one at https://agentgate.top/dashboard)');
     process.exit(1);
   }
-  const baseUrl = process.env.AGENTAPI_BASE_URL || 'https://api.agentapi.top';
+  const baseUrl = process.env.AGENTGATE_BASE_URL || 'https://api.agentgate.top';
   const all = [];
   let totalCost = 0;
   for (const domain of competitors.slice(0, 5)) {
-    const r = await fetchCompetitorKeywords({ baseUrl, apiKey: process.env.AGENTAPI_KEY, domain });
+    const r = await fetchCompetitorKeywords({ baseUrl, apiKey: process.env.AGENTGATE_KEY, domain });
     totalCost += r.costUsd;
     all.push(...r.items);
     console.log(`${domain}: ${r.items.length} ranking keywords ($${r.costUsd})`);
