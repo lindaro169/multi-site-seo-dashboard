@@ -151,7 +151,10 @@ async function main() {
       token: process.env.CLOUDFLARE_API_TOKEN,
       zoneId: site.cfZoneId,
       days: 7,
-    }).catch((e) => ({ error: errMsg(e) }));
+    }).catch((e) => {
+      console.warn(`[${site.id}] ${errMsg(e)}`);
+      return { error: errMsg(e) };
+    });
 
     const ga4 = googleToken && site.ga4PropertyId
       ? await fetchGa4Summary({ token: googleToken, propertyId: site.ga4PropertyId }).catch((e) => ({ error: errMsg(e) }))
