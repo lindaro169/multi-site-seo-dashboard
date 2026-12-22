@@ -1,6 +1,7 @@
 // 无记忆 AI 推荐可见度抽测（调用 AgentGate POST /v1/seo/ai-visibility + GET /v1/jobs/:id）。
 // 用法：
-//   npm run geo-probe -- <siteId> [--prompts "q1,q2"] [--engines chatgpt,perplexity,google_ai_overview] [--country us] [--limit 8] [--dry-run]
+//   npm run geo-probe -- <siteId> (--prompts "q1,q2" | --use-gsc-queries) [--engines chatgpt,perplexity,google_ai_overview] [--country us] [--limit 8] [--dry-run]
+// 默认不会把 Search Console 查询词发出去：必须显式传 --prompts，或 --use-gsc-queries 同意从本地数据挑词。
 // 费用：$0.004 / 条答上的回答（提交时按 prompts × engines 预扣，没答上的自动退回）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -149,7 +150,7 @@ export async function runAiVisibilityProbe({
 }
 
 function parseCli(argv) {
-  const opts = { siteId: '', promptsRaw: '', enginesRaw: '', country: 'us', limit: 8, dryRun: false };
+  const opts = { siteId: '', promptsRaw: '', enginesRaw: '', country: 'us', limit: 8, dryRun: false, useGscQueries: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--prompts') opts.promptsRaw = argv[++i] || '';
@@ -157,6 +158,7 @@ function parseCli(argv) {
     else if (a === '--country') opts.country = argv[++i] || 'us';
     else if (a === '--limit') opts.limit = parseInt(argv[++i] || '8', 10) || 8;
     else if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--use-gsc-queries') opts.useGscQueries = true;
     else if (!a.startsWith('--') && !opts.siteId) opts.siteId = a;
   }
   return opts;
@@ -166,7 +168,7 @@ async function main() {
   try { process.loadEnvFile('.env'); } catch { /* 没有 .env */ }
   const opts = parseCli(process.argv.slice(2));
   if (!opts.siteId) {
-    console.error('Usage: npm run geo-probe -- <siteId> [--prompts "q1,q2"] [--engines chatgpt,perplexity,google_ai_overview] [--country us] [--limit 8] [--dry-run]');
+    console.error('Usage: npm run geo-probe -- <siteId> (--prompts "q1,q2" | --use-gsc-queries) [--engines chatgpt,perplexity,google_ai_overview] [--country us] [--limit 8] [--dry-run]');
     process.exit(1);
   }
   const sites = readJsonSafe(fs.existsSync('sites.json') ? 'sites.json' : 'sites.example.json', []);
@@ -181,6 +183,15 @@ async function main() {
     : DEFAULT_ENGINES;
   if (!engines.length) {
     console.error(`Invalid engines. Valid options: ${VALID_ENGINES.join(', ')}`);
+    process.exit(1);
+  }
+
+  if (!opts.promptsRaw && !opts.useGscQueries) {
+    console.error(
+      'No prompts given. Nothing was sent.\n' +
+      '  --prompts "q1,q2"    send only the questions you type\n' +
+      '  --use-gsc-queries    pick questions from your local Search Console data and send them to AgentGate (add --dry-run to preview first)'
+    );
     process.exit(1);
   }
 
