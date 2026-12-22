@@ -28,7 +28,7 @@ git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi
 cp .env.example .env
 npm run login                      # sign in with Google (read-only); creates sites.json from your Search Console sites
 npm run fetch                      # writes data/latest/*.json and data/history/*.jsonl
-npm run serve                      # open http://localhost:4321/dashboard/
+npm run serve                      # open the URL it prints (port 4321, or the next free one)
 ```
 
 With nothing configured, `npm run fetch` still runs; add data sources one by one.
@@ -169,7 +169,7 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 | Command | What it does |
 |---|---|
 | `npm run fetch` | Pull all configured sources, run GEO hygiene checks, append daily JSONL history, and rebuild `data/latest/` (`--force-clarity`, `--skip-hygiene`) |
-| `npm run serve` | Serve the dashboard at `http://localhost:4321/dashboard/` (this computer only; only the dashboard and `data/latest/` are exposed) |
+| `npm run serve` | Serve the dashboard at `http://127.0.0.1:4321/dashboard/`, or the next free port (this computer only; only the dashboard and `data/latest/` are exposed) |
 | `npm run indexnow-key -- --site <id>` | Generate a per-site IndexNow key and the `<key>.txt` file to upload |
 | `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTGATE_KEY`) |
