@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchGscDaily, fetchGscRows, getAccessToken, inspectGscUrl, loadServiceAccount } from './lib/google.mjs';
+import { fetchGscDaily, fetchGscRows, inspectGscUrl } from './lib/google.mjs';
+import { resolveGoogleToken } from './lib/google-oauth.mjs';
 
 const readJsonSafe = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 const dayStr = (d) => d.toISOString().slice(0, 10);
@@ -261,8 +262,7 @@ async function main() {
     process.exit(1);
   }
 
-  const serviceAccount = loadServiceAccount(process.env.GOOGLE_APPLICATION_CREDENTIALS);
-  const googleToken = serviceAccount && site.gscSiteUrl ? await getAccessToken(serviceAccount) : null;
+  const googleToken = site.gscSiteUrl ? await resolveGoogleToken() : null;
 
   let mode = 'offline_raw';
   let dropInfo;

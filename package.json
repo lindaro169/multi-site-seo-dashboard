@@ -1,6 +1,6 @@
 {
   "name": "multi-site-seo-dashboard",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "description": "Local-first multi-site SEO & GEO workbench: GSC (incl. generativeAi) & GA4 channel CVR, Clarity multi-dim UX analytics, Bing index & GEO hygiene checks, cookieless analytics collector, AI crawler monitor, 6 Agent Skills, MCP server, and pay-as-you-go competitor/AI-visibility probes via agentgate.top.",
   "homepage": "https://agentgate.top/multi-site-seo-dashboard",
@@ -23,6 +23,8 @@
     "agentgate"
   ],
   "scripts": {
+    "login": "node src/google-login.mjs",
+    "logout": "node src/google-login.mjs --logout",
     "fetch": "node src/fetch-all.mjs",
     "indexnow": "node src/indexnow.mjs",
     "mcp": "node src/mcp-server.mjs",
