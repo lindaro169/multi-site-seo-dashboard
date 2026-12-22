@@ -94,7 +94,15 @@ test('runAiVisibilityProbe：异步提交 -> 轮询 running -> succeeded 并提�
 
 test('geo-probe CLI：不带 --prompts 也不带 --use-gsc-queries 时拒绝发送', async () => {
   const { spawnSync } = await import('node:child_process');
-  const r = spawnSync(process.execPath, ['src/geo-probe.mjs', 'main-site', '--dry-run'], { encoding: 'utf8', cwd: new URL('..', import.meta.url).pathname });
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  // 在临时目录里放一份 sites.json，避免依赖开发者本机的 sites.json
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geo-probe-'));
+  fs.writeFileSync(path.join(dir, 'sites.json'), JSON.stringify([{ id: 'main-site', domain: 'example.com' }]));
+  const script = new URL('../src/geo-probe.mjs', import.meta.url).pathname;
+  const r = spawnSync(process.execPath, [script, 'main-site', '--dry-run'], { encoding: 'utf8', cwd: dir });
+  fs.rmSync(dir, { recursive: true, force: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Nothing was sent/);
 });
