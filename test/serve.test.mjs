@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { startServer } from '../src/serve.mjs';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'serve-'));
+for (const [file, body] of Object.entries({
+  'dashboard/index.html': '<h1>ok</h1>',
+  'data/latest/overview.json': '[]',
+  'data/raw/a-gsc-90d.json': '[]',
+  '.env': 'KEY=secret',
+  'sites.json': '[]',
+  'service-account.json': '{}',
+})) {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), body);
+}
+
+// 用 http.request 原样发送路径：fetch 会先把 ".." 归一化掉，测不到穿越
+const get = (port, urlPath, headers = {}) => new Promise((resolve, reject) => {
+  http.request({ host: '127.0.0.1', port, path: urlPath, headers }, (res) => {
+    let body = '';
+    res.on('data', (c) => { body += c; });
+    res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+  }).on('error', reject).end();
+});
+
+async function withServer(fn) {
+  const server = await startServer({ root, port: 0 });
+  try {
+    await fn(server.address().port, server.address().address);
+  } finally {
+    server.close();
+  }
+}
+
+test('serve：只监听本机，看板和 data/latest 可读', () => withServer(async (port, address) => {
+  assert.equal(address, '127.0.0.1');
+  assert.equal((await get(port, '/dashboard/')).body, '<h1>ok</h1>');
+  const data = await get(port, '/data/latest/overview.json');
+  assert.equal(data.status, 200);
+  assert.match(data.headers['content-type'], /application\/json/);
+  for (const from of ['/', '/dashboard']) {
+    assert.equal((await get(port, from)).headers.location, '/dashboard/');
+  }
+}));
+
+test('serve：密钥、配置和其他文件一律 404', () => withServer(async (port) => {
+  for (const urlPath of [
+    '/.env', '/sites.json', '/service-account.json', '/data/raw/a-gsc-90d.json',
+    '/data/latest/../../.env', '/data/latest/%2e%2e%2f%2e%2e%2f.env', '/data/latest/..%5c..%5c.env',
+    '/data/latest/', '/data/latest/missing.json', '/%E0%A4%A',
+  ]) {
+    const res = await get(port, urlPath);
+    assert.equal(res.status, 404, urlPath);
+    assert.doesNotMatch(res.body, /secret/, urlPath);
+  }
+}));
+
+test('serve：非本机域名的 Host 被拒绝（防 DNS 重绑定）', () => withServer(async (port) => {
+  assert.equal((await get(port, '/data/latest/overview.json', { host: 'evil.example' })).status, 403);
+  assert.equal((await get(port, '/dashboard/', { host: `localhost:${port}` })).status, 200);
+}));
