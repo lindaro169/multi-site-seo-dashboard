@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
-import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, getAccessToken, GSC_SEARCH_TYPES, gscWindows, loadServiceAccount } from './lib/google.mjs';
+import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
+import { resolveGoogleToken } from './lib/google-oauth.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
 import { fetchBingStats } from './lib/bing.mjs';
 import { analyzeBingAiPerformance, loadBingAiExports } from './lib/bing-ai.mjs';
@@ -125,8 +126,8 @@ async function main() {
   const historyTrends = [];
   const gscExtraTypesReport = [];
 
-  const serviceAccount = loadServiceAccount(process.env.GOOGLE_APPLICATION_CREDENTIALS);
-  const googleToken = serviceAccount ? await getAccessToken(serviceAccount) : null;
+  // 登录过（npm run login）用登录；否则用服务账号；都没有就用手动导出的文件
+  const googleToken = await resolveGoogleToken();
   const cookieless = await fetchCookielessStats().catch((e) => ({ error: errMsg(e) }));
   if (cookieless) writeJson(path.join(DATA_DIR, 'cookieless-stats.json'), cookieless);
 

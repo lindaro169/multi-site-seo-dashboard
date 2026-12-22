@@ -8,8 +8,8 @@ Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. 
 
 | Area | What you get | Data source |
 |---|---|---|
-| Search Console | 90-day vs previous 90-day comparison per page × query: rank 7–20 near-zero-click pages, rank 8–20 seeds, high-impression low-CTR pages, decaying pages, site-type high-intent terms, question queries for FAQ/Schema, plus **Generative AI (`scope: "generativeAi"`)** page-level clicks, impressions, CTR and AI impression share | Google Search Console API (service account) or a manual export |
-| GA4 | 7-day sessions, active users, engagement rate, key events, top 10 landing pages, and **channel conversion rates (`organic_search` vs `ai` vs `social` vs `direct`)** | Google Analytics Data API (same service account) |
+| Search Console | 90-day vs previous 90-day comparison per page × query: rank 7–20 near-zero-click pages, rank 8–20 seeds, high-impression low-CTR pages, decaying pages, site-type high-intent terms, question queries for FAQ/Schema, plus **Generative AI (`scope: "generativeAi"`)** page-level clicks, impressions, CTR and AI impression share | Google Search Console API (Google sign-in or service account) or a manual export |
+| GA4 | 7-day sessions, active users, engagement rate, key events, top 10 landing pages, and **channel conversion rates (`organic_search` vs `ai` vs `social` vs `direct`)** | Google Analytics Data API (same Google sign-in or service account) |
 | Behaviour & UX | **Multi-dimensional Microsoft Clarity insights** (`URL × Device` friction: dead/rage/quickback clicks, script errors, mobile vs desktop scroll gaps; plus `Channel × Source × Device` quality) with **same-day quota cache** (2 calls/site/day) and local daily history rollup beyond the 3-day API cap | Microsoft Clarity Data Export API (one token per project) |
 | Bing & Indexing | Bing Webmaster indexed pages, 14-day index drop alert (≥20%), 7d/30d clicks/impressions, plus IndexNow single-URL or **sitemap batch push** with push history | Bing Webmaster API (free key) + IndexNow |
 | GEO Hygiene & Trends | Zero-config local HTTP audit (`robots.txt` AI bots, `/llms.txt`, `Organization` + `sameAs` JSON-LD, sitemap vs GSC vs Bing index coverage) and zero-DB daily JSONL history trends (`data/history/*.jsonl`) | Direct HTTP checks + local JSONL |
@@ -26,7 +26,7 @@ Requires Node.js 20.12 or later.
 ```bash
 git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi-site-seo-dashboard
 cp .env.example .env
-cp sites.example.json sites.json   # one entry per site (optional `type`: b2b|b2c|content|tool|saas)
+npm run login                      # sign in with Google (read-only); creates sites.json from your Search Console sites
 npm run fetch                      # writes data/latest/*.json and data/history/*.jsonl
 npm run serve                      # open http://localhost:4321/dashboard/
 ```
@@ -35,16 +35,31 @@ With nothing configured, `npm run fetch` still runs; add data sources one by one
 
 ### Search Console (incl. Generative AI) and GA4 (recommended)
 
-1. In Google Cloud, create a project, enable **Google Search Console API** and **Google Analytics Data API**, create a service account and download its JSON key into this folder as `service-account.json` (it is git-ignored).
+**Option A — Sign in with Google (no Google Cloud setup):**
+
+```bash
+npm run login     # opens your browser; grants read-only access to Search Console and GA4
+npm run logout    # revokes the authorization and deletes the local token
+```
+
+- The token is stored only on your computer (`~/.seo-dashboard/google-oauth.json`, readable only by you). No server of ours sees your data. Set `GOOGLE_OAUTH_TOKEN_FILE` to move it.
+- Keep both permission boxes ticked on Google's consent screen; an unticked one makes that data source show N/A.
+- If `sites.json` does not exist, `npm run login` creates it from your Search Console sites and matches GA4 properties by web-stream domain. An existing `sites.json` is never changed; sites it does not list are printed instead. You can add `type` (`b2b`, `b2c`, `content`, `tool`, or `saas`) and other optional fields yourself.
+- A signed-in session takes priority over a service account.
+- Running your own copy of this project? Create a **Desktop app** OAuth client in Google Cloud and set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`.
+
+**Option B — Service account (unattended runs, no browser):**
+
+1. In Google Cloud, create a project, enable **Google Search Console API** and **Google Analytics Data API**, create a service account and download its JSON key into this folder as `service-account.json` (it is git-ignored). Set `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json` in `.env`.
 2. Search Console → Settings → Users and permissions → add the service account email (Restricted is enough).
 3. GA4 → Admin → Property access management → add the service account email as Viewer.
-4. In `sites.json` set `gscSiteUrl` (`sc-domain:example.com` or `https://www.example.com/`), `ga4PropertyId` (numbers only), and optionally `type` (`b2b`, `b2c`, `content`, `tool`, or `saas`).
+4. `cp sites.example.json sites.json`, then set `gscSiteUrl` (`sc-domain:example.com` or `https://www.example.com/`), `ga4PropertyId` (numbers only), and optionally `type`.
 
 Notes:
 - GSC Generative AI performance is queried automatically via `"type": "web"` + `"scope": "generativeAi"` (Google provides page/date/country/device data from `2026-05-18` onward; query & position are not exposed by Google for this scope).
 - Optional extra GSC search types: add `"gscSearchTypes": ["web", "webMultimodal", "news"]` per site in `sites.json` to also pull Google Lens / multimodal or Google News performance (defaults to `["web"]` only).
 - Automated traffic-drop diagnosis: run `npm run diagnose-drop -- <siteId>` to pinpoint the exact cliff date, list top losing pages/queries, run live Google URL Inspection API checks on the worst losers, and correlate with `context/changelog.md` & `gsc-genai.json`.
-- Without a service account, export Search Console data (dimensions query + page) to `data/raw/<siteId>-gsc-90d.json` and `data/raw/<siteId>-gsc-prev90d.json` as an array of `{ query, page, clicks, impressions, ctr, position }`.
+- Without signing in or a service account, export Search Console data (dimensions query + page) to `data/raw/<siteId>-gsc-90d.json` and `data/raw/<siteId>-gsc-prev90d.json` as an array of `{ query, page, clicks, impressions, ctr, position }`.
 
 ### Microsoft Clarity (per-site token)
 
