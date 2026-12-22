@@ -193,6 +193,14 @@
         <th data-i18n="thFake">Fake Traffic</th>
         <th data-i18n="thLanding">Top Landing Pages</th>
       </tr></thead><tbody></tbody></table>
+      <div id="conversions" class="hidden">
+        <div class="card-head"><strong data-i18n="conversionsTitle">Conversion events</strong></div>
+        <table><thead><tr>
+          <th data-i18n="thSite">Site</th>
+          <th data-i18n="thEventCount">Events (count / visitors)</th>
+          <th data-i18n="thConvPaths">Recent conversion paths (same day)</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
     </div>
 
     <div id="hygiene-card" class="card hidden">
@@ -271,6 +279,7 @@
         openAdmin: 'Open /admin',
         emptyOverview: 'Run npm run fetch to populate data/latest/overview.json',
         emptyVisits: 'No visits recorded yet.',
+        conversionsTitle: 'Conversion events', thEventCount: 'Events (count / visitors)', thConvPaths: 'Recent conversion paths (same day)',
         emptyQuestions: 'No question queries yet.',
         emptyClarityFriction: 'No major UX friction pages detected in the last 3 days.',
         collectorErr: 'Collector error: ',
@@ -317,6 +326,7 @@
         openAdmin: '打开 /admin',
         emptyOverview: '请先运行 npm run fetch 生成 data/latest/overview.json',
         emptyVisits: '暂无访客记录。',
+        conversionsTitle: '转化事件', thEventCount: '事件（次数 / 访客）', thConvPaths: '最近的转化路径（同一天）',
         emptyQuestions: '暂无问题词数据。',
         emptyClarityFriction: '近 3 天未发现明显 UX 摩擦异常页。',
         collectorErr: '收数服务错误：',
@@ -560,6 +570,14 @@
             <td>${pages || '—'}</td>
           </tr>`;
         }).join('') || `<tr><td colspan="7">${t.emptyVisits}</td></tr>`;
+        const convSites = cl.sites.filter((s) => (s.events || []).length);
+        document.getElementById('conversions').classList.toggle('hidden', convSites.length === 0);
+        document.querySelector('#conversions tbody').innerHTML = convSites.map((s) => {
+          const evs = s.events.map((e) => `<div><code>${esc(e.name)}</code> ${esc(e.count)} / ${esc(e.visitors)}</div>`).join('');
+          const paths = (s.conversion_paths || []).map((c) =>
+            `<div><code>${esc(c.event)}</code> ${esc(c.landing_source || '—')}${c.country ? ` · ${esc(c.country)}` : ''}: ${(c.pages || []).map((p) => `<code>${esc(p)}</code>`).join(' → ') || '—'}</div>`).join('');
+          return `<tr><td><code>${esc(s.site_id)}</code></td><td>${evs}</td><td>${paths || '—'}</td></tr>`;
+        }).join('');
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
         document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;

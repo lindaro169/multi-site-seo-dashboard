@@ -100,6 +100,11 @@ export function osBrowser(ua = '') {
   return `${os}/${browser}`;
 }
 
+/** 事件名只允许字母、数字、下划线和连字符，最长 40；不合规返回空串 */
+export function cleanEventName(e) {
+  return typeof e === 'string' && /^[a-z0-9_-]{1,40}$/i.test(e) ? e : '';
+}
+
 /** 只保留路径，去掉查询参数和片段，避免把邮箱、token 之类存进库 */
 export function cleanPath(p = '/') {
   let path = String(p || '/');
@@ -145,6 +150,20 @@ export async function buildEvent({ body, siteId, ip, ua, country, asn, asOrg, se
   if (!siteId || !/^[a-z0-9][a-z0-9-]{0,39}$/i.test(siteId)) return null;
   if (isBotUserAgent(ua)) return null;
   const day = utcDay(now);
+  // 转化事件：带了 e 字段就只记事件，名称不合规直接丢弃，绝不当成页面访问
+  if (body?.e !== undefined) {
+    const name = cleanEventName(body.e);
+    if (!name) return null;
+    return {
+      event_name: name,
+      site_id: siteId,
+      day,
+      visitor_hash: await visitorHash({ secret, day, siteId, ip: ip || '', ua }),
+      path: cleanPath(body?.p),
+      country: /^[A-Z]{2}$/.test(country || '') ? country : '',
+      created_at: Math.floor(now / 1000),
+    };
+  }
   const src = classifySource({ referrer: body?.r, utmSource: body?.u, siteHost });
   return {
     site_id: siteId,

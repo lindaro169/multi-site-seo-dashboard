@@ -1,9 +1,13 @@
 <!-- 贴进公共布局（如 Layout.astro）的 </body> 前，把 example.com 换成正式域名。
      不写 Cookie；只在正式域名上发送；跳过后台和带敏感参数的链接；
-     自己人访问一次 ?internal=1 即不再计数（?internal=0 恢复），这个开关存在本机 localStorage。 -->
+     自己人访问一次 ?internal=1 即不再计数（?internal=0 恢复），这个开关存在本机 localStorage。
+     单页应用（React / Next.js / Vue）站内跳转会自动记一次访问；
+     转化打点：在询盘、表单提交成功等回调里调用 seoProbe('form_submit')。 -->
 <script>
 (function () {
   var DOMAIN = 'example.com';
+  var g = typeof window === 'object' ? window : {};
+  g.seoProbe = function () {};
   var h = location.hostname.replace(/^www\./, '');
   if (h !== DOMAIN) return;
   var q = new URLSearchParams(location.search);
@@ -12,10 +16,34 @@
     if (q.get('internal') === '0') localStorage.removeItem('seo_dashboard_internal');
     if (localStorage.getItem('seo_dashboard_internal') === '1') return;
   } catch (e) {}
-  if (/^\/(admin|share)(\/|$)/.test(location.pathname)) return;
-  if (/(^|[?&])(otp|token|email|code)=/i.test(location.search)) return;
-  var data = JSON.stringify({ p: location.pathname, r: document.referrer, u: q.get('utm_source') || '', s: screen.width + 'x' + screen.height });
-  if (navigator.sendBeacon) navigator.sendBeacon('/s/t', new Blob([data], { type: 'application/json' }));
-  else fetch('/s/t', { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'application/json' } });
+  function allowed() {
+    return !/^\/(admin|share)(\/|$)/.test(location.pathname) && !/(^|[?&])(otp|token|email|code)=/i.test(location.search);
+  }
+  function send(extra) {
+    var data = JSON.stringify(Object.assign({ p: location.pathname, s: screen.width + 'x' + screen.height }, extra));
+    if (navigator.sendBeacon) navigator.sendBeacon('/s/t', new Blob([data], { type: 'application/json' }));
+    else fetch('/s/t', { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'application/json' } });
+  }
+  var last = null;
+  function page() {
+    if (location.pathname === last || !allowed()) return;
+    var first = last === null;
+    // 单页应用站内跳转：来源写成上一页，服务端按同站算 direct；落地来源以当天第一条为准
+    var ref = first ? document.referrer : location.protocol + '//' + location.host + last;
+    last = location.pathname;
+    send({ r: ref, u: first ? (new URLSearchParams(location.search).get('utm_source') || '') : '' });
+  }
+  // 转化打点：在表单提交成功等回调里调用 seoProbe('form_submit')，名称只允许字母、数字、_ 和 -，最长 40 个字符
+  g.seoProbe = function (name) {
+    if (typeof name === 'string' && allowed()) send({ e: name });
+  };
+  page();
+  try {
+    if (typeof history === 'object' && history.pushState) {
+      var push = history.pushState;
+      history.pushState = function () { var r = push.apply(this, arguments); page(); return r; };
+    }
+    if (typeof addEventListener === 'function') addEventListener('popstate', page);
+  } catch (e) {}
 })();
 </script>

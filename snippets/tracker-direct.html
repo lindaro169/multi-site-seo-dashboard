@@ -1,10 +1,13 @@
 <!-- 直连版前端脚本：适用于 Shopify、WordPress、Webflow、纯静态 HTML 等无法部署 /s/t 转发接口的站点。
      把 DOMAIN 换成你的正式域名，把 COLLECTOR_ENDPOINT 换成你的收数 Worker 地址（例如 https://seo-dashboard-collector.xxx.workers.dev/collect 或自定义域名）。
-     需先在收数 Worker 配置环境变量 ALLOWED_ORIGINS="your-site-id=https://example.com"。 -->
+     需先在收数 Worker 配置环境变量 ALLOWED_ORIGINS="your-site-id=https://example.com"。
+     单页应用站内跳转会自动记一次访问；转化打点：在表单提交成功等回调里调用 seoProbe('form_submit')。 -->
 <script>
 (function () {
   var DOMAIN = 'example.com';
   var COLLECTOR_ENDPOINT = 'https://stats.example.com/collect';
+  var g = typeof window === 'object' ? window : {};
+  g.seoProbe = function () {};
   var h = location.hostname.replace(/^www\./, '');
   if (h !== DOMAIN) return;
   var q = new URLSearchParams(location.search);
@@ -13,10 +16,34 @@
     if (q.get('internal') === '0') localStorage.removeItem('seo_dashboard_internal');
     if (localStorage.getItem('seo_dashboard_internal') === '1') return;
   } catch (e) {}
-  if (/^\/(admin|share)(\/|$)/.test(location.pathname)) return;
-  if (/(^|[?&])(otp|token|email|code)=/i.test(location.search)) return;
-  var data = JSON.stringify({ p: location.pathname, r: document.referrer, u: q.get('utm_source') || '', s: screen.width + 'x' + screen.height });
-  if (navigator.sendBeacon) navigator.sendBeacon(COLLECTOR_ENDPOINT, new Blob([data], { type: 'text/plain' }));
-  else fetch(COLLECTOR_ENDPOINT, { method: 'POST', mode: 'cors', body: data, keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+  function allowed() {
+    return !/^\/(admin|share)(\/|$)/.test(location.pathname) && !/(^|[?&])(otp|token|email|code)=/i.test(location.search);
+  }
+  function send(extra) {
+    var data = JSON.stringify(Object.assign({ p: location.pathname, s: screen.width + 'x' + screen.height }, extra));
+    if (navigator.sendBeacon) navigator.sendBeacon(COLLECTOR_ENDPOINT, new Blob([data], { type: 'text/plain' }));
+    else fetch(COLLECTOR_ENDPOINT, { method: 'POST', mode: 'cors', body: data, keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+  }
+  var last = null;
+  function page() {
+    if (location.pathname === last || !allowed()) return;
+    var first = last === null;
+    // 单页应用站内跳转：来源写成上一页，服务端按同站算 direct；落地来源以当天第一条为准
+    var ref = first ? document.referrer : location.protocol + '//' + location.host + last;
+    last = location.pathname;
+    send({ r: ref, u: first ? (new URLSearchParams(location.search).get('utm_source') || '') : '' });
+  }
+  // 转化打点：在表单提交成功等回调里调用 seoProbe('form_submit')，名称只允许字母、数字、_ 和 -，最长 40 个字符
+  g.seoProbe = function (name) {
+    if (typeof name === 'string' && allowed()) send({ e: name });
+  };
+  page();
+  try {
+    if (typeof history === 'object' && history.pushState) {
+      var push = history.pushState;
+      history.pushState = function () { var r = push.apply(this, arguments); page(); return r; };
+    }
+    if (typeof addEventListener === 'function') addEventListener('popstate', page);
+  } catch (e) {}
 })();
 </script>
