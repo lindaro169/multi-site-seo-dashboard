@@ -29,7 +29,7 @@
     "indexnow": "node src/indexnow.mjs",
     "indexnow-key": "node src/indexnow-key.mjs",
     "mcp": "node src/mcp-server.mjs",
-    "serve": "npx serve -l 4321 .",
+    "serve": "node src/serve.mjs",
     "test": "node --test test/*.test.mjs",
     "collector:dev": "cd collector && npx wrangler dev",
     "collector:deploy": "cd collector && npx wrangler deploy",
