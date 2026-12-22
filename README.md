@@ -170,7 +170,7 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 | `npm run serve` | Serve the dashboard at `http://localhost:4321/dashboard/` |
 | `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTGATE_KEY`) |
-| `npm run geo-probe -- <siteId> [--dry-run]` | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTGATE_KEY`) |
+| `npm run geo-probe -- <siteId> --prompts "q1,q2"` (or `--use-gsc-queries` [`--dry-run`]) | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTGATE_KEY`). Sends only the prompts you type; `--use-gsc-queries` is the explicit opt-in to send questions picked from your Search Console data |
 | `npm run diagnose-drop -- <siteId>` | Automated traffic-drop diagnosis: cliff date, top losing pages/queries, Google URL Inspection index checks & root-cause correlation |
 | `npm run mcp` | Start the local MCP server |
 | `npm test` | Run the automated test suite |

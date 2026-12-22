@@ -91,3 +91,10 @@ test('runAiVisibilityProbe：异步提交 -> 轮询 running -> succeeded 并提�
   assert.equal(res.topCitedUrls[0].isOwn, false);
   assert.equal(extractTopCitedUrls(res.answers, 'acmepet.com')[1].isOwn, true);
 });
+
+test('geo-probe CLI：不带 --prompts 也不带 --use-gsc-queries 时拒绝发送', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, ['src/geo-probe.mjs', 'main-site', '--dry-run'], { encoding: 'utf8', cwd: new URL('..', import.meta.url).pathname });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Nothing was sent/);
+});
