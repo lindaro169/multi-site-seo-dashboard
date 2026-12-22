@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchSitemapUrls } from './lib/geo-hygiene.mjs';
+import { checkKeyFile } from './lib/indexnow-key.mjs';
 
 export function batchUrls(urls, batchSize = 500) {
   const out = [];
@@ -36,16 +37,26 @@ export async function pushIndexNowBatches({ host, key, urls, batchSize = 500, fe
 }
 
 function parseCliArgs(argv) {
-  const opts = { siteId: '', fromSitemap: false, forceAll: false, limit: 1000, urls: [] };
+  const opts = { siteId: '', fromSitemap: false, forceAll: false, limit: 1000, urls: [], skipCheck: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--site') opts.siteId = argv[++i] || '';
     else if (a === '--from-sitemap') opts.fromSitemap = true;
     else if (a === '--all') opts.forceAll = true;
+    else if (a === '--skip-check') opts.skipCheck = true;
     else if (a === '--limit') opts.limit = Math.max(1, parseInt(argv[++i] || '1000', 10) || 1000);
     else if (!a.startsWith('--')) opts.urls.push(a);
   }
   return opts;
+}
+
+async function ensureKeyReachable(host, key, skip) {
+  if (skip) return;
+  const r = await checkKeyFile(host, key);
+  if (!r.ok) {
+    console.error(`IndexNow key file is not reachable (${r.reason}): ${r.url}\nUpload it to the web root first (generate with \`npm run indexnow-key -- --site <id>\`), or pass --skip-check. Nothing was pushed.`);
+    process.exit(1);
+  }
 }
 
 async function main() {
@@ -64,6 +75,7 @@ async function main() {
       console.error(`Missing indexNowKey for ${site.domain} in sites.json or INDEXNOW_KEY env`);
       process.exit(1);
     }
+    await ensureKeyReachable(site.domain, key, opts.skipCheck);
     const sitemapUrl = site.sitemapUrl || `https://${site.domain}/sitemap.xml`;
     const sm = await fetchSitemapUrls(sitemapUrl);
     if (!sm.ok) {
@@ -113,6 +125,7 @@ async function main() {
     process.exit(1);
   }
 
+  await ensureKeyReachable(host, key, opts.skipCheck);
   const results = await pushIndexNowBatches({ host, key, urls: opts.urls });
   for (const r of results) {
     console.log(`IndexNow HTTP ${r.status} for ${r.count} URL(s) on ${host}`);

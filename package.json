@@ -27,6 +27,7 @@
     "logout": "node src/google-login.mjs --logout",
     "fetch": "node src/fetch-all.mjs",
     "indexnow": "node src/indexnow.mjs",
+    "indexnow-key": "node src/indexnow-key.mjs",
     "mcp": "node src/mcp-server.mjs",
     "serve": "npx serve -l 4321 .",
     "test": "node --test test/*.test.mjs",

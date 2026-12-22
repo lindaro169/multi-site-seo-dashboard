@@ -71,6 +71,8 @@ Microsoft Clarity issues Data Export API tokens per project (`Settings → Data 
 ### Bing Webmaster & Sitemap IndexNow
 
 - Set `BING_WEBMASTER_API_KEY` in `.env` (or per-site `bingApiKeyEnv` and optional `bingSiteUrl` in `sites.json`) to track Bing indexed page count, 14-day drop alerts, and 7d/30d Bing clicks/impressions.
+- Create a key for a site: `npm run indexnow-key -- --site main-site` writes a random `indexNowKey` into `sites.json` (an existing key is never overwritten) and creates `data/indexnow/<id>/<key>.txt`. Upload that file to the site root so `https://example.com/<key>.txt` returns the key. Every site gets its own key.
+- Before pushing, the tool checks that the key file is reachable and stops if not (`--skip-check` to bypass).
 - Push specific URLs: `npm run indexnow -- https://example.com/page-a`
 - Batch push unpushed URLs from sitemap (500/batch, history saved in `data/history/indexnow-<siteId>.json`):
   ```bash
@@ -168,6 +170,7 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 |---|---|
 | `npm run fetch` | Pull all configured sources, run GEO hygiene checks, append daily JSONL history, and rebuild `data/latest/` (`--force-clarity`, `--skip-hygiene`) |
 | `npm run serve` | Serve the dashboard at `http://localhost:4321/dashboard/` |
+| `npm run indexnow-key -- --site <id>` | Generate a per-site IndexNow key and the `<key>.txt` file to upload |
 | `npm run indexnow -- <urls>` | Push URLs to IndexNow (or `--site <id> --from-sitemap [--all]`) |
 | `npm run competitor-gap -- <siteId> <domain> [...]` | Competitor keyword gap (needs `AGENTGATE_KEY`) |
 | `npm run geo-probe -- <siteId> --prompts "q1,q2"` (or `--use-gsc-queries` [`--dry-run`]) | Unbiased multi-engine AI visibility probe & competitor cited URL report (needs `AGENTGATE_KEY`). Sends only the prompts you type; `--use-gsc-queries` is the explicit opt-in to send questions picked from your Search Console data |
