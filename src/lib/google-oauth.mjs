@@ -11,7 +11,11 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fetchJson, getAccessToken, loadServiceAccount } from './google.mjs';
 
-export const OAUTH_CLIENT = { clientId: '', clientSecret: '' };
+// 桌面应用类型客户端：按 Google 文档，其 secret 不视为机密，可随开源代码分发。
+export const OAUTH_CLIENT = {
+  clientId: '999811947381-fbc75oom9hpvgjoh25c3dhognh7sg9ok.apps.googleusercontent.com',
+  clientSecret: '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',
+};
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/webmasters.readonly',

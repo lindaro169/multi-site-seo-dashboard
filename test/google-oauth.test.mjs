@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  SCOPES, buildAuthUrl, buildSitesDraft, discoverGoogleSites, getOAuthAccessToken, loadTokens, logout,
+  SCOPES, buildAuthUrl, buildSitesDraft, discoverGoogleSites, getOAuthAccessToken, loadTokens, logout, oauthClient,
   pkcePair, resetOAuthCache, resolveGoogleToken, runLogin, saveTokens,
 } from '../src/lib/google-oauth.mjs';
 
@@ -132,7 +132,8 @@ test('runLogin：用户拒绝授权、没有 refresh_token、没配客户端、�
   );
   assert.equal(loadTokens(env.GOOGLE_OAUTH_TOKEN_FILE), null);
 
-  await assert.rejects(runLogin({ env: { GOOGLE_OAUTH_TOKEN_FILE: env.GOOGLE_OAUTH_TOKEN_FILE }, log: () => {}, openBrowser: () => {} }), /No Google OAuth client/);
+  // 已内置默认客户端：未设环境变量时也有可用的 client id
+  assert.match(oauthClient({}).clientId, /\.apps\.googleusercontent\.com$/);
   await assert.rejects(runLogin({ env, log: () => {}, openBrowser: () => {}, timeoutMs: 50 }), /timed out/i);
 });
 
