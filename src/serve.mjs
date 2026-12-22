@@ -29,7 +29,7 @@ function handle(root, req, res) {
   });
 }
 
-export function startServer({ root = ROOT, port = PORT } = {}) {
+function listen(root, port) {
   const server = http.createServer((req, res) => handle(root, req, res));
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -37,11 +37,23 @@ export function startServer({ root = ROOT, port = PORT } = {}) {
   });
 }
 
+/** 端口被占用时往后顺延，最多试 10 个 */
+export async function startServer({ root = ROOT, port = PORT, attempts = 10 } = {}) {
+  for (let i = 0; ; i++) {
+    try {
+      return await listen(root, port && port + i);
+    } catch (err) {
+      if (err.code !== 'EADDRINUSE' || i + 1 >= attempts) throw err;
+    }
+  }
+}
+
+// 打印 127.0.0.1 而不是 localhost：localhost 可能先解析到 ::1，撞上占着同一端口的其他服务
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   startServer().then(
-    () => console.log(`Dashboard: http://localhost:${PORT}/dashboard/  (Ctrl+C to stop)`),
+    (server) => console.log(`Dashboard: http://127.0.0.1:${server.address().port}/dashboard/  (Ctrl+C to stop)`),
     (err) => {
-      console.error(err.code === 'EADDRINUSE' ? `Port ${PORT} is already in use.` : err.message);
+      console.error(err.code === 'EADDRINUSE' ? `Ports ${PORT}-${PORT + 9} are all in use.` : err.message);
       process.exit(1);
     },
   );

@@ -64,3 +64,17 @@ test('serve：非本机域名的 Host 被拒绝（防 DNS 重绑定）', () => w
   assert.equal((await get(port, '/data/latest/overview.json', { host: 'evil.example' })).status, 403);
   assert.equal((await get(port, '/dashboard/', { host: `localhost:${port}` })).status, 200);
 }));
+
+test('serve：端口被占用时顺延到下一个空闲端口', async () => {
+  const busy = await startServer({ root, port: 0 });
+  const { port } = busy.address();
+  let next;
+  try {
+    next = await startServer({ root, port });
+    assert.ok(next.address().port > port);
+    assert.equal((await get(next.address().port, '/dashboard/')).status, 200);
+  } finally {
+    busy.close();
+    next?.close();
+  }
+});
