@@ -20,7 +20,7 @@ const TOOLS = [
   },
   {
     name: 'get_cookieless_stats',
-    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, AI landing pages, top landing pages, countries and fake traffic alerts.',
+    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, AI landing pages, top landing pages, countries, fake traffic alerts, conversion events (`events`) and the same-day page path of recent conversions (`conversion_paths`).',
     inputSchema: { type: 'object', properties: { site_id: { type: 'string' } } },
   },
   {
@@ -118,7 +118,7 @@ rl.on('line', (line) => {
   try {
     let result;
     if (method === 'initialize') {
-      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.2.0' } };
+      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.3.0' } };
     } else if (method === 'tools/list') {
       result = { tools: TOOLS };
     } else if (method === 'tools/call') {

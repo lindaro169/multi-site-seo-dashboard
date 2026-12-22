@@ -9,6 +9,10 @@ const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
 const RETENTION_DAYS = 90;
+// 转化路径：每个站最多返回最近 5 次转化，每次最多 20 个页面；全部站合计最多查 30 次
+const PATHS_PER_SITE = 5;
+const PATH_LOOKUPS_MAX = 30;
+const PATH_PAGES_MAX = 20;
 
 export default {
   async fetch(request, env) {
@@ -28,11 +32,21 @@ export default {
   // 每天清理超过 90 天的数据，D1 免费版 5GB 足够
   async scheduled(_event, env) {
     const cutoff = utcDay(Date.now() - RETENTION_DAYS * 86400_000);
-    await env.DB.prepare('DELETE FROM page_events WHERE day < ?1').bind(cutoff).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM page_events WHERE day < ?1').bind(cutoff),
+      env.DB.prepare('DELETE FROM custom_events WHERE day < ?1').bind(cutoff),
+    ]);
   },
 };
 
 async function insertEvent(env, event) {
+  if (event.event_name) {
+    await env.DB.prepare(
+      `INSERT INTO custom_events (site_id, day, visitor_hash, event_name, path, country, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+    ).bind(event.site_id, event.day, event.visitor_hash, event.event_name, event.path, event.country, event.created_at).run();
+    return;
+  }
   await env.DB.prepare(
     `INSERT INTO page_events (site_id, day, visitor_hash, path, source, referrer_host, is_ai_source, country, os_browser, screen, created_at, asn, as_org, is_datacenter)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
@@ -126,7 +140,7 @@ async function stats(request, env, url) {
   const db = env.DB;
   const q = (sql) => db.prepare(sql).bind(since).all().then((r) => r.results || []);
 
-  const [totals, aiSources, landings, aiLandings, countries, fingerprints, legal, referrers, dcNetworks] = await Promise.all([
+  const [totals, aiSources, landings, aiLandings, countries, fingerprints, legal, referrers, dcNetworks, eventTotals, recentEvents] = await Promise.all([
     q(`SELECT site_id, COUNT(*) AS pv, COUNT(DISTINCT day || visitor_hash) AS uv,
               SUM(is_datacenter) AS datacenter_pv,
               COUNT(DISTINCT CASE WHEN is_ai_source = 1 THEN day || visitor_hash END) AS ai_visitors
@@ -153,7 +167,37 @@ async function stats(request, env, url) {
        FROM page_events WHERE day >= ?1 AND referrer_host != '' GROUP BY site_id, referrer_host`),
     q(`SELECT site_id, asn, MAX(as_org) AS as_org, COUNT(*) AS views
        FROM page_events WHERE day >= ?1 AND is_datacenter = 1 GROUP BY site_id, asn ORDER BY views DESC`),
+    q(`SELECT site_id, event_name, COUNT(*) AS n, COUNT(DISTINCT day || visitor_hash) AS visitors
+       FROM custom_events WHERE day >= ?1 GROUP BY site_id, event_name ORDER BY n DESC`),
+    q(`SELECT site_id, day, visitor_hash, event_name, country, created_at
+       FROM custom_events WHERE day >= ?1 ORDER BY id DESC LIMIT 200`),
   ]);
+
+  // 转化路径：同一天同一访客在转化前后看过的页面（哈希次日即变，所以只能到天）
+  const picked = [];
+  const perSite = new Map();
+  for (const e of recentEvents) {
+    const n = perSite.get(e.site_id) || 0;
+    if (n >= PATHS_PER_SITE || picked.length >= PATH_LOOKUPS_MAX) continue;
+    perSite.set(e.site_id, n + 1);
+    picked.push(e);
+  }
+  const pageRows = picked.length
+    ? await db.batch(picked.map((e) => db.prepare(
+      `SELECT path, source FROM page_events WHERE site_id = ?1 AND day = ?2 AND visitor_hash = ?3 ORDER BY id LIMIT ${PATH_PAGES_MAX}`,
+    ).bind(e.site_id, e.day, e.visitor_hash)))
+    : [];
+  const conversionPaths = picked.map((e, i) => {
+    const rows = pageRows[i]?.results || [];
+    return {
+      site_id: e.site_id,
+      event: e.event_name,
+      at: new Date(e.created_at * 1000).toISOString(),
+      country: e.country,
+      landing_source: rows[0]?.source || '',
+      pages: rows.map((r) => r.path).filter((path, k, arr) => k === 0 || path !== arr[k - 1]),
+    };
+  });
 
   const top = (rows, siteId, n, map) => rows.filter((r) => r.site_id === siteId).slice(0, n).map(map);
   const sites = totals.map((t) => {
@@ -170,6 +214,8 @@ async function stats(request, env, url) {
       ai_landing_pages: top(aiLandings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),
       top_landing_pages: top(landings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),
       top_countries: top(countries, t.site_id, 5, (r) => ({ country: r.country, visitors: r.visitors })),
+      events: top(eventTotals, t.site_id, 10, (r) => ({ name: r.event_name, count: r.n, visitors: r.visitors })),
+      conversion_paths: conversionPaths.filter((c) => c.site_id === t.site_id).map(({ site_id, ...rest }) => rest),
       fake_traffic_alerts: detectFakeTraffic({
         total: t.pv,
         fingerprintCount,

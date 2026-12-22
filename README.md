@@ -89,16 +89,18 @@ A small Cloudflare Worker + D1 database that you deploy once and share across al
 - Visitors are counted with a daily salted hash of IP + user agent + site; the hash changes every day and cannot be reversed without your secret.
 - Visits from ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek and Grok are detected from the referrer **or** `utm_source`, and broken down by both assistant (`ai_sources`) and landing page (`ai_landing_pages`).
 - Fake traffic alerts: high share of visits from cloud/datacenter networks (detected via Cloudflare ASN), Linux + Chrome + 1920×1080 headless fingerprint, spikes on `/privacy` or `/terms`, and suspicious referrers. iCloud Private Relay and Cloudflare WARP are excluded.
+- Single-page apps (React, Next.js, Vue): in-site `history.pushState` / back-forward navigation is recorded as a new page view automatically.
+- Conversion events: call `seoProbe('form_submit')` from a form-success or inquiry-button callback. Names allow letters, digits, `_` and `-` (max 40 characters); anything else is dropped. `/api/stats` returns per-site `events` (count and visitors) and `conversion_paths`: the pages that visitor saw earlier the same day, plus the landing source. The visitor hash changes daily, so a path never spans days.
 - Known bots are not counted. Data older than 90 days is deleted daily.
 
-Free plan budget: D1 allows 100,000 rows written per day (~50,000 page views/day across all sites). Workers allows 100,000 requests per day per account.
+Free plan budget: D1 allows 100,000 rows written per day (~50,000 page views/day across all sites; each conversion event is one more row). Workers allows 100,000 requests per day per account.
 
 ### Deploy the collector
 
 ```bash
 cd collector
 npx wrangler d1 create seo-dashboard-analytics           # copy database_id into collector/wrangler.jsonc
-npx wrangler d1 migrations apply seo-dashboard-analytics --remote   # run again after every update
+npx wrangler d1 migrations apply seo-dashboard-analytics --remote   # run again after every update (0003 adds the conversion events table)
 openssl rand -hex 32 | npx wrangler secret put INGEST_SECRET
 openssl rand -hex 32 | npx wrangler secret put HASH_SECRET
 npx wrangler secret put STATS_TOKEN                # choose a long random value and keep it for .env
