@@ -6,7 +6,7 @@
 // 用法：npm run diagnose-drop -- <siteId> [--days 90] [--inspect-limit 5]
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 import { fetchGscDaily, fetchGscRows, inspectGscUrl } from './lib/google.mjs';
 import { resolveGoogleToken } from './lib/google-oauth.mjs';
 
@@ -342,6 +342,6 @@ async function main() {
   console.log(`Saved full report -> ${out}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(String(err?.message || err)); process.exit(1); });
 }

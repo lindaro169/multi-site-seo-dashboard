@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }} / Node ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: ['20.12.0', '24']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Verify tag matches package.json version
+        shell: bash
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          const tag = process.env.GITHUB_REF_NAME.replace(/^v/, '');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (pkg.version !== tag) {
+            console.error(`Tag version (${tag}) does not match package.json (${pkg.version})`);
+            process.exit(1);
+          }
+          console.log('Version verified:', pkg.version);
+          EOF
+
+      - name: Run automated test suite
+        run: npm test
+
+  publish:
+    name: Create GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          const ver = process.env.TAG.replace(/^v/, '');
+          const lines = fs.existsSync('CHANGELOG.md')
+            ? fs.readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/)
+            : [];
+          const start = lines.findIndex((l) => l.startsWith(`## [${ver}]`));
+          let body = '';
+          if (start !== -1) {
+            let end = lines.length;
+            for (let i = start + 1; i < lines.length; i++) {
+              if (lines[i].startsWith('## [')) {
+                end = i;
+                break;
+              }
+            }
+            body = lines.slice(start + 1, end).join('\n').trim();
+          }
+          if (body) {
+            fs.writeFileSync('release-notes.md', body + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'has_notes=true\n');
+          } else {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'has_notes=false\n');
+          }
+          EOF
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
+        run: |
+          if [ "$HAS_NOTES" = "true" ]; then
+            gh release create "$TAG" --title "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          fi

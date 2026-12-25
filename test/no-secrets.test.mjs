@@ -33,7 +33,7 @@ test('入库文件里没有令牌、密钥或个人账号标识', () => {
     if (text.includes('\0')) continue; // 二进制
     // 先把刻意公开的值挖掉，再检查其余内容
     for (const ok of ALLOWED) text = text.replace(new RegExp(ok.source, 'g'), '');
-    text.split('\n').forEach((line, i) => {
+    text.split(/\r?\n/).forEach((line, i) => {
       for (const [name, re] of PATTERNS) {
         if (re.test(line)) hits.push(`${file}:${i + 1} ${name}`);
       }
@@ -44,7 +44,8 @@ test('入库文件里没有令牌、密钥或个人账号标识', () => {
 
 test('.gitignore 仍然挡住本地敏感文件', () => {
   const ignore = fs.readFileSync('.gitignore', 'utf8');
+  const lines = ignore.split(/\r?\n/);
   for (const entry of ['.env', '.dev.vars', 'sites.json', 'data/', '*.local.json', 'service-account*.json']) {
-    assert.ok(ignore.split('\n').includes(entry), `.gitignore 缺少 ${entry}`);
+    assert.ok(lines.includes(entry), `.gitignore 缺少 ${entry}`);
   }
 });

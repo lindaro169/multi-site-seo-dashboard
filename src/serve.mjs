@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4321;
@@ -49,7 +50,7 @@ export async function startServer({ root = ROOT, port = PORT, attempts = 10 } = 
 }
 
 // 打印 127.0.0.1 而不是 localhost：localhost 可能先解析到 ::1，撞上占着同一端口的其他服务
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   startServer().then(
     (server) => console.log(`Dashboard: http://127.0.0.1:${server.address().port}/dashboard/  (Ctrl+C to stop)`),
     (err) => {
