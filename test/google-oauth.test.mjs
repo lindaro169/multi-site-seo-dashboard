@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  SCOPES, buildAuthUrl, buildSitesDraft, discoverGoogleSites, getOAuthAccessToken, loadTokens, logout, oauthClient,
+  SCOPES, browserOpenCommand, buildAuthUrl, buildSitesDraft, discoverGoogleSites, getOAuthAccessToken, loadTokens, logout, oauthClient,
   pkcePair, resetOAuthCache, resolveGoogleToken, runLogin, saveTokens,
 } from '../src/lib/google-oauth.mjs';
 
@@ -35,14 +35,35 @@ test('授权链接：带 PKCE、离线访问、只读作用域和 state', () => 
   assert.ok(SCOPES.every((s) => s.endsWith('.readonly')));
 });
 
-test('令牌文件：权限 600，目录 700，读回一致', () => {
+test('令牌文件：POSIX 下权限 600、目录 700，全平台读回一致', () => {
   const dir = tmp();
   const file = path.join(dir, 'sub', 't.json');
   saveTokens(file, { refresh_token: 'r' });
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+  }
   assert.deepEqual(loadTokens(file), { refresh_token: 'r' });
   assert.equal(loadTokens(path.join(dir, 'missing.json')), null);
+});
+
+test('browserOpenCommand：按 macOS / Windows / Linux 构造安全启动参数且拒绝非 HTTP 协议', () => {
+  const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=1&redirect_uri=http%3A%2F%2F127.0.0.1%3A9999%2Fcallback';
+  const mac = browserOpenCommand(url, 'darwin');
+  assert.equal(mac.cmd, 'open');
+  assert.deepEqual(mac.args, [url]);
+
+  const win = browserOpenCommand(url, 'win32', { PATH: 'C:\\Windows' });
+  assert.equal(win.cmd, 'powershell.exe');
+  assert.equal(win.options.env.SEO_DASHBOARD_AUTH_URL, url);
+  assert.equal(win.options.windowsHide, true);
+  assert.ok(!win.args.join(' ').includes(url), 'Windows URL 应经环境变量传递而非拼入命令行');
+
+  const linux = browserOpenCommand(url, 'linux');
+  assert.equal(linux.cmd, 'xdg-open');
+  assert.deepEqual(linux.args, [url]);
+
+  assert.throws(() => browserOpenCommand('file:///etc/passwd', 'linux'), /non-HTTP/);
 });
 
 test('getOAuthAccessToken：没登录返回 null；登录后用 refresh_token 换令牌并缓存；失效时提示重新登录', async () => {
@@ -117,7 +138,9 @@ test('runLogin：state 不对的请求被拒绝且继续等；正确回调后用
   assert.equal(result.accessToken, 'at');
   assert.deepEqual(result.missing, [SCOPES[1]]);
   assert.equal(loadTokens(env.GOOGLE_OAUTH_TOKEN_FILE).refresh_token, 'rt');
-  assert.equal(fs.statSync(env.GOOGLE_OAUTH_TOKEN_FILE).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(env.GOOGLE_OAUTH_TOKEN_FILE).mode & 0o777, 0o600);
+  }
 });
 
 test('runLogin：用户拒绝授权、没有 refresh_token、没配客户端、超时都会报错且不留令牌', async () => {

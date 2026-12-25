@@ -67,7 +67,9 @@ export function buildAuthUrl({ clientId, redirectUri, challenge, state }) {
 export function saveTokens(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   fs.writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });
-  fs.chmodSync(file, 0o600);
+  if (process.platform !== 'win32') {
+    fs.chmodSync(file, 0o600);
+  }
 }
 
 export function loadTokens(file) {
@@ -131,11 +133,33 @@ export function resetOAuthCache() {
   cached = null;
 }
 
+/** 按平台构造打开浏览器的子进程参数；Windows 通过环境变量传给 PowerShell，避免 cmd 对 & 和 % 的转义破坏 OAuth URL */
+export function browserOpenCommand(url, platform = process.platform, env = process.env) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`Refusing to open non-HTTP URL: ${parsed.protocol}`);
+  }
+  if (platform === 'darwin') {
+    return { cmd: 'open', args: [url], options: { stdio: 'ignore', detached: true } };
+  }
+  if (platform === 'win32') {
+    return {
+      cmd: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:SEO_DASHBOARD_AUTH_URL'],
+      options: {
+        stdio: 'ignore',
+        detached: true,
+        windowsHide: true,
+        env: { ...env, SEO_DASHBOARD_AUTH_URL: url },
+      },
+    };
+  }
+  return { cmd: 'xdg-open', args: [url], options: { stdio: 'ignore', detached: true } };
+}
+
 function openInBrowser(url) {
-  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url.replace(/&/g, '^&')]]
-    : ['xdg-open', [url]];
-  const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+  const { cmd, args, options } = browserOpenCommand(url);
+  const child = spawn(cmd, args, options);
   child.on('error', () => {});
   child.unref();
 }

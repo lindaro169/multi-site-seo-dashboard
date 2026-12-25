@@ -3,7 +3,7 @@
 // 每个竞品调一次 AgentGate /v1/seo/bulk-data（最多 100 词，约 $0.05/次），需要 .env 里的 AGENTGATE_KEY。
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 
 const readJsonSafe = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 
@@ -98,6 +98,6 @@ async function main() {
   console.log(`${gap.length} gap keywords -> ${out} (total cost $${totalCost.toFixed(4)})`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(String(err?.message || err)); process.exit(1); });
 }

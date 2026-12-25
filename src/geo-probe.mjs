@@ -5,7 +5,7 @@
 // 费用：$0.004 / 条答上的回答（提交时按 prompts × engines 预扣，没答上的自动退回）。
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 
 export const DEFAULT_ENGINES = ['chatgpt', 'perplexity', 'google_ai_overview'];
 export const VALID_ENGINES = ['chatgpt', 'gemini', 'perplexity', 'copilot', 'google_ai_overview', 'google_ai_mode'];
@@ -248,6 +248,6 @@ async function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(String(err?.message || err)); process.exit(1); });
 }

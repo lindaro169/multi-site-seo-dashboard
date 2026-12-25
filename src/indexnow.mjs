@@ -3,7 +3,7 @@
 // 2. 按 sitemap 批量推送未推过（或全部）URL：npm run indexnow -- --site main-site --from-sitemap [--all] [--limit 1000]
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 import { fetchSitemapUrls } from './lib/geo-hygiene.mjs';
 import { checkKeyFile } from './lib/indexnow-key.mjs';
 
@@ -136,6 +136,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(String(err?.message || err)); process.exit(1); });
 }
