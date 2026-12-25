@@ -1,5 +1,7 @@
 # multi-site-seo-dashboard
 
+[![CI](https://github.com/lindaro169/multi-site-seo-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/lindaro169/multi-site-seo-dashboard/actions/workflows/ci.yml)
+
 Local-first multi-site SEO & GEO workbench for people who run several small sites (`b2b`, `b2c`, `content`, `tool`, `saas`) and work with AI coding agents (Claude Code, Codex, Cursor, Windsurf).
 
 Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. There is no hosted dashboard and no account. The optional cookieless analytics collector runs in your own Cloudflare account on the free plan.
@@ -21,17 +23,18 @@ Each source is optional. Anything not configured shows as `N/A`.
 
 ## Quick start
 
-Requires Node.js 20.12 or later.
+Requires Node.js 20.12 or later (tested in CI on Linux, Windows, and macOS with Node 20.12, 22, and 24).
 
 ```bash
 git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi-site-seo-dashboard
-cp .env.example .env
+cp .env.example .env               # Windows PowerShell: Copy-Item .env.example .env
 npm run login                      # sign in with Google (read-only); creates sites.json from your Search Console sites
+npm run doctor                     # validate local config (add -- --live to test read-only API connectivity)
 npm run fetch                      # writes data/latest/*.json and data/history/*.jsonl
 npm run serve                      # open the URL it prints (port 4321, or the next free one)
 ```
 
-With nothing configured, `npm run fetch` still runs; add data sources one by one.
+With nothing configured, `npm run fetch` still runs; add data sources one by one. For a staged **first-run checklist and troubleshooting guide**, see [docs/SETUP.md](docs/SETUP.md).
 
 ### Search Console (incl. Generative AI) and GA4 (recommended)
 
@@ -168,6 +171,7 @@ Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_t
 
 | Command | What it does |
 |---|---|
+| `npm run doctor` | Check Node version, `.env`, `sites.json`, OAuth/service account scopes, and optional integrations offline (`-- --live` adds safe read-only API checks; `-- --json` outputs JSON) |
 | `npm run fetch` | Pull all configured sources, run GEO hygiene checks, append daily JSONL history, and rebuild `data/latest/` (`--force-clarity`, `--skip-hygiene`) |
 | `npm run serve` | Serve the dashboard at `http://127.0.0.1:4321/dashboard/`, or the next free port (this computer only; only the dashboard and `data/latest/` are exposed) |
 | `npm run indexnow-key -- --site <id>` | Generate a per-site IndexNow key and the `<key>.txt` file to upload |

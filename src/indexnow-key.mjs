@@ -2,7 +2,7 @@
 // 同时生成 data/indexnow/<id>/<密钥>.txt，需上传到网站根目录。已有密钥不覆盖。
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
 import { assignKey, keyFileName, keyFileUrl } from './lib/indexnow-key.mjs';
 
 async function main() {
@@ -30,6 +30,6 @@ async function main() {
   console.log('Then push with: npm run indexnow -- --site ' + site.id + ' --from-sitemap');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(String(err?.message || err)); process.exit(1); });
 }
