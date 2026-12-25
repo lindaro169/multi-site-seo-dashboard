@@ -26,10 +26,17 @@
     .hidden { display: none; }
     .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
     .topbar .sub { margin-bottom: 0; }
-    .lang-btn { background: #FFFFFF; border: 1px solid #E4E4E7; color: #18181B; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-    .lang-btn:hover { background: #F4F4F5; border-color: #A1A1AA; }
+    .lang-switch { display: inline-flex; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
+    .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .lang-btn:hover { background: #F4F4F5; color: #18181B; }
+    .lang-btn[aria-pressed="true"] { background: #18181B; color: #FFFFFF; }
+    .lang-btn:focus-visible { outline: 2px solid #18181B; outline-offset: 2px; }
     .sub-table { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #E4E4E7; }
     .sub-title { font-size: 12px; font-weight: 600; color: #52525B; margin-bottom: 6px; }
+    tbody.site-group tr td { border-bottom: 1px solid #F4F4F5; }
+    tbody.site-group tr:last-child td { border-bottom: 1px solid #E4E4E7; }
+    tbody.site-group + tbody.site-group tr:first-child td { border-top: 2px solid #E4E4E7; padding-top: 12px; }
+    .site-meta { color: #71717A; font-size: 11px; margin-top: 3px; white-space: nowrap; }
     @media (max-width: 640px) {
       .wrap { padding: 16px 12px; }
       th, td { padding: 8px 6px; font-size: 12px; }
@@ -43,7 +50,10 @@
         <h1 data-i18n="title">Local Multi-Site SEO & GEO Workbench</h1>
         <div class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
       </div>
-      <button id="lang-toggle" class="lang-btn" type="button">中文</button>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" class="lang-btn" data-lang="zh" lang="zh-CN" aria-pressed="false">中文</button>
+      </div>
     </div>
 
     <div id="cockpit-card" class="card hidden">
@@ -282,6 +292,9 @@
         conversionsTitle: 'Conversion events', thEventCount: 'Events (count / visitors)', thConvPaths: 'Recent conversion paths (same day)',
         emptyQuestions: 'No question queries yet.',
         emptyClarityFriction: 'No major UX friction pages detected in the last 3 days.',
+        ga4SiteSummary: '{s} sess · {e} key events',
+        ga4NoTraffic: 'No sessions (7d)',
+        groupCount: '{n} items',
         collectorErr: 'Collector error: ',
         clean: '● clean',
         allAllowed: 'All allowed',
@@ -329,6 +342,9 @@
         conversionsTitle: '转化事件', thEventCount: '事件（次数 / 访客）', thConvPaths: '最近的转化路径（同一天）',
         emptyQuestions: '暂无问题词数据。',
         emptyClarityFriction: '近 3 天未发现明显 UX 摩擦异常页。',
+        ga4SiteSummary: '共 {s} 会话 · {e} 关键事件',
+        ga4NoTraffic: '近 7 天暂无会话',
+        groupCount: '{n} 条',
         collectorErr: '收数服务错误：',
         clean: '● 正常',
         allAllowed: '全部放行',
@@ -355,12 +371,38 @@
       return ` <span class="${good ? 'ok' : 'alert'}">(${sign}${esc(val)})</span>`;
     };
 
+    function renderGroupedSiteTable(tableId, items, renderCells, { emptyHtml = '', metaText = null } = {}) {
+      const table = document.getElementById(tableId);
+      if (!table) return;
+      table.querySelectorAll('tbody').forEach((el) => el.remove());
+      if (!Array.isArray(items) || items.length === 0) {
+        if (emptyHtml) table.insertAdjacentHTML('beforeend', `<tbody>${emptyHtml}</tbody>`);
+        return;
+      }
+      const byDomain = new Map();
+      for (const item of items) {
+        const key = String(item?.domain || '—');
+        if (!byDomain.has(key)) byDomain.set(key, []);
+        byDomain.get(key).push(item);
+      }
+      const html = [...byDomain.entries()].map(([domain, rows]) => {
+        const meta = metaText ? metaText(domain, rows) : (rows.length > 1 ? I18N[lang].groupCount.replace('{n}', rows.length) : '');
+        const bodyRows = rows.map((row, idx) =>
+          `<tr><td>${idx === 0 ? `<code>${esc(domain)}</code>${meta ? `<div class="site-meta">${meta}</div>` : ''}` : ''}</td>${renderCells(row, idx)}</tr>`
+        ).join('');
+        return `<tbody class="site-group">${bodyRows}</tbody>`;
+      }).join('');
+      table.insertAdjacentHTML('beforeend', html);
+    }
+
     function applyStaticI18n() {
       const t = I18N[lang];
       document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
       document.title = t.title;
       document.getElementById('subtitle').innerHTML = t.subtitle;
-      document.getElementById('lang-toggle').textContent = t.toggle;
+      document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.lang === lang ? 'true' : 'false');
+      });
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (t[key]) el.textContent = t[key];
@@ -414,40 +456,54 @@
         </tr>`;
       }).join('') || `<tr><td colspan="${showBingAi ? 13 : 12}">${t.emptyOverview}</td></tr>`;
 
-      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click');
+      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15);
       if (edgeItems.length > 0) {
         document.getElementById('edge-card').classList.remove('hidden');
-        document.querySelector('#edge tbody').innerHTML = edgeItems.slice(0, 15).map((i) =>
-          `<tr>
-            <td><code>${esc(i.domain)}</code></td>
-            <td>${esc(i.query)}</td>
-            <td>${esc(i.impressions)}</td>
-            <td>${esc(i.clicks)}</td>
-            <td>${pct(i.ctr)}</td>
-            <td>${esc(i.position)}</td>
-            <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>
-          </tr>`
-        ).join('');
+        renderGroupedSiteTable('edge', edgeItems, (i) =>
+          `<td>${esc(i.query)}</td>
+           <td>${esc(i.impressions)}</td>
+           <td>${esc(i.clicks)}</td>
+           <td>${pct(i.ctr)}</td>
+           <td>${esc(i.position)}</td>
+           <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>`
+        );
       }
 
-      const ga4ChannelRows = [];
-      for (const site of (ga4 || [])) {
-        for (const ch of (site.channels || [])) {
-          ga4ChannelRows.push({ domain: site.domain, ...ch });
-        }
-      }
-      if (ga4ChannelRows.length > 0) {
+      const ga4Sites = (ga4 || [])
+        .filter((site) => site && !site.error && site.domain)
+        .sort((a, b) => (b.sessions7d || 0) - (a.sessions7d || 0) || String(a.domain).localeCompare(String(b.domain)));
+      if (ga4Sites.length > 0) {
         document.getElementById('ga4-card').classList.remove('hidden');
-        document.querySelector('#ga4-channels tbody').innerHTML = ga4ChannelRows.map((r) =>
-          `<tr>
-            <td><code>${esc(r.domain)}</code></td>
-            <td><span class="pill ${r.channel === 'ai' ? 'pill-ok' : ''}">${esc(r.channel)}</span></td>
-            <td>${esc(r.sessions)}</td>
-            <td>${pct(r.engagementRate)}</td>
-            <td>${esc(r.keyEvents)}</td>
-            <td><strong>${pct(r.conversionRate)}</strong></td>
-          </tr>`
-        ).join('');
+        const ga4Table = document.getElementById('ga4-channels');
+        ga4Table.querySelectorAll('tbody').forEach((el) => el.remove());
+        const groupsHtml = ga4Sites.map((site) => {
+          const chs = Array.isArray(site.channels) ? site.channels : [];
+          const summary = t.ga4SiteSummary
+            .replace('{s}', esc(site.sessions7d ?? 0))
+            .replace('{e}', esc(site.keyEvents7d ?? 0));
+          if (chs.length === 0) {
+            return `<tbody class="site-group"><tr>
+              <td><code>${esc(site.domain)}</code></td>
+              <td><span class="muted">${esc(t.ga4NoTraffic)}</span></td>
+              <td>${esc(site.sessions7d ?? 0)}</td>
+              <td>${pct(site.engagementRate7d ?? 0)}</td>
+              <td>${esc(site.keyEvents7d ?? 0)}</td>
+              <td><strong>${pct(site.conversionRate7d ?? 0)}</strong></td>
+            </tr></tbody>`;
+          }
+          const rows = chs.map((ch, idx) =>
+            `<tr>
+              <td>${idx === 0 ? `<code>${esc(site.domain)}</code><div class="site-meta">${summary}</div>` : ''}</td>
+              <td><span class="pill ${ch.channel === 'ai' ? 'pill-ok' : ''}">${esc(ch.channel)}</span></td>
+              <td>${esc(ch.sessions)}</td>
+              <td>${pct(ch.engagementRate)}</td>
+              <td>${esc(ch.keyEvents)}</td>
+              <td><strong>${pct(ch.conversionRate)}</strong></td>
+            </tr>`
+          ).join('');
+          return `<tbody class="site-group">${rows}</tbody>`;
+        }).join('');
+        ga4Table.insertAdjacentHTML('beforeend', groupsHtml);
       }
 
       const genAiAvailable = (genAi || []).filter((g) => g.available);
@@ -494,9 +550,9 @@
         const lowShare = bingAiSites.flatMap((b) => (b.lowShareQueries || []).slice(0, 8).map((q) => ({ domain: b.domain, ...q })));
         if (lowShare.length > 0) {
           document.getElementById('bingai-lowshare-wrap').classList.remove('hidden');
-          document.querySelector('#bingai-lowshare tbody').innerHTML = lowShare.map((q) =>
-            `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td></tr>`
-          ).join('');
+          renderGroupedSiteTable('bingai-lowshare', lowShare, (q) =>
+            `<td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td>`
+          );
         }
       }
 
@@ -506,11 +562,11 @@
       }
       if (extraRows.length > 0) {
         document.getElementById('extra-types-card').classList.remove('hidden');
-        document.querySelector('#extra-types tbody').innerHTML = extraRows.map((r) => {
-          if (r.error) return `<tr><td><code>${esc(r.domain)}</code></td><td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td></tr>`;
+        renderGroupedSiteTable('extra-types', extraRows, (r) => {
+          if (r.error) return `<td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td>`;
           const genCell = r.generativeAi ? `${esc(r.generativeAi.impressions)} / ${esc(r.generativeAi.clicks)}` : '<span class="muted">N/A</span>';
-          return `<tr><td><code>${esc(r.domain)}</code></td><td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td></tr>`;
-        }).join('');
+          return `<td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td>`;
+        });
       }
 
       const claritySites = (clarity || []).filter((c) => c.insights);
@@ -522,32 +578,25 @@
           for (const f of (c.insights.frictionPages || []).slice(0, 8)) frictionRows.push({ domain: c.domain, ...f });
           for (const ch of (c.insights.channels || []).slice(0, 8)) channelRows.push({ domain: c.domain, ...ch });
         }
-        document.querySelector('#clarity-friction tbody').innerHTML = frictionRows.length
-          ? frictionRows.map((f) =>
-              `<tr>
-                <td><code>${esc(f.domain)}</code></td>
-                <td><code>${esc(f.path)}</code></td>
-                <td>${esc(f.device)}</td>
-                <td>${esc(f.sessions)}</td>
-                <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
-                <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>
-              </tr>`
-            ).join('')
-          : `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>`;
+        renderGroupedSiteTable('clarity-friction', frictionRows, (f) =>
+          `<td><code>${esc(f.path)}</code></td>
+           <td>${esc(f.device)}</td>
+           <td>${esc(f.sessions)}</td>
+           <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
+           <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>`,
+          { emptyHtml: `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>` }
+        );
 
         if (channelRows.length > 0) {
           document.getElementById('clarity-channels-wrap').classList.remove('hidden');
-          document.querySelector('#clarity-channels tbody').innerHTML = channelRows.map((ch) =>
-            `<tr>
-              <td><code>${esc(ch.domain)}</code></td>
-              <td>${esc(ch.channel)}</td>
-              <td>${esc(ch.sessions)}</td>
-              <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
-              <td>${esc(ch.avgActiveTimeSec)}s</td>
-              <td>${esc(ch.avgQuickbackPct)}%</td>
-              <td>${esc(ch.deadClicks)} / ${esc(ch.rageClicks)}</td>
-            </tr>`
-          ).join('');
+          renderGroupedSiteTable('clarity-channels', channelRows, (ch) =>
+            `<td>${esc(ch.channel)}</td>
+             <td>${esc(ch.sessions)}</td>
+             <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
+             <td>${esc(ch.avgActiveTimeSec)}s</td>
+             <td>${esc(ch.avgQuickbackPct)}%</td>
+             <td>${esc(ch.deadClicks)} / ${esc(ch.rageClicks)}</td>`
+          );
         }
       }
 
@@ -626,15 +675,20 @@
         }).join('');
       }
 
-      document.querySelector('#questions tbody').innerHTML = (qs || []).slice(0, 20).map((q) =>
-        `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td></tr>`
-      ).join('') || `<tr><td colspan="6">${t.emptyQuestions}</td></tr>`;
+      renderGroupedSiteTable('questions', (qs || []).slice(0, 20), (q) =>
+        `<td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td>`,
+        { emptyHtml: `<tr><td colspan="6">${t.emptyQuestions}</td></tr>` }
+      );
     }
 
-    document.getElementById('lang-toggle').addEventListener('click', () => {
-      lang = lang === 'zh' ? 'en' : 'zh';
-      localStorage.setItem('dashboard_lang', lang);
-      render();
+    document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.lang;
+        if (next !== 'en' && next !== 'zh') return;
+        lang = next;
+        localStorage.setItem('dashboard_lang', lang);
+        render();
+      });
     });
 
     async function load() {
