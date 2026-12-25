@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to `multi-site-seo-dashboard` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **`npm run doctor` self-check CLI** (`src/doctor.mjs`, `src/lib/doctor.mjs`): offline config & format validation (Node >= 20.12, `.env`, `sites.json`, Google OAuth/service account scopes, GA4 `G-` / `properties/` mistake detection, Cloudflare/Bing/Clarity/IndexNow/Collector pairing) plus optional `--live` read-only API connectivity probes (skips Clarity quota & paid AgentGate endpoints) and `--json` output.
+- **First-run checklist & troubleshooting guide** ([`docs/SETUP.md`](docs/SETUP.md)): staged onboarding (5-minute core setup → optional free sources → cookieless collector → optional paid probes) and common error resolution table.
+- **GitHub Actions CI & Release workflows**:
+  - `.github/workflows/ci.yml`: automated test matrix across **Ubuntu, Windows, and macOS** on **Node.js 20.12, 22, and 24**, including `npm test` and `npm run doctor -- --json` smoke checks.
+  - `.github/workflows/release.yml`: tag-triggered (`v*.*.*`) verification and GitHub Release creation with release notes extracted from `CHANGELOG.md`.
+
+### Fixed
+- **Windows & Node 20.12 compatibility**:
+  - Switched `npm test` from shell glob `node --test test/*.test.mjs` to `node --test` so it runs cleanly under Windows `cmd.exe` and PowerShell as well as POSIX shells.
+  - Replaced `cmd /c start` browser launch on Windows with PowerShell `Start-Process` reading the OAuth URL from an environment variable, avoiding `&` and `%` escaping corruption on long Google OAuth URLs.
+  - Fixed Windows path handling in `isMainModule()` across all CLI entrypoints and `fileURLToPath()` in `test/geo-probe.test.mjs`.
+  - Handled Windows CRLF line endings in `test/no-secrets.test.mjs` and skipped POSIX-only `chmod 0600/0700` mode-bit assertions on Windows.
+
+## [1.4.0] - 2026-12-22
+
+### Added
+- **Zero-config Google sign-in** (`npm run login` / `npm run logout`): built-in Desktop OAuth 2.0 + PKCE loopback flow with automatic `sites.json` generation from Search Console & GA4 web streams (#6, #9).
+- **Automated traffic-drop diagnosis** (`npm run diagnose-drop`): cliff-date detection, top losing pages/queries, live Google URL Inspection API checks, and correlation with `context/changelog.md` & GSC Generative AI (#2).
+- **GSC Generative AI (`scope: "generativeAi"`), GA4 channel conversion rates, Microsoft Clarity multi-dim UX with daily quota cache, Bing Webmaster & optional Bing AI Performance CSV import, GEO hygiene audit, and daily JSONL history trends** (#1, #3).
+- **Cookieless Analytics Collector (`collector/`)**: Cloudflare Worker + D1 with SPA route tracking, `seoProbe()` conversion events & same-day conversion paths, direct `POST /collect` mode for Shopify/WordPress/static sites, Vercel/Next.js/Astro/Pages `/s/t` proxy snippets, and datacenter fake-traffic alerts (#2, #5).
+- **Per-site IndexNow key management** (`npm run indexnow-key`) with reachability pre-check before pushing (#8).
+- **AgentGate pay-as-you-go external probes** (`npm run competitor-gap`, `npm run geo-probe`) with explicit opt-in (`--prompts` or `--use-gsc-queries`) (#1, #4, #7).
+- **Hardened local dashboard server** (`npm run serve`): loopback-only (`127.0.0.1`), strict allowlist (`dashboard/` and `data/latest/`), Host header check, and automatic port fallback `4321`–`4330` (#11, #12).
+- **Secret-leakage guardrail test** (`test/no-secrets.test.mjs`) scanning all git-tracked files (#10).
+
+### Fixed
+- **Cloudflare AI crawler aggregation**: separate queries for bots, 4xx/5xx errors, and AI-crawled pages; count only 2xx hits; include user-triggered AI crawlers (`ChatGPT-User`, `Perplexity-User`, `Claude-User`); propagate GraphQL/zone errors instead of returning 0 (#13).
