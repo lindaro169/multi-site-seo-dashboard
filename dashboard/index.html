@@ -26,8 +26,11 @@
     .hidden { display: none; }
     .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
     .topbar .sub { margin-bottom: 0; }
-    .lang-btn { background: #FFFFFF; border: 1px solid #E4E4E7; color: #18181B; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-    .lang-btn:hover { background: #F4F4F5; border-color: #A1A1AA; }
+    .lang-switch { display: inline-flex; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
+    .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .lang-btn:hover { background: #F4F4F5; color: #18181B; }
+    .lang-btn[aria-pressed="true"] { background: #18181B; color: #FFFFFF; }
+    .lang-btn:focus-visible { outline: 2px solid #18181B; outline-offset: 2px; }
     .sub-table { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #E4E4E7; }
     .sub-title { font-size: 12px; font-weight: 600; color: #52525B; margin-bottom: 6px; }
     @media (max-width: 640px) {
@@ -43,7 +46,10 @@
         <h1 data-i18n="title">Local Multi-Site SEO & GEO Workbench</h1>
         <div class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
       </div>
-      <button id="lang-toggle" class="lang-btn" type="button">中文</button>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" class="lang-btn" data-lang="zh" lang="zh-CN" aria-pressed="false">中文</button>
+      </div>
     </div>
 
     <div id="cockpit-card" class="card hidden">
@@ -360,7 +366,9 @@
       document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
       document.title = t.title;
       document.getElementById('subtitle').innerHTML = t.subtitle;
-      document.getElementById('lang-toggle').textContent = t.toggle;
+      document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.lang === lang ? 'true' : 'false');
+      });
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (t[key]) el.textContent = t[key];
@@ -432,8 +440,21 @@
 
       const ga4ChannelRows = [];
       for (const site of (ga4 || [])) {
-        for (const ch of (site.channels || [])) {
-          ga4ChannelRows.push({ domain: site.domain, ...ch });
+        if (site?.error) continue;
+        const chs = Array.isArray(site.channels) ? site.channels : [];
+        if (chs.length > 0) {
+          for (const ch of chs) {
+            ga4ChannelRows.push({ domain: site.domain, ...ch });
+          }
+        } else if (site?.domain) {
+          ga4ChannelRows.push({
+            domain: site.domain,
+            channel: 'all (7d)',
+            sessions: site.sessions7d ?? 0,
+            engagementRate: site.engagementRate7d ?? 0,
+            keyEvents: site.keyEvents7d ?? 0,
+            conversionRate: site.conversionRate7d ?? 0,
+          });
         }
       }
       if (ga4ChannelRows.length > 0) {
@@ -631,10 +652,14 @@
       ).join('') || `<tr><td colspan="6">${t.emptyQuestions}</td></tr>`;
     }
 
-    document.getElementById('lang-toggle').addEventListener('click', () => {
-      lang = lang === 'zh' ? 'en' : 'zh';
-      localStorage.setItem('dashboard_lang', lang);
-      render();
+    document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.lang;
+        if (next !== 'en' && next !== 'zh') return;
+        lang = next;
+        localStorage.setItem('dashboard_lang', lang);
+        render();
+      });
     });
 
     async function load() {
