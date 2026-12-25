@@ -79,9 +79,10 @@ test('serve：端口被占用时顺延到下一个空闲端口', async () => {
   }
 });
 
-test('dashboard：提供显式的 English / 中文 双按钮语言切换（点击哪个显示哪种语言）', () => {
+test('dashboard：提供显式的 English / 中文 双按钮语言切换（点击哪个显示哪种语言）与按站点分组的 GA4 视图', () => {
   const html = fs.readFileSync(new URL('../dashboard/index.html', import.meta.url), 'utf8');
   assert.match(html, /data-lang="en"[^>]*>English<\/button>/);
   assert.match(html, /data-lang="zh"[^>]*>中文<\/button>/);
   assert.doesNotMatch(html, /id="lang-toggle"/);
+  assert.match(html, /tbody class="site-group"/);
 });
