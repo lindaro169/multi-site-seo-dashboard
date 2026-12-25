@@ -294,6 +294,7 @@
         emptyClarityFriction: 'No major UX friction pages detected in the last 3 days.',
         ga4SiteSummary: '{s} sess · {e} key events',
         ga4NoTraffic: 'No sessions (7d)',
+        groupCount: '{n} items',
         collectorErr: 'Collector error: ',
         clean: '● clean',
         allAllowed: 'All allowed',
@@ -343,6 +344,7 @@
         emptyClarityFriction: '近 3 天未发现明显 UX 摩擦异常页。',
         ga4SiteSummary: '共 {s} 会话 · {e} 关键事件',
         ga4NoTraffic: '近 7 天暂无会话',
+        groupCount: '{n} 条',
         collectorErr: '收数服务错误：',
         clean: '● 正常',
         allAllowed: '全部放行',
@@ -368,6 +370,30 @@
       const sign = val > 0 ? '+' : '';
       return ` <span class="${good ? 'ok' : 'alert'}">(${sign}${esc(val)})</span>`;
     };
+
+    function renderGroupedSiteTable(tableId, items, renderCells, { emptyHtml = '', metaText = null } = {}) {
+      const table = document.getElementById(tableId);
+      if (!table) return;
+      table.querySelectorAll('tbody').forEach((el) => el.remove());
+      if (!Array.isArray(items) || items.length === 0) {
+        if (emptyHtml) table.insertAdjacentHTML('beforeend', `<tbody>${emptyHtml}</tbody>`);
+        return;
+      }
+      const byDomain = new Map();
+      for (const item of items) {
+        const key = String(item?.domain || '—');
+        if (!byDomain.has(key)) byDomain.set(key, []);
+        byDomain.get(key).push(item);
+      }
+      const html = [...byDomain.entries()].map(([domain, rows]) => {
+        const meta = metaText ? metaText(domain, rows) : (rows.length > 1 ? I18N[lang].groupCount.replace('{n}', rows.length) : '');
+        const bodyRows = rows.map((row, idx) =>
+          `<tr><td>${idx === 0 ? `<code>${esc(domain)}</code>${meta ? `<div class="site-meta">${meta}</div>` : ''}` : ''}</td>${renderCells(row, idx)}</tr>`
+        ).join('');
+        return `<tbody class="site-group">${bodyRows}</tbody>`;
+      }).join('');
+      table.insertAdjacentHTML('beforeend', html);
+    }
 
     function applyStaticI18n() {
       const t = I18N[lang];
@@ -430,20 +456,17 @@
         </tr>`;
       }).join('') || `<tr><td colspan="${showBingAi ? 13 : 12}">${t.emptyOverview}</td></tr>`;
 
-      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click');
+      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15);
       if (edgeItems.length > 0) {
         document.getElementById('edge-card').classList.remove('hidden');
-        document.querySelector('#edge tbody').innerHTML = edgeItems.slice(0, 15).map((i) =>
-          `<tr>
-            <td><code>${esc(i.domain)}</code></td>
-            <td>${esc(i.query)}</td>
-            <td>${esc(i.impressions)}</td>
-            <td>${esc(i.clicks)}</td>
-            <td>${pct(i.ctr)}</td>
-            <td>${esc(i.position)}</td>
-            <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>
-          </tr>`
-        ).join('');
+        renderGroupedSiteTable('edge', edgeItems, (i) =>
+          `<td>${esc(i.query)}</td>
+           <td>${esc(i.impressions)}</td>
+           <td>${esc(i.clicks)}</td>
+           <td>${pct(i.ctr)}</td>
+           <td>${esc(i.position)}</td>
+           <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>`
+        );
       }
 
       const ga4Sites = (ga4 || [])
@@ -527,9 +550,9 @@
         const lowShare = bingAiSites.flatMap((b) => (b.lowShareQueries || []).slice(0, 8).map((q) => ({ domain: b.domain, ...q })));
         if (lowShare.length > 0) {
           document.getElementById('bingai-lowshare-wrap').classList.remove('hidden');
-          document.querySelector('#bingai-lowshare tbody').innerHTML = lowShare.map((q) =>
-            `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td></tr>`
-          ).join('');
+          renderGroupedSiteTable('bingai-lowshare', lowShare, (q) =>
+            `<td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td>`
+          );
         }
       }
 
@@ -539,11 +562,11 @@
       }
       if (extraRows.length > 0) {
         document.getElementById('extra-types-card').classList.remove('hidden');
-        document.querySelector('#extra-types tbody').innerHTML = extraRows.map((r) => {
-          if (r.error) return `<tr><td><code>${esc(r.domain)}</code></td><td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td></tr>`;
+        renderGroupedSiteTable('extra-types', extraRows, (r) => {
+          if (r.error) return `<td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td>`;
           const genCell = r.generativeAi ? `${esc(r.generativeAi.impressions)} / ${esc(r.generativeAi.clicks)}` : '<span class="muted">N/A</span>';
-          return `<tr><td><code>${esc(r.domain)}</code></td><td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td></tr>`;
-        }).join('');
+          return `<td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td>`;
+        });
       }
 
       const claritySites = (clarity || []).filter((c) => c.insights);
@@ -555,32 +578,25 @@
           for (const f of (c.insights.frictionPages || []).slice(0, 8)) frictionRows.push({ domain: c.domain, ...f });
           for (const ch of (c.insights.channels || []).slice(0, 8)) channelRows.push({ domain: c.domain, ...ch });
         }
-        document.querySelector('#clarity-friction tbody').innerHTML = frictionRows.length
-          ? frictionRows.map((f) =>
-              `<tr>
-                <td><code>${esc(f.domain)}</code></td>
-                <td><code>${esc(f.path)}</code></td>
-                <td>${esc(f.device)}</td>
-                <td>${esc(f.sessions)}</td>
-                <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
-                <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>
-              </tr>`
-            ).join('')
-          : `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>`;
+        renderGroupedSiteTable('clarity-friction', frictionRows, (f) =>
+          `<td><code>${esc(f.path)}</code></td>
+           <td>${esc(f.device)}</td>
+           <td>${esc(f.sessions)}</td>
+           <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
+           <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>`,
+          { emptyHtml: `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>` }
+        );
 
         if (channelRows.length > 0) {
           document.getElementById('clarity-channels-wrap').classList.remove('hidden');
-          document.querySelector('#clarity-channels tbody').innerHTML = channelRows.map((ch) =>
-            `<tr>
-              <td><code>${esc(ch.domain)}</code></td>
-              <td>${esc(ch.channel)}</td>
-              <td>${esc(ch.sessions)}</td>
-              <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
-              <td>${esc(ch.avgActiveTimeSec)}s</td>
-              <td>${esc(ch.avgQuickbackPct)}%</td>
-              <td>${esc(ch.deadClicks)} / ${esc(ch.rageClicks)}</td>
-            </tr>`
-          ).join('');
+          renderGroupedSiteTable('clarity-channels', channelRows, (ch) =>
+            `<td>${esc(ch.channel)}</td>
+             <td>${esc(ch.sessions)}</td>
+             <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
+             <td>${esc(ch.avgActiveTimeSec)}s</td>
+             <td>${esc(ch.avgQuickbackPct)}%</td>
+             <td>${esc(ch.deadClicks)} / ${esc(ch.rageClicks)}</td>`
+          );
         }
       }
 
@@ -659,9 +675,10 @@
         }).join('');
       }
 
-      document.querySelector('#questions tbody').innerHTML = (qs || []).slice(0, 20).map((q) =>
-        `<tr><td><code>${esc(q.domain)}</code></td><td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td></tr>`
-      ).join('') || `<tr><td colspan="6">${t.emptyQuestions}</td></tr>`;
+      renderGroupedSiteTable('questions', (qs || []).slice(0, 20), (q) =>
+        `<td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td>`,
+        { emptyHtml: `<tr><td colspan="6">${t.emptyQuestions}</td></tr>` }
+      );
     }
 
     document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
