@@ -97,6 +97,7 @@ test('dashboard：提供显式的 English / 中文 双按钮、GSC 趋势图、�
   assert.match(html, /thChannels/);
   assert.match(html, /thReferrers/);
   assert.match(html, /thCountries/);
+  assert.match(html, /URLSearchParams\(location\.search\)\.get\('site'\)/);
   assert.match(html, /gsc-daily\.json/);
   assert.match(html, /直接访问/);
 });

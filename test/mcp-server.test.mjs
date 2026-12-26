@@ -14,10 +14,11 @@ function makeTempRepo() {
   return root;
 }
 
-test('MCP TOOLS：暴露 16 个工具，包含 6 个零终端引导工具与 10 个只读查询工具', () => {
+test('MCP TOOLS：暴露 17 个工具，包含 7 个零终端引导/一站全览工具与 10 个只读查询工具', () => {
   const names = new Set(TOOLS.map((t) => t.name));
-  assert.equal(TOOLS.length, 16);
+  assert.equal(TOOLS.length, 17);
   for (const required of [
+    'get_site_report',
     'check_setup_status',
     'connect_google',
     'refresh_snapshots',
@@ -154,10 +155,67 @@ test('MCP open_dashboard：启动本机 127.0.0.1 服务、复用实例并可按
     assert.equal(r1.openedBrowser, true);
     assert.equal(opened.length, 1);
 
-    const r2 = await mcp.handleTool('open_dashboard', { open_browser: false });
+    const r2 = await mcp.handleTool('open_dashboard', { domain: 'https://www.alpha.example/', open_browser: false });
     assert.equal(r2.port, r1.port);
+    assert.equal(r2.domain, 'www.alpha.example');
+    assert.equal(r2.url, `${r1.url}?site=www.alpha.example`);
     assert.equal(r2.openedBrowser, false);
     assert.equal(opened.length, 1);
+  } finally {
+    mcp.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP get_site_report：一句话拿全 GSC/GA4/免Cookie/机会词，并自动返回带 ?site= 的单站看板地址', async () => {
+  const root = makeTempRepo();
+  const opened = [];
+  const mcp = createMcpServer({ root, deps: { openUrl: (u) => opened.push(u) } });
+  try {
+    // 1. 空快照时返回友好引导
+    const empty = await mcp.handleTool('get_site_report', { domain: 'alpha.example', open_browser: false });
+    assert.equal(empty.ready, false);
+    assert.match(empty.nextAction, /connect_google/);
+
+    const write = (f, d) => fs.writeFileSync(path.join(root, 'data/latest', f), JSON.stringify(d));
+    const nowIso = new Date().toISOString();
+    write('overview.json', [
+      { siteId: 'alpha', domain: 'alpha.example', gscClicks90d: 320, updatedAt: nowIso },
+      { siteId: 'beta', domain: 'beta.example', gscClicks90d: 90, updatedAt: nowIso },
+    ]);
+    write('priority-issues.json', [
+      { siteId: 'alpha', domain: 'alpha.example', issueType: 'edge_7_20_zero_click', query: 'seo tool free', impressions: 250, clicks: 0 },
+      { siteId: 'alpha', domain: 'alpha.example', issueType: 'decay_90d', vanished: true, query: 'old query', prevClicks: 30, clicks: 0 },
+      { siteId: 'beta', domain: 'beta.example', issueType: 'edge_7_20_zero_click', query: 'other site', impressions: 120, clicks: 0 },
+    ]);
+    write('question-gaps.json', [{ domain: 'alpha.example', query: 'how to use alpha', impressions: 80 }]);
+    write('ga4.json', [{ domain: 'alpha.example', sessions7d: 50, conversionRate7d: 0.12 }]);
+    write('cookieless-stats.json', {
+      sites: [
+        { site_id: 'alpha', pv: 200, uv: 95, sources: [{ source: 'search', visitors: 50 }, { source: 'ai:chatgpt', visitors: 15 }] },
+        { site_id: 'beta', pv: 40, uv: 20, sources: [] },
+      ],
+    });
+
+    // 2. 查不存在的域名时返回可用站点列表
+    const miss = await mcp.handleTool('get_site_report', { domain: 'unknown.example', open_browser: false });
+    assert.equal(miss.found, false);
+    assert.equal(miss.availableSites.length, 2);
+
+    // 3. 支持带 https://www. 前缀匹配单站，自动附带 ?site=alpha.example
+    const rep = await mcp.handleTool('get_site_report', { domain: 'https://www.alpha.example/pricing', open_browser: true });
+    assert.equal(rep.found, true);
+    assert.equal(rep.scope, 'alpha.example');
+    assert.equal(rep.stale, false);
+    assert.match(rep.dashboard.url, /^http:\/\/127\.0\.0\.1:\d+\/dashboard\/\?site=alpha\.example$/);
+    assert.equal(opened.length, 1);
+    assert.equal(rep.overview.length, 1);
+    assert.equal(rep.opportunities.rank7to20ZeroClick.length, 1);
+    assert.equal(rep.opportunities.decayAndVanished[0].vanished, true);
+    assert.equal(rep.opportunities.questionGaps.length, 1);
+    assert.equal(rep.ga4[0].conversionRate7d, 0.12);
+    assert.equal(rep.cookieless.length, 1);
+    assert.equal(rep.cookieless[0].sources.length, 2);
   } finally {
     mcp.close();
     fs.rmSync(root, { recursive: true, force: true });

@@ -39,11 +39,25 @@ export const TOOLS = [
     },
   },
   {
-    name: 'open_dashboard',
-    description: 'Start the local loopback-only visual dashboard server (127.0.0.1) and return its clickable URL (optionally opening it in the user browser).',
+    name: 'get_site_report',
+    description: 'Primary one-shot tool when a user asks "show me the data for this site" or "how is my site doing". Returns ALL local metrics for a site (or all sites) in one call — GSC 90d/7d/28d & WoW/MoM deltas, rank 7-20 zero-click keywords, vanished & decaying keywords, low-CTR pages, question gaps, GA4 channels & sessionKeyEventRate CVR, cookieless full channels/referrers/countries, AI & GEO funnel, Clarity UX — AND automatically opens the visual dashboard pre-filtered to that site (`?site=<domain>`).',
     inputSchema: {
       type: 'object',
       properties: {
+        domain: { type: 'string', description: 'Target site domain (e.g. example.com) or site_id. Omit for all sites.' },
+        refresh: { type: 'boolean', description: 'When true, run refresh_snapshots first to pull fresh data before building the report. Default false.' },
+        open_dashboard: { type: 'boolean', description: 'Start the local dashboard and return/open the pre-filtered URL. Default true.' },
+        open_browser: { type: 'boolean', description: 'When open_dashboard is true, also launch the browser automatically. Default true.' },
+      },
+    },
+  },
+  {
+    name: 'open_dashboard',
+    description: 'Start the local loopback-only visual dashboard server (127.0.0.1) and return its clickable URL (optionally pre-filtered to a specific site via ?site=<domain> and opened in the user browser).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: { type: 'string', description: 'Optional site domain to pre-filter the dashboard via ?site=<domain>.' },
         open_browser: { type: 'boolean', description: 'Open the dashboard URL in the default browser automatically. Default true.' },
       },
     },
@@ -271,25 +285,126 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       };
     }
 
+    if (name === 'get_site_report') {
+      if (args.refresh) {
+        await handleTool('refresh_snapshots', {});
+      }
+      const allOverview = readJson('overview.json', []);
+      if (!Array.isArray(allOverview) || allOverview.length === 0) {
+        return {
+          ready: false,
+          reason: 'no_snapshots',
+          nextAction: 'Call check_setup_status or connect_google, then refresh_snapshots to pull your first dataset.',
+        };
+      }
+
+      const rawReq = String(args.domain || '').trim();
+      const cleanReq = rawReq.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const bareReq = cleanReq.replace(/^www\./, '');
+      let matchedSites = allOverview;
+      if (cleanReq && cleanReq !== 'all') {
+        matchedSites = allOverview.filter((s) => {
+          const dom = String(s.domain || '').toLowerCase();
+          const bareDom = dom.replace(/^www\./, '');
+          const id = String(s.siteId || '').toLowerCase();
+          return dom === cleanReq || bareDom === bareReq || id === cleanReq;
+        });
+        if (matchedSites.length === 0) {
+          return {
+            found: false,
+            requested: rawReq,
+            availableSites: allOverview.map((s) => ({ siteId: s.siteId, domain: s.domain })),
+            nextAction: 'Pick one of availableSites or omit domain to inspect all sites.',
+          };
+        }
+      }
+
+      const domainSet = new Set(matchedSites.map((s) => String(s.domain || '').toLowerCase()));
+      const siteIdSet = new Set(matchedSites.map((s) => String(s.siteId || '')));
+      const matchDomain = (arr) => (Array.isArray(arr) ? arr : []).filter((x) => domainSet.has(String(x?.domain || '').toLowerCase()));
+
+      const issues = matchDomain(readJson('priority-issues.json', []));
+      const questionGaps = matchDomain(readJson('question-gaps.json', [])).slice(0, 15);
+      const ga4 = matchDomain(readJson('ga4.json', []));
+      const genAi = matchDomain(readJson('gsc-genai.json', []));
+      const bingAi = matchDomain(readJson('bing-ai.json', []));
+      const bing = matchDomain(readJson('bing.json', []));
+      const clarity = matchDomain(readJson('clarity.json', []));
+      const geoHygiene = matchDomain(readJson('geo-hygiene.json', []));
+      const cockpitAll = readJson('business-cockpit.json', []);
+      const businessCockpit = (Array.isArray(cockpitAll) ? cockpitAll : []).filter((b) =>
+        domainSet.has(String(b?.domain || '').toLowerCase()) || siteIdSet.has(String(b?.siteId || b?.site || '')),
+      );
+      const clStats = readJson('cookieless-stats.json', null);
+      const cookieless = clStats?.error
+        ? { error: clStats.error }
+        : (Array.isArray(clStats?.sites) ? clStats.sites.filter((s) => siteIdSet.has(String(s.site_id || ''))) : []);
+
+      const timestamps = matchedSites.map((s) => Date.parse(s.updatedAt || '')).filter(Number.isFinite);
+      const latestMs = timestamps.length ? Math.max(...timestamps) : null;
+      const snapshotAgeHours = latestMs ? Number(((Date.now() - latestMs) / 3600_000).toFixed(1)) : null;
+
+      let dashboard = null;
+      if (args.open_dashboard !== false) {
+        const targetDomain = matchedSites.length === 1 ? matchedSites[0].domain : undefined;
+        dashboard = await handleTool('open_dashboard', {
+          domain: targetDomain,
+          open_browser: args.open_browser !== false,
+        });
+      }
+
+      return {
+        found: true,
+        scope: matchedSites.length === 1 ? matchedSites[0].domain : `all (${matchedSites.length} sites)`,
+        snapshotUpdatedAt: latestMs ? new Date(latestMs).toISOString() : null,
+        snapshotAgeHours,
+        stale: snapshotAgeHours !== null && snapshotAgeHours > 72,
+        dashboard,
+        overview: matchedSites,
+        opportunities: {
+          trafficCliffDrops: issues.filter((i) => i.issueType === 'traffic_drop_cliff'),
+          decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').slice(0, 15),
+          rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15),
+          highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').slice(0, 15),
+          questionGaps,
+        },
+        ga4,
+        cookieless,
+        aiAndGeo: {
+          gscGenAi: genAi,
+          bingAi,
+          bing,
+          clarity,
+          geoHygiene,
+        },
+        businessCockpit,
+      };
+    }
+
     if (name === 'open_dashboard') {
       if (!dashboardServer || !dashboardServer.listening) {
         dashboardServer = await startServerImpl({ root });
         const addr = dashboardServer.address();
         dashboardUrl = `http://127.0.0.1:${addr.port}/dashboard/`;
       }
+      const cleanDomain = String(args.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const targetUrl = cleanDomain && cleanDomain !== 'all'
+        ? `${dashboardUrl}?site=${encodeURIComponent(cleanDomain)}`
+        : dashboardUrl;
       const shouldOpen = args.open_browser !== false;
       let openedBrowser = false;
       if (shouldOpen) {
         try {
-          openUrlImpl(dashboardUrl);
+          openUrlImpl(targetUrl);
           openedBrowser = true;
         } catch {
           openedBrowser = false;
         }
       }
       return {
-        url: dashboardUrl,
+        url: targetUrl,
         port: dashboardServer.address().port,
+        domain: cleanDomain && cleanDomain !== 'all' ? cleanDomain : null,
         openedBrowser,
         note: 'Dashboard is served locally on 127.0.0.1 only and stays available while this MCP server is running.',
       };

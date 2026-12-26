@@ -783,7 +783,15 @@
 
     let lang = localStorage.getItem('dashboard_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
     if (lang !== 'zh' && lang !== 'en') lang = 'en';
-    let selectedDomain = 'all';
+    const initialSiteParam = (() => {
+      try {
+        const raw = new URLSearchParams(location.search).get('site');
+        return raw ? raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') : 'all';
+      } catch {
+        return 'all';
+      }
+    })();
+    let selectedDomain = initialSiteParam || 'all';
     let chartRange = 90;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
@@ -927,6 +935,15 @@
       });
     }
 
+    function syncSiteQueryParam(siteVal) {
+      try {
+        const u = new URL(location.href);
+        if (!siteVal || siteVal === 'all') u.searchParams.delete('site');
+        else u.searchParams.set('site', siteVal);
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch { /* ignore */ }
+    }
+
     function renderSiteFilter(ov) {
       const bar = document.getElementById('site-bar');
       const domains = [...new Set((ov || []).map((s) => s.domain).filter(Boolean))];
@@ -935,8 +952,11 @@
         selectedDomain = 'all';
         return;
       }
-      if (selectedDomain !== 'all' && !domains.some((d) => d.toLowerCase() === selectedDomain)) {
-        selectedDomain = 'all';
+      if (selectedDomain !== 'all') {
+        const bareSel = selectedDomain.replace(/^www\./, '');
+        const exact = domains.find((d) => d.toLowerCase() === selectedDomain);
+        const loose = exact || domains.find((d) => d.toLowerCase().replace(/^www\./, '') === bareSel);
+        selectedDomain = loose ? loose.toLowerCase() : 'all';
       }
       bar.classList.remove('hidden');
       const t = I18N[lang];
@@ -949,6 +969,7 @@
       bar.querySelectorAll('.filter-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectedDomain = btn.dataset.site || 'all';
+          syncSiteQueryParam(selectedDomain);
           render();
         });
       });
