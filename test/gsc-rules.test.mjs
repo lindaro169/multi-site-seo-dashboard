@@ -57,3 +57,28 @@ test('analyzeGenerativeAi：计算页面级 AI 展示占比、高展低点异常
   assert.equal(analysis.highImpLowCtrPages.length, 1);
   assert.equal(analysis.highImpLowCtrPages[0].page, 'https://example.com/a');
 });
+
+test('classifyOpportunities：decay_90d 捕获完全消失词与大跌词，并按损失点击数排序', () => {
+  const prev = [
+    { query: 'vanished money keyword', page: 'https://example.com/old', clicks: 45, impressions: 600, ctr: 0.075, position: 4.2 },
+    { query: 'small drop keyword', page: 'https://example.com/keep', clicks: 20, impressions: 1000, ctr: 0.02, position: 6.0 },
+    { query: 'mybrand vanished', page: 'https://example.com/', clicks: 30, impressions: 100, ctr: 0.3, position: 1.0 },
+    { query: 'tiny vanished noise', page: 'https://example.com/noise', clicks: 1, impressions: 10, ctr: 0.1, position: 15.0 },
+  ];
+  const current = [
+    { query: 'small drop keyword', page: 'https://example.com/keep', clicks: 10, impressions: 900, ctr: 0.011, position: 9.5 },
+  ];
+  const res = classifyOpportunities(current, prev, ['mybrand'], { siteType: 'saas' });
+  assert.equal(res.buckets.decay_90d.length, 2);
+  // 损失 45 点击的消失词必须排在损失 10 点击的大跌词前面
+  assert.equal(res.buckets.decay_90d[0].query, 'vanished money keyword');
+  assert.equal(res.buckets.decay_90d[0].vanished, true);
+  assert.equal(res.buckets.decay_90d[0].clickDelta, -45);
+  assert.equal(res.buckets.decay_90d[0].prevPosition, 4.2);
+  assert.equal(res.buckets.decay_90d[0].position, null);
+
+  assert.equal(res.buckets.decay_90d[1].query, 'small drop keyword');
+  assert.equal(res.buckets.decay_90d[1].vanished, false);
+  assert.equal(res.buckets.decay_90d[1].clickDelta, -10);
+  assert.equal(res.buckets.decay_90d[1].positionDelta, 3.5);
+});

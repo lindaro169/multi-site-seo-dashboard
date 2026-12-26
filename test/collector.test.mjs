@@ -12,6 +12,8 @@ test('AI 来源：没有 Referer 只有 utm_source 也能认出来', () => {
   assert.equal(classifySource({ referrer: 'https://www.perplexity.ai/search?q=x' }).source, 'ai:perplexity');
   assert.equal(classifySource({ referrer: 'https://claude.ai/' }).source, 'ai:claude');
   assert.equal(classifySource({ referrer: 'https://gemini.google.com/app' }).source, 'ai:gemini');
+  assert.equal(classifySource({ utmSource: 'kimi' }).source, 'ai:kimi');
+  assert.equal(classifySource({ referrer: 'https://kimi.moonshot.cn/' }).source, 'ai:kimi');
 });
 
 test('普通来源分类，站内跳转算 direct', () => {

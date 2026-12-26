@@ -66,6 +66,7 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
   for (const r of previousRows) {
     prevMap.set(`${r.page || ''}||${(r.query || '').toLowerCase()}`, r);
   }
+  const seenPrevKeys = new Set();
 
   const buckets = {
     striking_distance_8_20: [],
@@ -101,15 +102,22 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
     }
 
     if (!q) continue;
+    const pairKey = `${page}||${q.toLowerCase()}`;
+    seenPrevKeys.add(pairKey);
+
     if (isBrandQuery(q, brandTerms)) {
       brandClicks += clicks;
       brandImpressions += imp;
       continue;
     }
 
-    const prev = prevMap.get(`${page}||${q.toLowerCase()}`);
-    const impDelta = prev ? imp - (prev.impressions || 0) : null;
-    const clickDelta = prev ? clicks - (prev.clicks || 0) : null;
+    const prev = prevMap.get(pairKey);
+    const prevClicks = prev ? (prev.clicks || 0) : null;
+    const prevImpressions = prev ? (prev.impressions || 0) : null;
+    const prevPosition = prev && typeof prev.position === 'number' ? Number(prev.position.toFixed(2)) : null;
+    const impDelta = prev ? imp - prevImpressions : null;
+    const clickDelta = prev ? clicks - prevClicks : null;
+    const positionDelta = prevPosition !== null ? Number((pos - prevPosition).toFixed(2)) : null;
 
     const item = {
       query: q,
@@ -118,8 +126,13 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
       clicks,
       ctr: Number(ctr.toFixed(4)),
       position: Number(pos.toFixed(2)),
+      prevClicks,
+      prevImpressions,
+      prevPosition,
       impDelta,
       clickDelta,
+      positionDelta,
+      vanished: false,
       isHighIntentSpec: highIntentRe.test(q),
     };
 
@@ -128,16 +141,52 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
       buckets.edge_7_20_zero_click.push(item);
     }
     if (pos <= 10 && imp >= 50 && ctr < 0.025) buckets.high_imp_low_ctr.push(item);
-    if (prev && (prev.clicks >= 5 || prev.impressions >= 50)) {
-      const clickDrop = prev.clicks > 0 ? (prev.clicks - clicks) / prev.clicks : 0;
-      const impDrop = prev.impressions > 0 ? (prev.impressions - imp) / prev.impressions : 0;
+    if (prev && (prevClicks >= 5 || prevImpressions >= 50)) {
+      const clickDrop = prevClicks > 0 ? (prevClicks - clicks) / prevClicks : 0;
+      const impDrop = prevImpressions > 0 ? (prevImpressions - imp) / prevImpressions : 0;
       if (clickDrop >= 0.3 || impDrop >= 0.35) buckets.decay_90d.push(item);
     }
     if (imp >= 3 && imp <= 100 && item.isHighIntentSpec) buckets.micro_volume_high_intent.push(item);
   }
 
+  // 补扫上一周期有流量、本周期完全消失（0 曝光/未出现）的高价值词和页
+  for (const [pairKey, prev] of prevMap.entries()) {
+    if (seenPrevKeys.has(pairKey)) continue;
+    const q = (prev.query || '').trim();
+    if (!q || isBrandQuery(q, brandTerms)) continue;
+    const prevClicks = prev.clicks || 0;
+    const prevImpressions = prev.impressions || 0;
+    if (prevClicks < 3 && prevImpressions < 50) continue;
+    const prevPosition = typeof prev.position === 'number' ? Number(prev.position.toFixed(2)) : null;
+    buckets.decay_90d.push({
+      query: q,
+      page: prev.page || '',
+      impressions: 0,
+      clicks: 0,
+      ctr: 0,
+      position: null,
+      prevClicks,
+      prevImpressions,
+      prevPosition,
+      impDelta: -prevImpressions,
+      clickDelta: -prevClicks,
+      positionDelta: null,
+      vanished: true,
+      isHighIntentSpec: highIntentRe.test(q),
+    });
+  }
+
   for (const k of Object.keys(buckets)) {
-    buckets[k].sort((a, b) => b.impressions - a.impressions);
+    if (k === 'decay_90d') {
+      // 衰减/消失词按损失点击数（负值越大越前）优先排序，其次按损失曝光数
+      buckets[k].sort((a, b) =>
+        (a.clickDelta ?? 0) - (b.clickDelta ?? 0)
+        || (a.impDelta ?? 0) - (b.impDelta ?? 0)
+        || (b.prevImpressions || 0) - (a.prevImpressions || 0)
+      );
+    } else {
+      buckets[k].sort((a, b) => b.impressions - a.impressions);
+    }
   }
 
   const corePages = [...pageStats.values()]
