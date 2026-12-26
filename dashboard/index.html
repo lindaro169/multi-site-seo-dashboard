@@ -23,7 +23,12 @@
     .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px 48px; }
     h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -0.01em; }
     .sub { color: var(--muted); font-size: 13px; margin: 0; }
-    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+    .snapshot-meta { margin-top: 6px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-banner { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 12px; line-height: 1.5; }
+    .status-banner.warn { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+    .status-banner strong { display: inline-block; margin-right: 6px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
     .lang-switch { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
     .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .lang-btn:hover { background: var(--border-soft); color: var(--text); }
@@ -56,7 +61,25 @@
     .table-wrap { overflow-x: auto; max-inline-size: 100%; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    thead th { position: sticky; inset-block-start: 0; background: var(--surface); color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; z-index: 1; }
+    thead th { position: sticky; inset-block-start: 0; background: var(--surface); color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; z-index: 2; }
+    #overview { min-inline-size: 860px; }
+    #overview thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--surface); box-shadow: 1px 0 0 var(--border); }
+    #overview tbody th[scope="row"] { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); font-weight: 500; text-align: left; box-shadow: 1px 0 0 var(--border); }
+    th:has(> .sort-btn) { padding: 0; }
+    .sort-btn { display: inline-flex; align-items: center; gap: 4px; width: 100%; min-block-size: 28px; padding: 10px 8px; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; text-align: left; }
+    .sort-btn:hover { color: var(--text); background: var(--border-soft); }
+    .sort-btn:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+    .sort-icon { display: inline-block; width: 10px; opacity: 0.35; font-size: 10px; line-height: 1; }
+    th[aria-sort] .sort-btn { color: var(--text); }
+    th[aria-sort] .sort-icon { opacity: 1; }
+    th[aria-sort="ascending"] .sort-icon::after { content: "▲"; }
+    th[aria-sort="descending"] .sort-icon::after { content: "▼"; }
+    th:not([aria-sort]) .sort-icon::after { content: "⇅"; }
+    .delta-up { color: var(--green); font-weight: 600; font-size: 12px; white-space: nowrap; }
+    .delta-down { color: var(--red); font-weight: 600; font-size: 12px; white-space: nowrap; }
+    .delta-flat { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .kv-list { display: flex; flex-direction: column; gap: 3px; }
+    .kv-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
     code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: var(--border-soft); padding: 2px 6px; border-radius: 4px; }
     .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--border-soft); color: #3F3F46; white-space: nowrap; }
     .pill-core { background: #FEF3C7; color: #92400E; }
@@ -99,8 +122,9 @@
     .action-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
     .action-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
     .action-detail { font-size: 12px; color: #52525B; word-break: break-word; }
-    .copy-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 10px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .copy-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 10px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; max-width: 100%; white-space: normal; word-break: break-word; text-align: left; }
     .copy-btn:hover { background: var(--border-soft); border-color: #A1A1AA; }
+    .copy-btn.copy-err { border-color: #FCA5A5; color: var(--red); background: #FEF2F2; }
 
     @media (max-width: 900px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -118,6 +142,7 @@
       <div>
         <h1 data-i18n="title">Local Multi-Site SEO & GEO Workbench</h1>
         <p class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></p>
+        <div id="snapshot-meta" class="snapshot-meta hidden"></div>
       </div>
       <div class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">English</button>
@@ -126,6 +151,7 @@
     </header>
 
     <nav id="site-bar" class="site-bar hidden" aria-label="Filter by site"></nav>
+    <div id="status-banner" class="status-banner hidden" role="alert"></div>
 
     <main>
       <section class="kpi-grid" aria-label="Key metrics">
@@ -200,27 +226,77 @@
       </section>
 
       <section class="card">
-        <div class="card-head"><strong id="overview-heading" data-i18n="overviewTitle">Sites Overview</strong></div>
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="overview-heading" data-i18n="overviewTitle">Sites Overview</strong>
+            <span class="card-note" data-i18n="overviewSortNote">Click column headers to sort · 7d / 28d show clicks WoW / MoM</span>
+          </div>
+        </div>
+        <div id="overview-sort-status" class="sr-only" role="status"></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="overview-heading">
-          <table id="overview"><thead><tr>
-            <th scope="col" data-i18n="thDomain">Domain</th>
-            <th scope="col" data-i18n="thType">Type</th>
-            <th scope="col" data-i18n="thGsc90d">GSC 90d (Clk / Imp)</th>
-            <th scope="col" data-i18n="thAvgPos">Avg Pos</th>
-            <th scope="col" data-i18n="thEdge0">7–20 0-Click</th>
-            <th scope="col" data-i18n="thSeeds">8–20 Seeds</th>
-            <th scope="col" data-i18n="thLowCtr">Low CTR</th>
-            <th scope="col" data-i18n="thDecay">90d Decay</th>
-            <th scope="col" data-i18n="thGenAi">GSC AI (90d)</th>
-            <th scope="col" id="th-ga4" data-i18n="thGa4">GA4 7d (Sess / Ev)</th>
-            <th scope="col" id="th-bing" data-i18n="thBing">Bing Index</th>
-            <th scope="col" id="th-bingai" class="hidden" data-i18n="thBingAi">Bing AI Citations</th>
-            <th scope="col" id="th-hygiene" data-i18n="thHygiene">GEO Hygiene</th>
-            <th scope="col" id="th-bots" data-i18n="thBots">7d AI Bots</th>
-            <th scope="col" id="th-clarity" data-i18n="thClarity">Clarity UX</th>
-          </tr></thead><tbody></tbody></table>
+          <table id="overview">
+            <caption id="overview-caption" class="sr-only" data-i18n="overviewTitle">Sites Overview</caption>
+            <thead><tr>
+              <th scope="col" data-type="string"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thDomain">Domain</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-i18n="thType">Type</th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thGsc90d">GSC 90d (Clk / Imp)</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-delta7" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thDelta7">7d Δ</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-delta28" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thDelta28">28d Δ</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thAvgPos">Avg Pos</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thEdge0">7–20 0-Click</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thSeeds">8–20 Seeds</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thLowCtr">Low CTR</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thDecay">90d Decay</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thGenAi">GSC AI (90d)</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-ga4" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thGa4">GA4 7d (Sess / Ev)</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-bing" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thBing">Bing Index</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-bingai" class="hidden" data-i18n="thBingAi">Bing AI Citations</th>
+              <th scope="col" id="th-hygiene" data-i18n="thHygiene">GEO Hygiene</th>
+              <th scope="col" id="th-bots" data-type="number"><button type="button" class="sort-btn" commandfor="overview" command="--sort" aria-description="Sortable"><span data-i18n="thBots">7d AI Bots</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" id="th-clarity" data-i18n="thClarity">Clarity UX</th>
+            </tr></thead><tbody></tbody>
+          </table>
         </div>
         <div id="overview-unconfigured" class="card-foot hidden"></div>
+      </section>
+
+      <section id="decay-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="decay-heading" data-i18n="decayTitle">Traffic Decay &amp; Vanished Queries (90d vs prev 90d)</strong>
+            <span class="card-note" data-i18n="decayNote">Sorted by lost clicks · includes queries/pages that dropped to zero</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="decay-heading">
+          <table id="decay"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thStatus">Status</th>
+            <th scope="col" data-i18n="thQuery">Query</th>
+            <th scope="col" data-i18n="thClicksDelta">Clicks (Prev → Now)</th>
+            <th scope="col" data-i18n="thImpDelta">Impressions (Prev → Now)</th>
+            <th scope="col" data-i18n="thPosDelta">Pos (Prev → Now)</th>
+            <th scope="col" data-i18n="thPage">Page</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section id="ai-unified-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="ai-unified-heading" data-i18n="aiUnifiedTitle">Unified AI &amp; GEO Funnel</strong>
+            <span class="card-note" data-i18n="aiUnifiedNote">Crawlers (7d) → Search AI (90d / CSV) → AI Referrals (7d) → GEO Hygiene</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ai-unified-heading">
+          <table id="ai-unified"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" id="th-ai-crawlers" data-i18n="thAiCrawlers">AI Crawlers &amp; Top Pages (7d)</th>
+            <th scope="col" id="th-ai-google" data-i18n="thAiGoogle">Google AI Search (90d)</th>
+            <th scope="col" id="th-ai-bing" class="hidden" data-i18n="thAiBing">Bing AI (CSV)</th>
+            <th scope="col" id="th-ai-referrals" data-i18n="thAiReferrals">AI Referrals &amp; Assistants (7d)</th>
+            <th scope="col" id="th-ai-hygiene" data-i18n="thHygiene">GEO Hygiene</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
       </section>
 
       <section id="edge-card" class="card hidden">
@@ -362,6 +438,9 @@
           <table id="cookieless"><thead><tr>
             <th scope="col" data-i18n="thSite">Site</th>
             <th scope="col" data-i18n="thPvUv">PV / UV</th>
+            <th scope="col" data-i18n="thChannels">Traffic Channels</th>
+            <th scope="col" data-i18n="thReferrers">Top Referrers</th>
+            <th scope="col" data-i18n="thCountries">Countries</th>
             <th scope="col" data-i18n="thDc">Datacenter</th>
             <th scope="col" data-i18n="thAiVisitors">AI Referral Visitors</th>
             <th scope="col" data-i18n="thAiLandings">AI Landing Pages</th>
@@ -452,7 +531,43 @@
         actionsNote: 'Highest-impact items to fix first · click to copy command',
         copyCmd: 'Copy command',
         copied: 'Copied ✓',
+        copyFailed: 'Copy failed',
+        snapshotAt: 'Snapshot: {time}',
+        snapshotStale: 'Snapshot is {n}d old · run npm run fetch',
+        sourceErrorsTitle: 'Source issues detected:',
+        staleCacheTag: 'Stale cache',
+        errorTag: 'Error',
+        missingDaysNote: '{n} zero/missing days',
+        moreIssuesOnPage: '+{n} more on this page',
+        overviewSortNote: 'Click column headers to sort · 7d / 28d show clicks WoW / MoM',
+        thDelta7: '7d Δ',
+        thDelta28: '28d Δ',
+        decayTitle: 'Traffic Decay & Vanished Queries (90d vs prev 90d)',
+        decayNote: 'Sorted by lost clicks · includes queries/pages that dropped to zero',
+        thStatus: 'Status',
+        thClicksDelta: 'Clicks (Prev → Now)',
+        thImpDelta: 'Impressions (Prev → Now)',
+        thPosDelta: 'Pos (Prev → Now)',
+        vanishedTag: 'Vanished',
+        dropTag: 'Drop',
+        aiUnifiedTitle: 'Unified AI & GEO Funnel',
+        aiUnifiedNote: 'Crawlers (7d) → Search AI (90d / CSV) → AI Referrals (7d) → GEO Hygiene',
+        thAiCrawlers: 'AI Crawlers & Top Pages (7d)',
+        thAiGoogle: 'Google AI Search (90d)',
+        thAiBing: 'Bing AI (CSV)',
+        thAiReferrals: 'AI Referrals & Assistants (7d)',
+        thChannels: 'Traffic Channels',
+        thReferrers: 'Top Referrers',
+        thCountries: 'Countries',
+        aiSearchBotsLabel: 'Search bots',
+        aiTrainBotsLabel: 'Train bots',
+        ga4AiLabel: 'GA4 AI',
+        cookielessAiLabel: 'Cookieless AI',
+        sortedStatus: 'Sorted by {col}, {dir}, {n} rows',
+        sortAsc: 'ascending',
+        sortDesc: 'descending',
         issueLabels: {
+          traffic_drop_cliff: 'Traffic Cliff Drop',
           decay_90d: '90d Traffic Decay',
           edge_7_20_zero_click: 'Rank 7–20 Zero-Click',
           high_imp_low_ctr: 'High Imp / Low CTR',
@@ -549,7 +664,43 @@
         actionsNote: '按影响排序最值得先处理的页面 · 点击复制命令交给 AI 助手执行',
         copyCmd: '复制命令',
         copied: '已复制 ✓',
+        copyFailed: '复制失败',
+        snapshotAt: '数据快照：{time}',
+        snapshotStale: '快照已过 {n} 天 · 建议运行 npm run fetch',
+        sourceErrorsTitle: '数据源异常提醒：',
+        staleCacheTag: '旧缓存',
+        errorTag: '报错',
+        missingDaysNote: '含 {n} 天零流量/缺口日',
+        moreIssuesOnPage: '该页另含 {n} 项问题',
+        overviewSortNote: '点击表头可排序 · 7d / 28d 为点击量环比',
+        thDelta7: '7d 环比',
+        thDelta28: '28d 环比',
+        decayTitle: '流量大跌与消失词（近 90 天 vs 前 90 天）',
+        decayNote: '按损失点击数排序 · 包含直接掉光为 0 的词与页',
+        thStatus: '状态',
+        thClicksDelta: '点击（前 → 现）',
+        thImpDelta: '展示（前 → 现）',
+        thPosDelta: '排名（前 → 现）',
+        vanishedTag: '已消失',
+        dropTag: '大跌',
+        aiUnifiedTitle: 'AI & GEO 统一漏斗视图',
+        aiUnifiedNote: 'AI 爬虫抓取（7d）→ AI 搜索展示（90d / CSV）→ AI 引荐与转化（7d）→ GEO 体检',
+        thAiCrawlers: 'AI 爬虫与热门抓取页 (7d)',
+        thAiGoogle: 'Google AI 搜索 (90d)',
+        thAiBing: 'Bing AI (CSV)',
+        thAiReferrals: 'AI 引荐与分助手明细 (7d)',
+        thChannels: '全部流量渠道',
+        thReferrers: '热门来路域名',
+        thCountries: '国家分布',
+        aiSearchBotsLabel: '搜索爬虫',
+        aiTrainBotsLabel: '训练爬虫',
+        ga4AiLabel: 'GA4 AI',
+        cookielessAiLabel: '免 Cookie AI',
+        sortedStatus: '已按 {col} {dir} 排序，共 {n} 行',
+        sortAsc: '升序',
+        sortDesc: '降序',
         issueLabels: {
+          traffic_drop_cliff: '近期断崖下跌',
           decay_90d: '90 天流量衰减',
           edge_7_20_zero_click: '排名 7–20 零点击',
           high_imp_low_ctr: '高曝光低点击率',
@@ -630,6 +781,8 @@
     let chartRange = 90;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
+    let overviewSortState = { colIndex: null, direction: null };
+    const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
     const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
@@ -643,6 +796,38 @@
       const sign = val > 0 ? '+' : '';
       return ` <span class="${good ? 'ok' : 'alert'}">(${sign}${esc(val)})</span>`;
     };
+    const fmtPctChange = (v) => {
+      if (v === null || v === undefined || !Number.isFinite(Number(v))) return '<span class="muted">—</span>';
+      const num = Number(v);
+      const pctVal = Math.round(num * 100);
+      if (pctVal === 0) return '<span class="delta-flat">0%</span>';
+      const sign = pctVal > 0 ? '+' : '';
+      return `<span class="${pctVal > 0 ? 'delta-up' : 'delta-down'}">${sign}${pctVal}%</span>`;
+    };
+    const addIsoDays = (iso, delta) => {
+      const d = new Date(`${iso}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + delta);
+      return d.toISOString().slice(0, 10);
+    };
+    const diffIsoDays = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
+    function sliceCalendarWindowClient(rawDays, rangeDays) {
+      const list = Array.isArray(rawDays) ? rawDays.filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) : [];
+      if (list.length === 0) return [];
+      const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+      const byDate = new Map(sorted.map((d) => [d.date, d]));
+      const endDate = sorted[sorted.length - 1].date;
+      const earliest = sorted[0].date;
+      const targetStart = addIsoDays(endDate, -(Math.max(1, rangeDays) - 1));
+      const startDate = targetStart < earliest ? earliest : targetStart;
+      const span = diffIsoDays(startDate, endDate);
+      const out = [];
+      for (let i = 0; i <= span; i++) {
+        const dt = addIsoDays(startDate, i);
+        out.push(byDate.get(dt) || { date: dt, clicks: 0, impressions: 0, ctr: 0, position: null, missing: true });
+      }
+      return out;
+    }
+    const isErrStr = (s) => typeof s === 'string' && /^(error|HTTP \d)/i.test(s.trim());
     const bySite = (arr) => {
       const list = Array.isArray(arr) ? arr : [];
       if (selectedDomain === 'all') return list;
@@ -651,11 +836,46 @@
 
     function formatChannelBadge(rawChannel) {
       const key = String(rawChannel || 'other').toLowerCase();
-      const entry = I18N[lang].channels[key];
+      const normalized = key === 'search' ? 'organic_search' : key;
+      const entry = I18N[lang].channels[normalized];
       const label = entry ? entry[0] : rawChannel;
       const hint = entry ? entry[1] : '';
-      const cls = `pill ${key === 'ai' ? 'pill-ok' : ''} ${hint ? 'pill-hint' : ''}`;
+      const cls = `pill ${normalized === 'ai' ? 'pill-ok' : ''} ${hint ? 'pill-hint' : ''}`;
       return `<span class="${cls}"${hint ? ` title="${esc(hint)}"` : ''}>${esc(label)}</span>`;
+    }
+
+    function formatCookielessChannel(rawSource) {
+      const s = String(rawSource || 'direct');
+      if (s.startsWith('ai:')) return { key: 'ai', label: I18N[lang].channels.ai[0] };
+      if (s === 'search') return { key: 'organic_search', label: I18N[lang].channels.organic_search[0] };
+      if (s === 'social') return { key: 'social', label: I18N[lang].channels.social[0] };
+      if (s === 'referral') return { key: 'referral', label: I18N[lang].channels.referral[0] };
+      if (s === 'direct') return { key: 'direct', label: I18N[lang].channels.direct[0] };
+      if (s.startsWith('utm:')) return { key: s, label: s };
+      return { key: s, label: s };
+    }
+
+    async function copyTextReliable(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch { /* fall through to execCommand fallback */ }
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return Boolean(ok);
+      } catch {
+        return false;
+      }
     }
 
     function formatSiteType(raw) {
@@ -728,40 +948,134 @@
       });
     }
 
-    function renderKpis(ovFiltered, ga4Filtered) {
+    function renderFreshnessAndStatus(ovFiltered, ga4Filtered, gscDaily, cl) {
       const t = I18N[lang];
-      const clicks = ovFiltered.reduce((s, x) => s + (Number(x.gscClicks90d) || 0), 0);
-      const imp = ovFiltered.reduce((s, x) => s + (Number(x.gscImpressions90d) || 0), 0);
+      const metaEl = document.getElementById('snapshot-meta');
+      const timestamps = [
+        ...(ovFiltered || []).map((s) => s.updatedAt).filter(Boolean),
+        gscDaily?.generatedAt,
+      ].filter(Boolean).map((ts) => Date.parse(ts)).filter((ms) => Number.isFinite(ms));
+
+      if (timestamps.length > 0) {
+        const latestMs = Math.max(...timestamps);
+        const dt = new Date(latestMs);
+        const formatted = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+        const ageDays = Math.floor((Date.now() - latestMs) / 86400_000);
+        const stalePill = ageDays > 3 ? `<span class="pill pill-core">${esc(t.snapshotStale.replace('{n}', ageDays))}</span>` : '';
+        metaEl.innerHTML = `<span>${esc(t.snapshotAt.replace('{time}', formatted))}</span>${stalePill}`;
+        metaEl.classList.remove('hidden');
+      } else {
+        metaEl.classList.add('hidden');
+      }
+
+      const problems = [];
+      let hasHardError = false;
+      for (const s of (ovFiltered || [])) {
+        if (s.gscDataSource === 'error' || isErrStr(s.gscStatus)) {
+          const msg = s.gscError || String(s.gscStatus || '').replace(/^error:\s*/i, '');
+          if (s.gscDataSource === 'stale_cache') {
+            problems.push(`${s.domain} GSC (${t.staleCacheTag}: ${msg})`);
+          } else {
+            hasHardError = true;
+            problems.push(`${s.domain} GSC (${msg})`);
+          }
+        }
+        if (isErrStr(s.ga4Status)) {
+          hasHardError = true;
+          problems.push(`${s.domain} GA4 (${String(s.ga4Status).replace(/^error:\s*/i, '')})`);
+        }
+        if (isErrStr(s.cfBotsStatus)) {
+          hasHardError = true;
+          problems.push(`${s.domain} Cloudflare (${String(s.cfBotsStatus).replace(/^error:\s*/i, '')})`);
+        }
+        if (isErrStr(s.bingStatus)) {
+          hasHardError = true;
+          problems.push(`${s.domain} Bing (${String(s.bingStatus).replace(/^error:\s*/i, '')})`);
+        }
+        if (isErrStr(s.clarityStatus)) {
+          hasHardError = true;
+          problems.push(`${s.domain} Clarity (${String(s.clarityStatus).replace(/^error:\s*/i, '')})`);
+        }
+      }
+      for (const g of (ga4Filtered || [])) {
+        if (g?.error && !problems.some((p) => p.includes(`${g.domain} GA4`))) {
+          hasHardError = true;
+          problems.push(`${g.domain} GA4 (${g.error})`);
+        }
+      }
+      if (cl?.error) {
+        hasHardError = true;
+        problems.push(`Cookieless (${cl.error})`);
+      }
+
+      const banner = document.getElementById('status-banner');
+      if (problems.length > 0) {
+        banner.classList.remove('hidden');
+        banner.classList.toggle('warn', !hasHardError);
+        banner.innerHTML = `<strong>${esc(t.sourceErrorsTitle)}</strong>${problems.map((p) => `<code>${esc(p)}</code>`).join(' · ')}`;
+      } else {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
+    }
+
+    function renderKpis(ovFiltered, ga4Filtered, gscDaily) {
+      const t = I18N[lang];
+      const gscValidSites = ovFiltered.filter((x) => typeof x.gscClicks90d === 'number' || typeof x.gscImpressions90d === 'number');
+      const gscAllError = ovFiltered.length > 0 && gscValidSites.length === 0 && ovFiltered.some((x) => x.gscDataSource === 'error' || isErrStr(x.gscStatus));
+      const clicks = gscValidSites.reduce((s, x) => s + (Number(x.gscClicks90d) || 0), 0);
+      const imp = gscValidSites.reduce((s, x) => s + (Number(x.gscImpressions90d) || 0), 0);
       const aiImp = ovFiltered.reduce((s, x) => s + (Number(x.genAiImpressions90d) || 0), 0);
       const aiClk = ovFiltered.reduce((s, x) => s + (Number(x.genAiClicks90d) || 0), 0);
       let posW = 0, posN = 0;
-      for (const s of ovFiltered) {
+      for (const s of gscValidSites) {
         if (typeof s.avgPosition === 'number') {
           const w = Math.max(1, Number(s.gscImpressions90d) || 0);
           posW += s.avgPosition * w;
           posN += w;
         }
       }
-      const avgPos = posN > 0 ? (posW / posN).toFixed(1) : 'N/A';
+      const avgPos = posN > 0 ? (posW / posN).toFixed(1) : (gscAllError ? t.errorTag : 'N/A');
 
+      // 使用 GA4 官方 sessionKeyEventRate（按 sessions 加权），避免单会话多次事件算出 >100%
       const validGa4 = ga4Filtered.filter((g) => g && !g.error);
+      const ga4HasErr = ga4Filtered.some((g) => g && g.error) || ovFiltered.some((s) => isErrStr(s.ga4Status));
       const hasGa4 = validGa4.length > 0;
       const ga4Sess = validGa4.reduce((s, x) => s + (Number(x.sessions7d) || 0), 0);
       const ga4Ev = validGa4.reduce((s, x) => s + (Number(x.keyEvents7d) || 0), 0);
-      const ga4Cvr = ga4Sess > 0 ? `${((ga4Ev / ga4Sess) * 100).toFixed(1)}%` : '0.0%';
+      let cvrW = 0;
+      for (const x of validGa4) {
+        const sess = Number(x.sessions7d) || 0;
+        const rate = typeof x.conversionRate7d === 'number'
+          ? Math.max(0, Math.min(1, x.conversionRate7d))
+          : (sess > 0 ? Math.min(1, (Number(x.keyEvents7d) || 0) / sess) : 0);
+        cvrW += rate * sess;
+      }
+      const ga4Cvr = ga4Sess > 0 ? `${((cvrW / ga4Sess) * 100).toFixed(1)}%` : '0.0%';
 
       const edge = ovFiltered.reduce((s, x) => s + (Number(x.edge7to20ZeroClickCount) || 0), 0);
       const low = ovFiltered.reduce((s, x) => s + (Number(x.lowCtrCount) || 0), 0);
       const decay = ovFiltered.reduce((s, x) => s + (Number(x.decayCount) || 0), 0);
 
-      document.getElementById('kpi-clicks').textContent = fmtNum(clicks);
-      document.getElementById('kpi-impressions').textContent = t.kpiImpressionsSub.replace('{n}', fmtNum(imp));
+      // 7d 环比展示在点击 KPI 副标题
+      let cmp7 = null;
+      if (gscDaily) {
+        cmp7 = selectedDomain === 'all'
+          ? gscDaily.compare7d
+          : (gscDaily.sites || []).find((s) => String(s.domain || '').toLowerCase() === selectedDomain)?.compare7d;
+      }
+      const delta7Html = cmp7?.available && cmp7.clickDeltaPct !== null ? ` · 7d ${fmtPctChange(cmp7.clickDeltaPct)}` : '';
+
+      document.getElementById('kpi-clicks').textContent = gscAllError ? t.errorTag : (gscValidSites.length > 0 ? fmtNum(clicks) : 'N/A');
+      document.getElementById('kpi-impressions').innerHTML = gscAllError
+        ? `<span class="alert">${esc(ovFiltered.find((x) => x.gscError)?.gscError || t.errorTag)}</span>`
+        : (gscValidSites.length > 0 ? `${esc(t.kpiImpressionsSub.replace('{n}', fmtNum(imp)))}${delta7Html}` : esc(t.notConfigured));
       document.getElementById('kpi-pos').textContent = avgPos;
       document.getElementById('kpi-genai').textContent = t.kpiGenAiSub.replace('{imp}', fmtNum(aiImp)).replace('{clk}', fmtNum(aiClk));
-      document.getElementById('kpi-ga4').textContent = hasGa4 ? fmtNum(ga4Sess) : 'N/A';
+      document.getElementById('kpi-ga4').textContent = hasGa4 ? fmtNum(ga4Sess) : (ga4HasErr ? t.errorTag : 'N/A');
       document.getElementById('kpi-ga4-sub').textContent = hasGa4
         ? t.kpiGa4Sub.replace('{ev}', fmtNum(ga4Ev)).replace('{cvr}', ga4Cvr)
-        : t.notConfigured;
+        : (ga4HasErr ? t.errorTag : t.notConfigured);
       document.getElementById('kpi-issues').textContent = fmtNum(edge + low + decay);
       document.getElementById('kpi-issues-sub').textContent = t.kpiIssuesSub
         .replace('{edge}', fmtNum(edge))
@@ -774,16 +1088,20 @@
       const box = document.getElementById('gsc-chart-box');
       const rangeEl = document.getElementById('gsc-chart-range');
       let rawDays = [];
+      let periodCmp = null;
       if (gscDaily) {
         if (selectedDomain === 'all') {
           rawDays = Array.isArray(gscDaily.aggregateDays) ? gscDaily.aggregateDays : [];
+          periodCmp = chartRange === 7 ? gscDaily.compare7d : (chartRange === 28 ? gscDaily.compare28d : null);
         } else {
           const site = (gscDaily.sites || []).find((s) => String(s.domain || '').toLowerCase() === selectedDomain);
           rawDays = Array.isArray(site?.days) ? site.days : [];
+          periodCmp = chartRange === 7 ? site?.compare7d : (chartRange === 28 ? site?.compare28d : null);
         }
       }
 
-      const days = rawDays.slice(-chartRange);
+      const days = sliceCalendarWindowClient(rawDays, chartRange);
+      const missingCount = days.filter((d) => d.missing).length;
       // 更新时间范围按钮与指标开关状态
       document.querySelectorAll('.seg-btn[data-range]').forEach((b) => {
         b.setAttribute('aria-pressed', Number(b.dataset.range) === chartRange ? 'true' : 'false');
@@ -813,11 +1131,13 @@
       }
       const avgCtr = sumImp > 0 ? `${((sumClk / sumImp) * 100).toFixed(1)}%` : '0.0%';
       const avgPos = posN > 0 ? (posW / posN).toFixed(1) : '—';
-      document.getElementById('chip-clicks').textContent = fmtNum(sumClk);
-      document.getElementById('chip-impressions').textContent = fmtNum(sumImp);
+      const clkDeltaSuffix = periodCmp?.available && periodCmp.clickDeltaPct !== null ? ` ${fmtPctChange(periodCmp.clickDeltaPct)}` : '';
+      const impDeltaSuffix = periodCmp?.available && periodCmp.impDeltaPct !== null ? ` ${fmtPctChange(periodCmp.impDeltaPct)}` : '';
+      document.getElementById('chip-clicks').innerHTML = `${esc(fmtNum(sumClk))}${clkDeltaSuffix}`;
+      document.getElementById('chip-impressions').innerHTML = `${esc(fmtNum(sumImp))}${impDeltaSuffix}`;
       document.getElementById('chip-ctr').textContent = avgCtr;
       document.getElementById('chip-position').textContent = avgPos;
-      rangeEl.textContent = `${days[0].date} → ${days[days.length - 1].date} (${days.length}d)`;
+      rangeEl.textContent = `${days[0].date} → ${days[days.length - 1].date} (${days.length}d${missingCount > 0 ? ` · ${t.missingDaysNote.replace('{n}', missingCount)}` : ''})`;
 
       // 绘制响应式原生 SVG 图表 (viewBox 1000 x 260)
       const W = 1000, H = 260;
@@ -982,6 +1302,7 @@
       const listEl = document.getElementById('actions-list');
       const t = I18N[lang];
       const weight = {
+        traffic_drop_cliff: 110,
         decay_90d: 100,
         bing_index_drop: 95,
         bing_ai_citation_drop: 90,
@@ -990,57 +1311,277 @@
         genai_high_imp_low_ctr: 70,
         clarity_ux_friction: 65,
       };
-      const ranked = [...issuesFiltered]
-        .sort((a, b) => {
-          const wa = (weight[a.issueType] || 50) + (a.isCorePage ? 10 : 0);
-          const wb = (weight[b.issueType] || 50) + (b.isCorePage ? 10 : 0);
-          return wb - wa || (b.impressions || b.sessions || 0) - (a.impressions || a.sessions || 0);
-        })
-        .slice(0, 5);
+      const scoreOf = (item) => (weight[item.issueType] || 50) + (item.isCorePage ? 10 : 0) + (item.vanished ? 5 : 0);
+      const impactOf = (item) => Math.abs(item.clickDelta || 0) * 20 + Math.abs(item.impDelta || 0) + (item.impressions || item.prevImpressions || item.sessions || 0);
 
+      // 按页面（无页面则按站点+问题类型）合并去重，避免同一页面占多条 Top 5
+      const sortedRaw = [...issuesFiltered].sort((a, b) => scoreOf(b) - scoreOf(a) || impactOf(b) - impactOf(a));
+      const mergedMap = new Map();
+      for (const item of sortedRaw) {
+        const key = item.page
+          ? `${item.siteId || item.domain}||page||${item.page}`
+          : `${item.siteId || item.domain}||type||${item.issueType}`;
+        if (!mergedMap.has(key)) {
+          mergedMap.set(key, {
+            primary: item,
+            issueTypes: [item.issueType],
+            count: 1,
+            isCorePage: Boolean(item.isCorePage),
+            vanished: Boolean(item.vanished),
+          });
+        } else {
+          const grp = mergedMap.get(key);
+          grp.count++;
+          if (!grp.issueTypes.includes(item.issueType)) grp.issueTypes.push(item.issueType);
+          if (item.isCorePage) grp.isCorePage = true;
+          if (item.vanished) grp.vanished = true;
+        }
+      }
+
+      const ranked = [...mergedMap.values()].slice(0, 5);
       if (ranked.length === 0) {
         card.classList.add('hidden');
         return;
       }
       card.classList.remove('hidden');
 
-      listEl.innerHTML = ranked.map((item, idx) => {
-        const badgeLabel = t.issueLabels[item.issueType] || item.issueType;
-        const badgeCls = item.issueType === 'decay_90d' || item.issueType.includes('drop') || item.issueType.startsWith('fake_traffic')
-          ? 'pill-warn'
-          : (item.issueType === 'edge_7_20_zero_click' ? 'pill-info' : 'pill-core');
-        const detail = item.message
-          || (item.query
-            ? `"${item.query}" · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk${item.position ? ` · pos ${item.position}` : ''}${item.page ? ` → ${item.page}` : ''}`
-            : `${item.page || item.domain} · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk`);
-        const cmd = item.issueType === 'decay_90d'
+      const cmdFor = (item) => (
+        item.issueType === 'traffic_drop_cliff' || item.issueType === 'decay_90d'
           ? `npm run diagnose-drop -- ${item.siteId || item.domain}`
-          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`);
+          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`)
+      );
+
+      listEl.innerHTML = ranked.map((grp, idx) => {
+        const item = grp.primary;
+        const badges = grp.issueTypes.slice(0, 3).map((tp) => {
+          const badgeLabel = t.issueLabels[tp] || tp;
+          const badgeCls = tp === 'traffic_drop_cliff' || tp === 'decay_90d' || tp.includes('drop') || tp.startsWith('fake_traffic')
+            ? 'pill-warn'
+            : (tp === 'edge_7_20_zero_click' ? 'pill-info' : 'pill-core');
+          return `<span class="pill ${badgeCls}">${esc(badgeLabel)}</span>`;
+        }).join(' ');
+        const detailBase = item.message
+          || (item.vanished
+            ? `"${item.query}" · ${fmtNum(item.prevClicks)} → 0 clk / ${fmtNum(item.prevImpressions)} → 0 imp${item.page ? ` → ${item.page}` : ''}`
+            : (item.query
+              ? `"${item.query}" · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk${item.position ? ` · pos ${item.position}` : ''}${item.page ? ` → ${item.page}` : ''}`
+              : `${item.page || item.domain} · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk`));
+        const extraNote = grp.count > 1 ? ` · ${t.moreIssuesOnPage.replace('{n}', grp.count - 1)}` : '';
+        const cmd = cmdFor(item);
         return `<div class="action-item">
           <div class="action-main">
             <div class="action-top">
               <code>${esc(item.domain)}</code>
-              <span class="pill ${badgeCls}">${esc(badgeLabel)}</span>
-              ${item.isCorePage ? `<span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}
+              ${badges}
+              ${grp.vanished ? `<span class="pill pill-warn">${esc(t.vanishedTag)}</span>` : ''}
+              ${grp.isCorePage ? `<span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}
             </div>
-            <div class="action-detail">${esc(detail)}</div>
+            <div class="action-detail">${esc(detailBase + extraNote)}</div>
           </div>
           <button type="button" class="copy-btn" data-copy-idx="${idx}" title="${esc(cmd)}">${esc(t.copyCmd)}: <code>${esc(cmd.length > 34 ? cmd.slice(0, 32) + '…' : cmd)}</code></button>
         </div>`;
       }).join('');
 
       listEl.querySelectorAll('.copy-btn').forEach((btn, idx) => {
-        const item = ranked[idx];
-        const cmd = item.issueType === 'decay_90d'
-          ? `npm run diagnose-drop -- ${item.siteId || item.domain}`
-          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`);
+        const cmd = cmdFor(ranked[idx].primary);
         btn.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(cmd); } catch { /* ignore */ }
           const orig = btn.innerHTML;
-          btn.textContent = t.copied;
-          setTimeout(() => { btn.innerHTML = orig; }, 1400);
+          const ok = await copyTextReliable(cmd);
+          btn.classList.toggle('copy-err', !ok);
+          btn.textContent = ok ? t.copied : t.copyFailed;
+          setTimeout(() => {
+            btn.classList.remove('copy-err');
+            btn.innerHTML = orig;
+          }, 1400);
         });
       });
+    }
+
+    function applyOverviewSort(colIndex, direction, { announce = true } = {}) {
+      const table = document.getElementById('overview');
+      const tbody = table?.tBodies?.[0];
+      const headerRow = table?.tHead?.rows?.[0];
+      if (!table || !tbody || !headerRow) return;
+      const th = headerRow.cells[colIndex];
+      if (!th || th.classList.contains('hidden')) return;
+
+      for (const h of headerRow.cells) h.removeAttribute('aria-sort');
+      th.setAttribute('aria-sort', direction);
+      overviewSortState = { colIndex, direction };
+
+      const type = th.dataset.type || 'string';
+      const factor = direction === 'ascending' ? 1 : -1;
+      const rows = [...tbody.rows];
+      if (rows.length <= 1) return;
+
+      rows.sort((a, b) => {
+        const cellA = a.cells[colIndex];
+        const cellB = b.cells[colIndex];
+        const rawA = cellA?.dataset.value ?? cellA?.textContent.trim() ?? '';
+        const rawB = cellB?.dataset.value ?? cellB?.textContent.trim() ?? '';
+        if (type === 'number') {
+          const numA = rawA === '' ? Number.NEGATIVE_INFINITY : Number(rawA);
+          const numB = rawB === '' ? Number.NEGATIVE_INFINITY : Number(rawB);
+          const validA = Number.isFinite(numA);
+          const validB = Number.isFinite(numB);
+          if (!validA && !validB) return 0;
+          if (!validA) return 1;
+          if (!validB) return -1;
+          return factor * (numA - numB);
+        }
+        return factor * textCollator.compare(rawA, rawB);
+      });
+
+      // 按 sortable-table 规范移动已有 <tr> 节点，不重建 innerHTML
+      for (const row of rows) {
+        if (typeof tbody.moveBefore === 'function') tbody.moveBefore(row, null);
+        else tbody.appendChild(row);
+      }
+
+      if (announce) {
+        const status = document.getElementById('overview-sort-status');
+        const t = I18N[lang];
+        const colName = th.querySelector('.sort-btn')?.textContent?.trim() || th.textContent.trim();
+        status.textContent = t.sortedStatus
+          .replace('{col}', colName)
+          .replace('{dir}', direction === 'ascending' ? t.sortAsc : t.sortDesc)
+          .replace('{n}', rows.length);
+      }
+    }
+
+    function sortOverviewByButton(button) {
+      const th = button?.closest('th');
+      if (!th) return;
+      const nextDir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      applyOverviewSort(th.cellIndex, nextDir, { announce: true });
+    }
+
+    function initOverviewSort() {
+      const table = document.getElementById('overview');
+      if (!table) return;
+      table.addEventListener('command', (event) => {
+        if (event.command === '--sort') sortOverviewByButton(event.source);
+      });
+      // 仅在浏览器不支持 Invoker Commands 时降级绑定 click，避免支持环境触发两次排序
+      if (!('commandForElement' in HTMLButtonElement.prototype)) {
+        table.tHead?.querySelectorAll('button[command="--sort"]').forEach((btn) => {
+          btn.addEventListener('click', () => sortOverviewByButton(btn));
+        });
+      }
+    }
+
+    function renderDecayCard(issuesFiltered) {
+      const card = document.getElementById('decay-card');
+      const t = I18N[lang];
+      const decayRows = issuesFiltered.filter((i) => i.issueType === 'decay_90d').slice(0, 25);
+      card.classList.toggle('hidden', decayRows.length === 0);
+      if (decayRows.length === 0) return;
+
+      renderGroupedSiteTable('decay', decayRows, (i) => {
+        const statusPill = i.vanished
+          ? `<span class="pill pill-warn">${esc(t.vanishedTag)}</span>`
+          : `<span class="pill pill-core">${esc(t.dropTag)}</span>`;
+        const clkPrev = i.prevClicks !== null && i.prevClicks !== undefined ? fmtNum(i.prevClicks) : '—';
+        const impPrev = i.prevImpressions !== null && i.prevImpressions !== undefined ? fmtNum(i.prevImpressions) : '—';
+        const posPrev = i.prevPosition !== null && i.prevPosition !== undefined ? i.prevPosition : '—';
+        const posNow = i.position !== null && i.position !== undefined ? i.position : '—';
+        return `<td>${statusPill}</td>
+          <td>${esc(i.query)}</td>
+          <td>${esc(clkPrev)} → <strong>${esc(fmtNum(i.clicks))}</strong>${fmtDelta(i.clickDelta)}</td>
+          <td>${esc(impPrev)} → ${esc(fmtNum(i.impressions))}${fmtDelta(i.impDelta)}</td>
+          <td>${esc(posPrev)} → ${esc(posNow)}${fmtDelta(i.positionDelta, true)}</td>
+          <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`;
+      });
+    }
+
+    function renderAiUnifiedCard({ ovF, ga4F, genAiF, bingAiF, cl, hygieneF }) {
+      const card = document.getElementById('ai-unified-card');
+      const t = I18N[lang];
+      if (!Array.isArray(ovF) || ovF.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      const ga4ByDomain = new Map((ga4F || []).filter((g) => g && !g.error).map((g) => [String(g.domain || '').toLowerCase(), g]));
+      const genAiByDomain = new Map((genAiF || []).filter((g) => g && g.available).map((g) => [String(g.domain || '').toLowerCase(), g]));
+      const bingAiByDomain = new Map((bingAiF || []).filter((b) => b && b.available).map((b) => [String(b.domain || '').toLowerCase(), b]));
+      const clBySiteId = new Map((Array.isArray(cl?.sites) ? cl.sites : []).map((s) => [s.site_id, s]));
+      const hygieneByDomain = new Map((hygieneF || []).filter((h) => h && h.checks).map((h) => [String(h.domain || '').toLowerCase(), h]));
+
+      const rows = ovF.map((s) => {
+        const dKey = String(s.domain || '').toLowerCase();
+        const ga4 = ga4ByDomain.get(dKey) || null;
+        const ga4AiCh = ga4?.channels?.find((c) => c.channel === 'ai') || null;
+        const ga4AiSources = (ga4?.sourceBreakdown || []).filter((x) => x.channel === 'ai').slice(0, 4);
+        const gen = genAiByDomain.get(dKey) || null;
+        const bingAi = bingAiByDomain.get(dKey) || null;
+        const clSite = clBySiteId.get(s.siteId) || null;
+        const hyg = hygieneByDomain.get(dKey) || null;
+        const hasCrawlers = s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined;
+        const hasGoogleAi = Boolean(gen);
+        const hasBingAi = Boolean(bingAi);
+        const hasReferrals = Boolean(ga4AiCh || ga4AiSources.length || (clSite && (clSite.ai_visitors > 0 || (clSite.ai_sources || []).length > 0)));
+        const hasHygiene = Boolean(hyg);
+        return { s, ga4AiCh, ga4AiSources, gen, bingAi, clSite, hyg, hasCrawlers, hasGoogleAi, hasBingAi, hasReferrals, hasHygiene };
+      });
+
+      const anyAiData = rows.some((r) => r.hasCrawlers || r.hasGoogleAi || r.hasBingAi || r.hasReferrals || r.hasHygiene);
+      card.classList.toggle('hidden', !anyAiData);
+      if (!anyAiData) return;
+
+      const showCrawlers = rows.some((r) => r.hasCrawlers);
+      const showGoogle = rows.some((r) => r.hasGoogleAi);
+      const showBing = rows.some((r) => r.hasBingAi);
+      const showReferrals = rows.some((r) => r.hasReferrals);
+      const showHygiene = rows.some((r) => r.hasHygiene);
+
+      document.getElementById('th-ai-crawlers').classList.toggle('hidden', !showCrawlers);
+      document.getElementById('th-ai-google').classList.toggle('hidden', !showGoogle);
+      document.getElementById('th-ai-bing').classList.toggle('hidden', !showBing);
+      document.getElementById('th-ai-referrals').classList.toggle('hidden', !showReferrals);
+      document.getElementById('th-ai-hygiene').classList.toggle('hidden', !showHygiene);
+
+      document.querySelector('#ai-unified tbody').innerHTML = rows.map((r) => {
+        const topCrawled = (r.s.topAiCrawledPages || []).slice(0, 3).map((p) =>
+          `<div class="muted"><code>${esc(p.path)}</code> ${esc(fmtNum(p.hits))}</div>`
+        ).join('');
+        const crawlerCell = r.hasCrawlers
+          ? `<div><strong>${esc(fmtNum(r.s.aiSearchBotHits7d))}</strong> <span class="muted">${esc(t.aiSearchBotsLabel)}</span>${r.s.aiTrainingBotHits7d !== null && r.s.aiTrainingBotHits7d !== undefined ? ` · ${esc(fmtNum(r.s.aiTrainingBotHits7d))} <span class="muted">${esc(t.aiTrainBotsLabel)}</span>` : ''}</div>${topCrawled}`
+          : '<span class="muted">N/A</span>';
+
+        const googleCell = r.gen
+          ? `<div><strong>${esc(fmtNum(r.gen.totals?.impressions))}</strong> imp / <strong>${esc(fmtNum(r.gen.totals?.clicks))}</strong> clk</div><div class="muted">${pct(r.gen.aiImpressionShare)} share · CTR ${pct(r.gen.totals?.ctr)}</div>`
+          : '<span class="muted">N/A</span>';
+
+        const bingCell = r.bingAi
+          ? `<div><strong>${esc(fmtNum(r.bingAi.totals?.citations))}</strong>${r.bingAi.citationDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}</div><div class="muted">7d: ${esc(fmtNum(r.bingAi.citations7d))} ${r.bingAi.citationsDeltaPct7d !== null ? fmtPctChange(r.bingAi.citationsDeltaPct7d) : ''}</div>`
+          : '<span class="muted">N/A</span>';
+
+        const refParts = [];
+        if (r.ga4AiCh) {
+          const srcTxt = r.ga4AiSources.map((x) => `${esc(x.source)} ${esc(fmtNum(x.sessions))}`).join(', ');
+          refParts.push(`<div><span class="pill pill-ok">${esc(t.ga4AiLabel)}</span> <strong>${esc(fmtNum(r.ga4AiCh.sessions))}</strong> sess · CVR <strong>${pct(r.ga4AiCh.conversionRate)}</strong></div>${srcTxt ? `<div class="muted">${srcTxt}</div>` : ''}`);
+        }
+        if (r.clSite && (r.clSite.ai_visitors > 0 || (r.clSite.ai_sources || []).length > 0)) {
+          const clSrc = (r.clSite.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
+          const clPages = (r.clSite.ai_landing_pages || []).slice(0, 2).map((p) => `<code>${esc(p.path)}</code> ${esc(p.visitors)}`).join(' · ');
+          refParts.push(`<div><span class="pill pill-info">${esc(t.cookielessAiLabel)}</span> <strong>${esc(fmtNum(r.clSite.ai_visitors))}</strong> UV${clSrc ? ` <span class="muted">(${clSrc})</span>` : ''}</div>${clPages ? `<div class="muted">${clPages}</div>` : ''}`);
+        }
+        const refCell = refParts.length > 0 ? refParts.join('') : '<span class="muted">N/A</span>';
+
+        const hygCell = r.hyg
+          ? `<div><span class="pill ${r.hyg.score === r.hyg.maxScore ? 'pill-ok' : (r.hyg.score <= 2 ? 'pill-warn' : 'pill-core')}">${esc(r.hyg.score)}/${esc(r.hyg.maxScore)}</span></div><div class="muted">${r.hyg.checks.aiBotsAllowed ? esc(t.allAllowed) : `<span class="alert">${esc(t.blocked + (r.hyg.checks.blockedAiBots || []).join(', '))}</span>`}</div>`
+          : '<span class="muted">N/A</span>';
+
+        return `<tr>
+          <td><code>${esc(r.s.domain)}</code></td>
+          <td${showCrawlers ? '' : ' class="hidden"'}>${crawlerCell}</td>
+          <td${showGoogle ? '' : ' class="hidden"'}>${googleCell}</td>
+          <td${showBing ? '' : ' class="hidden"'}>${bingCell}</td>
+          <td${showReferrals ? '' : ' class="hidden"'}>${refCell}</td>
+          <td${showHygiene ? '' : ' class="hidden"'}>${hygCell}</td>
+        </tr>`;
+      }).join('');
     }
 
     function render() {
@@ -1062,28 +1603,43 @@
       const historyF = bySite(history);
       const bingAiF = bySite(bingAi);
 
-      renderKpis(ovF, ga4F);
+      renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl);
+      renderKpis(ovF, ga4F, gscDaily);
       renderGscChart(gscDaily);
       renderPriorityActions(issuesF);
 
-      // Cockpit
-      const bizList = Array.isArray(biz) ? biz : [];
+      const selectedSiteIds = new Set(ovF.map((s) => s.siteId));
+
+      // Cockpit（接入全局站点筛选）
+      const bizAll = Array.isArray(biz) ? biz : [];
+      const bizList = selectedDomain === 'all'
+        ? bizAll
+        : bizAll.filter((b) =>
+          String(b?.domain || '').toLowerCase() === selectedDomain
+          || selectedSiteIds.has(b?.siteId)
+          || selectedSiteIds.has(b?.site)
+          || String(b?.site || '').toLowerCase() === selectedDomain
+        );
       document.getElementById('cockpit-card').classList.toggle('hidden', bizList.length === 0);
       if (bizList.length > 0) {
         document.querySelector('#cockpit tbody').innerHTML = bizList.map((b) => {
           const admin = safeUrl(b.admin_url);
-          return `<tr><td><code>${esc(b.site)}</code></td><td>${esc(formatSiteType(b.type))}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">${t.openAdmin}</a>` : '—'}</td></tr>`;
+          return `<tr><td><code>${esc(b.domain || b.site)}</code></td><td>${esc(formatSiteType(b.type))}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">${t.openAdmin}</a>` : '—'}</td></tr>`;
         }).join('');
       }
 
-      // Sites Overview：自动隐藏全员未配置的可选数据源列
-      const hasGa4Col = ovF.some((s) => s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined);
-      const hasBingCol = ovF.some((s) => s.bingInIndex !== null && s.bingInIndex !== undefined);
+      // Sites Overview：自动隐藏全员未配置的可选数据源列（但保留同索引 hidden 单元格以保证表头排序 cellIndex 对齐）
+      const hasDelta7Col = ovF.some((s) => s.gscClicksDeltaPct7d !== null && s.gscClicksDeltaPct7d !== undefined);
+      const hasDelta28Col = ovF.some((s) => s.gscClicksDeltaPct28d !== null && s.gscClicksDeltaPct28d !== undefined);
+      const hasGa4Col = ovF.some((s) => (s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined) || isErrStr(s.ga4Status));
+      const hasBingCol = ovF.some((s) => (s.bingInIndex !== null && s.bingInIndex !== undefined) || isErrStr(s.bingStatus));
       const hasBingAiCol = ovF.some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
       const hasHygieneCol = ovF.some((s) => s.geoHygieneScore !== null && s.geoHygieneScore !== undefined);
-      const hasBotsCol = ovF.some((s) => s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined);
+      const hasBotsCol = ovF.some((s) => (s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined) || isErrStr(s.cfBotsStatus));
       const hasClarityCol = ovF.some((s) => s.clarityStatus && s.clarityStatus !== 'not_configured');
 
+      document.getElementById('th-delta7').classList.toggle('hidden', !hasDelta7Col);
+      document.getElementById('th-delta28').classList.toggle('hidden', !hasDelta28Col);
       document.getElementById('th-ga4').classList.toggle('hidden', !hasGa4Col);
       document.getElementById('th-bing').classList.toggle('hidden', !hasBingCol);
       document.getElementById('th-bingai').classList.toggle('hidden', !hasBingAiCol);
@@ -1091,42 +1647,66 @@
       document.getElementById('th-bots').classList.toggle('hidden', !hasBotsCol);
       document.getElementById('th-clarity').classList.toggle('hidden', !hasClarityCol);
 
-      const visibleCols = 9 + [hasGa4Col, hasBingCol, hasBingAiCol, hasHygieneCol, hasBotsCol, hasClarityCol].filter(Boolean).length;
+      const visibleCols = 9 + [hasDelta7Col, hasDelta28Col, hasGa4Col, hasBingCol, hasBingAiCol, hasHygieneCol, hasBotsCol, hasClarityCol].filter(Boolean).length;
       document.querySelector('#overview tbody').innerHTML = ovF.map((s) => {
-        const gscCell = `${esc(fmtNum(s.gscClicks90d ?? 0))} / <span class="muted">${esc(fmtNum(s.gscImpressions90d ?? 0))}</span>`;
+        const gscErr = s.gscDataSource === 'error' || (isErrStr(s.gscStatus) && s.gscClicks90d === null);
+        const gscStale = s.gscDataSource === 'stale_cache';
+        const gscCell = gscErr
+          ? `<span class="pill pill-warn" title="${esc(s.gscError || s.gscStatus)}">${esc(t.errorTag)}</span>`
+          : (s.gscClicks90d === null || s.gscClicks90d === undefined
+            ? '<span class="muted">N/A</span>'
+            : `${esc(fmtNum(s.gscClicks90d))} / <span class="muted">${esc(fmtNum(s.gscImpressions90d ?? 0))}</span>${gscStale ? ` <span class="pill pill-core" title="${esc(s.gscError || '')}">${esc(t.staleCacheTag)}</span>` : ''}${s.trafficDropAlert?.detected ? ' <span class="pill pill-warn">DROP</span>' : ''}`);
         const genCell = s.genAiImpressions90d !== null && s.genAiImpressions90d !== undefined
           ? `${esc(fmtNum(s.genAiImpressions90d))} / ${esc(fmtNum(s.genAiClicks90d))}`
           : '<span class="muted">N/A</span>';
-        const ga4Cell = s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined
-          ? `${esc(fmtNum(s.ga4Sessions7d))} / ${esc(fmtNum(s.ga4KeyEvents7d ?? 0))}`
-          : '<span class="muted">N/A</span>';
-        const bingCell = s.bingInIndex !== null && s.bingInIndex !== undefined
-          ? `${esc(fmtNum(s.bingInIndex))}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
-          : '<span class="muted">N/A</span>';
+        const ga4Cell = isErrStr(s.ga4Status)
+          ? `<span class="pill pill-warn" title="${esc(s.ga4Status)}">${esc(t.errorTag)}</span>`
+          : (s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined
+            ? `${esc(fmtNum(s.ga4Sessions7d))} / ${esc(fmtNum(s.ga4KeyEvents7d ?? 0))}`
+            : '<span class="muted">N/A</span>');
+        const bingCell = isErrStr(s.bingStatus)
+          ? `<span class="pill pill-warn" title="${esc(s.bingStatus)}">${esc(t.errorTag)}</span>`
+          : (s.bingInIndex !== null && s.bingInIndex !== undefined
+            ? `${esc(fmtNum(s.bingInIndex))}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
+            : '<span class="muted">N/A</span>');
         const bingAiCell = s.bingAiCitations !== null && s.bingAiCitations !== undefined
           ? `${esc(fmtNum(s.bingAiCitations))}${s.bingAiDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}`
           : `<span class="muted">${s.bingAiStatus && s.bingAiStatus !== 'no_export' ? esc(s.bingAiStatus) : 'N/A'}</span>`;
+        const botsCell = isErrStr(s.cfBotsStatus)
+          ? `<span class="pill pill-warn" title="${esc(s.cfBotsStatus)}">${esc(t.errorTag)}</span>`
+          : (s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined
+            ? `${esc(fmtNum(s.aiSearchBotHits7d))}${s.errors4xx5xx7d > 0 ? ` <span class="pill pill-warn" title="7d 4xx/5xx">${esc(fmtNum(s.errors4xx5xx7d))} err</span>` : ''}`
+            : '<span class="muted">N/A</span>');
         const clarityCell = s.clarityFrictionPagesCount !== null && s.clarityFrictionPagesCount !== undefined
           ? (s.clarityFrictionPagesCount > 0 ? `<span class="pill pill-warn">${esc(t.frictionCount.replace('{n}', s.clarityFrictionPagesCount))}</span>` : `<span class="pill pill-ok">${esc(t.frictionZero)}</span>`)
           : `<span class="muted">${esc(s.clarityStatus === 'not_configured' ? t.notConfigured : (s.clarityStatus || 'N/A'))}</span>`;
         return `<tr>
-          <td><code>${esc(s.domain)}</code></td>
+          <th scope="row" data-value="${esc(s.domain)}"><code>${esc(s.domain)}</code></th>
           <td><span class="pill">${esc(formatSiteType(s.siteType))}</span></td>
-          <td>${gscCell}</td>
-          <td>${na(s.avgPosition)}</td>
-          <td>${esc(s.edge7to20ZeroClickCount ?? 0)}</td>
-          <td>${esc(s.strikingDistanceCount ?? 0)}</td>
-          <td>${esc(s.lowCtrCount ?? 0)}</td>
-          <td>${esc(s.decayCount ?? 0)}</td>
-          <td>${genCell}</td>
-          ${hasGa4Col ? `<td>${ga4Cell}</td>` : ''}
-          ${hasBingCol ? `<td>${bingCell}</td>` : ''}
-          ${hasBingAiCol ? `<td>${bingAiCell}</td>` : ''}
-          ${hasHygieneCol ? `<td>${na(s.geoHygieneScore)}</td>` : ''}
-          ${hasBotsCol ? `<td>${na(s.aiSearchBotHits7d)}</td>` : ''}
-          ${hasClarityCol ? `<td>${clarityCell}</td>` : ''}
+          <td data-value="${typeof s.gscClicks90d === 'number' ? s.gscClicks90d : ''}">${gscCell}</td>
+          <td${hasDelta7Col ? '' : ' class="hidden"'} data-value="${typeof s.gscClicksDeltaPct7d === 'number' ? s.gscClicksDeltaPct7d : ''}">${fmtPctChange(s.gscClicksDeltaPct7d)}</td>
+          <td${hasDelta28Col ? '' : ' class="hidden"'} data-value="${typeof s.gscClicksDeltaPct28d === 'number' ? s.gscClicksDeltaPct28d : ''}">${fmtPctChange(s.gscClicksDeltaPct28d)}</td>
+          <td data-value="${typeof s.avgPosition === 'number' ? s.avgPosition : ''}">${na(s.avgPosition)}</td>
+          <td data-value="${s.edge7to20ZeroClickCount ?? 0}">${esc(s.edge7to20ZeroClickCount ?? 0)}</td>
+          <td data-value="${s.strikingDistanceCount ?? 0}">${esc(s.strikingDistanceCount ?? 0)}</td>
+          <td data-value="${s.lowCtrCount ?? 0}">${esc(s.lowCtrCount ?? 0)}</td>
+          <td data-value="${s.decayCount ?? 0}">${esc(s.decayCount ?? 0)}</td>
+          <td data-value="${typeof s.genAiImpressions90d === 'number' ? s.genAiImpressions90d : ''}">${genCell}</td>
+          <td${hasGa4Col ? '' : ' class="hidden"'} data-value="${typeof s.ga4Sessions7d === 'number' ? s.ga4Sessions7d : ''}">${ga4Cell}</td>
+          <td${hasBingCol ? '' : ' class="hidden"'} data-value="${typeof s.bingInIndex === 'number' ? s.bingInIndex : ''}">${bingCell}</td>
+          <td${hasBingAiCol ? '' : ' class="hidden"'}>${bingAiCell}</td>
+          <td${hasHygieneCol ? '' : ' class="hidden"'}>${na(s.geoHygieneScore)}</td>
+          <td${hasBotsCol ? '' : ' class="hidden"'} data-value="${typeof s.aiSearchBotHits7d === 'number' ? s.aiSearchBotHits7d : ''}">${botsCell}</td>
+          <td${hasClarityCol ? '' : ' class="hidden"'}>${clarityCell}</td>
         </tr>`;
       }).join('') || `<tr><td colspan="${visibleCols}">${t.emptyOverview}</td></tr>`;
+
+      if (overviewSortState.colIndex !== null && overviewSortState.direction) {
+        applyOverviewSort(overviewSortState.colIndex, overviewSortState.direction, { announce: false });
+      }
+
+      renderDecayCard(issuesF);
+      renderAiUnifiedCard({ ovF, ga4F, genAiF, bingAiF, cl, hygieneF });
 
       const hiddenOptional = [];
       if (!hasBingCol) hiddenOptional.push(t.thBing);
@@ -1290,12 +1870,30 @@
         }
       }
 
-      // Cookieless
-      const selectedSiteIds = new Set(ovF.map((s) => s.siteId));
+      // Cookieless（含全渠道 sources、Top 来路域名与国家分布）
       if (cl && Array.isArray(cl.sites)) {
         const clSites = selectedDomain === 'all' ? cl.sites : cl.sites.filter((s) => selectedSiteIds.has(s.site_id));
         document.getElementById('cookieless-card').classList.toggle('hidden', clSites.length === 0 && selectedDomain !== 'all');
         document.querySelector('#cookieless tbody').innerHTML = clSites.map((s) => {
+          // 按渠道聚合 sources（把多条 ai:* 合并展示，同时在 AI 列展示分助手明细）
+          const chMap = new Map();
+          for (const row of (s.sources || [])) {
+            const info = formatCookielessChannel(row.source);
+            const cur = chMap.get(info.key) || { key: info.key, label: info.label, visitors: 0 };
+            cur.visitors += Number(row.visitors || 0);
+            chMap.set(info.key, cur);
+          }
+          const channelsHtml = [...chMap.values()]
+            .sort((a, b) => b.visitors - a.visitors)
+            .slice(0, 6)
+            .map((c) => `<div>${formatChannelBadge(c.key)} <strong>${esc(fmtNum(c.visitors))}</strong></div>`)
+            .join('');
+          const refsHtml = (s.top_referrers || []).slice(0, 5)
+            .map((r) => `<div><code>${esc(r.host)}</code> <span class="muted">${esc(fmtNum(r.visitors))}</span></div>`)
+            .join('');
+          const countriesHtml = (s.top_countries || []).slice(0, 5)
+            .map((c) => `<span class="pill">${esc(c.country)} ${esc(fmtNum(c.visitors))}</span>`)
+            .join(' ');
           const ai = (s.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
           const aiPages = (s.ai_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const alerts = (s.fake_traffic_alerts || []).length
@@ -1305,13 +1903,16 @@
           return `<tr>
             <td><code>${esc(s.site_id)}</code></td>
             <td>${esc(fmtNum(s.pv))} / ${esc(fmtNum(s.uv))}</td>
+            <td>${channelsHtml || '<span class="muted">—</span>'}</td>
+            <td>${refsHtml || '<span class="muted">—</span>'}</td>
+            <td>${countriesHtml || '<span class="muted">—</span>'}</td>
             <td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td>
             <td>${esc(fmtNum(s.ai_visitors))}${ai ? `<div class="muted">${ai}</div>` : ''}</td>
             <td>${aiPages || '—'}</td>
             <td>${alerts}</td>
             <td>${pages || '—'}</td>
           </tr>`;
-        }).join('') || `<tr><td colspan="7">${t.emptyVisits}</td></tr>`;
+        }).join('') || `<tr><td colspan="10">${t.emptyVisits}</td></tr>`;
         const convSites = clSites.filter((s) => (s.events || []).length);
         document.getElementById('conversions').classList.toggle('hidden', convSites.length === 0);
         document.querySelector('#conversions tbody').innerHTML = convSites.map((s) => {
@@ -1322,7 +1923,7 @@
         }).join('');
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
-        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;
+        document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="10" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;
       } else {
         document.getElementById('cookieless-card').classList.add('hidden');
       }
@@ -1407,6 +2008,8 @@
         render();
       });
     });
+
+    initOverviewSort();
 
     async function load() {
       applyStaticI18n();

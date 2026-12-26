@@ -88,6 +88,15 @@ test('dashboard：提供显式的 English / 中文 双按钮、GSC 趋势图、�
   assert.match(html, /id="gsc-chart-card"/);
   assert.match(html, /id="site-bar"/);
   assert.match(html, /id="actions-card"/);
+  assert.match(html, /id="status-banner"/);
+  assert.match(html, /id="snapshot-meta"/);
+  assert.match(html, /id="decay-card"/);
+  assert.match(html, /id="ai-unified-card"/);
+  assert.match(html, /id="overview-sort-status"/);
+  assert.match(html, /command="--sort"/);
+  assert.match(html, /thChannels/);
+  assert.match(html, /thReferrers/);
+  assert.match(html, /thCountries/);
   assert.match(html, /gsc-daily\.json/);
   assert.match(html, /直接访问/);
 });

@@ -59,6 +59,12 @@ test('GET /api/stats：返回事件汇总，转化路径取同一天同一访客
       bind: (...args) => ({
         all: async () => {
           if (/FROM page_events WHERE day >= \?1 GROUP BY site_id`/.test(q) || /COUNT\(\*\) AS pv/.test(q)) return { results: [{ site_id: 'a', pv: 10, uv: 4, datacenter_pv: 0, ai_visitors: 1 }] };
+          if (/GROUP BY site_id, source ORDER BY visitors DESC/.test(q) && !/is_ai_source = 1/.test(q)) {
+            return { results: [{ site_id: 'a', source: 'search', visitors: 2, views: 5 }, { site_id: 'a', source: 'ai:chatgpt', visitors: 1, views: 3 }, { site_id: 'a', source: 'direct', visitors: 1, views: 2 }] };
+          }
+          if (/GROUP BY site_id, referrer_host ORDER BY visitors DESC/.test(q)) {
+            return { results: [{ site_id: 'a', host: 'google.com', visitors: 2, views: 5 }, { site_id: 'a', host: 'chatgpt.com', visitors: 1, views: 3 }] };
+          }
           if (/GROUP BY site_id, event_name/.test(q)) return { results: [{ site_id: 'a', event_name: 'form_submit', n: 3, visitors: 2 }] };
           if (/FROM custom_events/.test(q)) return { results: [{ site_id: 'a', day: '2026-12-22', visitor_hash: 'h1', event_name: 'form_submit', country: 'DE', created_at: 1766400000 }] };
           return { results: [] };
@@ -77,6 +83,15 @@ test('GET /api/stats：返回事件汇总，转化路径取同一天同一访客
   );
   assert.equal(res.status, 200);
   const site = (await res.json()).sites[0];
+  assert.deepEqual(site.sources, [
+    { source: 'search', visitors: 2, views: 5 },
+    { source: 'ai:chatgpt', visitors: 1, views: 3 },
+    { source: 'direct', visitors: 1, views: 2 },
+  ]);
+  assert.deepEqual(site.top_referrers, [
+    { host: 'google.com', visitors: 2, views: 5 },
+    { host: 'chatgpt.com', visitors: 1, views: 3 },
+  ]);
   assert.deepEqual(site.events, [{ name: 'form_submit', count: 3, visitors: 2 }]);
   assert.equal(site.conversion_paths.length, 1);
   assert.deepEqual(site.conversion_paths[0], {

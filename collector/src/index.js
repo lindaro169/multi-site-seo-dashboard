@@ -140,13 +140,17 @@ async function stats(request, env, url) {
   const db = env.DB;
   const q = (sql) => db.prepare(sql).bind(since).all().then((r) => r.results || []);
 
-  const [totals, aiSources, landings, aiLandings, countries, fingerprints, legal, referrers, dcNetworks, eventTotals, recentEvents] = await Promise.all([
+  const [totals, allSources, aiSources, topReferrers, landings, aiLandings, countries, fingerprints, legal, referrers, dcNetworks, eventTotals, recentEvents] = await Promise.all([
     q(`SELECT site_id, COUNT(*) AS pv, COUNT(DISTINCT day || visitor_hash) AS uv,
               SUM(is_datacenter) AS datacenter_pv,
               COUNT(DISTINCT CASE WHEN is_ai_source = 1 THEN day || visitor_hash END) AS ai_visitors
        FROM page_events WHERE day >= ?1 GROUP BY site_id`),
+    q(`SELECT site_id, source, COUNT(DISTINCT day || visitor_hash) AS visitors, COUNT(*) AS views
+       FROM page_events WHERE day >= ?1 GROUP BY site_id, source ORDER BY visitors DESC`),
     q(`SELECT site_id, source, COUNT(DISTINCT day || visitor_hash) AS visitors
        FROM page_events WHERE day >= ?1 AND is_ai_source = 1 GROUP BY site_id, source ORDER BY visitors DESC`),
+    q(`SELECT site_id, referrer_host AS host, COUNT(DISTINCT day || visitor_hash) AS visitors, COUNT(*) AS views
+       FROM page_events WHERE day >= ?1 AND referrer_host != '' GROUP BY site_id, referrer_host ORDER BY visitors DESC`),
     // 着陆页：每个访客每天的第一条访问
     q(`SELECT e.site_id, e.path, COUNT(*) AS visitors FROM page_events e
        JOIN (SELECT site_id, day, visitor_hash, MIN(id) AS first_id FROM page_events WHERE day >= ?1
@@ -209,6 +213,8 @@ async function stats(request, env, url) {
       pv: t.pv,
       uv: t.uv,
       datacenter_share: t.pv ? Math.round(((t.datacenter_pv || 0) / t.pv) * 1000) / 1000 : 0,
+      sources: top(allSources, t.site_id, 15, (r) => ({ source: r.source, visitors: r.visitors, views: r.views })),
+      top_referrers: top(topReferrers, t.site_id, 10, (r) => ({ host: r.host, visitors: r.visitors, views: r.views })),
       ai_visitors: t.ai_visitors,
       ai_sources: top(aiSources, t.site_id, 10, (r) => ({ source: r.source.replace(/^ai:/, ''), visitors: r.visitors })),
       ai_landing_pages: top(aiLandings, t.site_id, 10, (r) => ({ path: r.path, visitors: r.visitors })),

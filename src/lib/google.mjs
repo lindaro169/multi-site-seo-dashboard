@@ -252,20 +252,21 @@ export function classifyGa4Channel(source = '', channelGroup = '') {
 
 const round3 = (n) => Number(Number(n || 0).toFixed(3));
 const round4 = (n) => Number(Number(n || 0).toFixed(4));
+const clampRate = (n) => round4(Math.max(0, Math.min(1, Number(n || 0))));
 
-/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 + 渠道转化率（SEO vs AI vs Social vs Direct） */
+/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 + 渠道转化率（使用官方 sessionKeyEventRate，避免单会话多事件算出 >100%） */
 export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}:runReport`;
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   const dateRanges = [{ startDate: '7daysAgo', endDate: 'yesterday' }];
-  const metricNames = ['sessions', 'activeUsers', 'engagementRate', 'keyEvents'];
+  const metricNames = ['sessions', 'activeUsers', 'engagementRate', 'keyEvents', 'sessionKeyEventRate'];
   const [totals, landing, channelRows] = await Promise.all([
     fetchJson(url, { method: 'POST', headers, body: JSON.stringify({ dateRanges, metrics: metricNames.map((name) => ({ name })) }) }, { fetchImpl }),
     fetchJson(url, {
       method: 'POST', headers,
       body: JSON.stringify({
         dateRanges, dimensions: [{ name: 'landingPage' }],
-        metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }],
+        metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }],
         orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 10,
       }),
     }, { fetchImpl }),
@@ -274,7 +275,7 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
       body: JSON.stringify({
         dateRanges,
         dimensions: [{ name: 'sessionSource' }, { name: 'sessionDefaultChannelGroup' }],
-        metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }],
+        metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }],
         orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 50,
       }),
     }, { fetchImpl }),
@@ -282,8 +283,15 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
 
   const t = totals.rows?.[0]?.metricValues || [];
   const num = (v) => Number(v?.value || 0);
+  const hasVal = (v) => v?.value !== undefined && v?.value !== null && v?.value !== '';
+  const resolveCvr = (rateCell, sessions, keyEvents) => (
+    hasVal(rateCell)
+      ? clampRate(num(rateCell))
+      : (sessions > 0 ? clampRate(keyEvents / sessions) : 0)
+  );
   const sessions7d = num(t[0]);
   const keyEvents7d = num(t[3]);
+  const conversionRate7d = resolveCvr(t[4], sessions7d, keyEvents7d);
 
   const byChannel = new Map();
   const sourceBreakdown = [];
@@ -293,6 +301,7 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
     const sessions = num(r.metricValues?.[0]);
     const eng = num(r.metricValues?.[1]);
     const keyEvents = num(r.metricValues?.[2]);
+    const cvr = resolveCvr(r.metricValues?.[3], sessions, keyEvents);
     const channel = classifyGa4Channel(source, group);
     sourceBreakdown.push({
       source,
@@ -300,11 +309,12 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
       sessions,
       engagementRate: round3(eng),
       keyEvents,
-      conversionRate: sessions > 0 ? round4(keyEvents / sessions) : 0,
+      conversionRate: cvr,
     });
-    const acc = byChannel.get(channel) || { channel, sessions: 0, engagedWeighted: 0, keyEvents: 0 };
+    const acc = byChannel.get(channel) || { channel, sessions: 0, engagedWeighted: 0, cvrWeighted: 0, keyEvents: 0 };
     acc.sessions += sessions;
     acc.engagedWeighted += eng * sessions;
+    acc.cvrWeighted += cvr * sessions;
     acc.keyEvents += keyEvents;
     byChannel.set(channel, acc);
   }
@@ -315,7 +325,7 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
       sessions: c.sessions,
       engagementRate: c.sessions > 0 ? round3(c.engagedWeighted / c.sessions) : 0,
       keyEvents: c.keyEvents,
-      conversionRate: c.sessions > 0 ? round4(c.keyEvents / c.sessions) : 0,
+      conversionRate: c.sessions > 0 ? clampRate(c.cvrWeighted / c.sessions) : 0,
     }))
     .sort((a, b) => b.sessions - a.sessions);
 
@@ -324,7 +334,7 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
     activeUsers7d: num(t[1]),
     engagementRate7d: round3(num(t[2])),
     keyEvents7d,
-    conversionRate7d: sessions7d > 0 ? round4(keyEvents7d / sessions7d) : 0,
+    conversionRate7d,
     topLandingPages: (landing.rows || []).map((r) => {
       const sessions = num(r.metricValues?.[0]);
       const keyEvents = num(r.metricValues?.[2]);
@@ -333,7 +343,7 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
         sessions,
         engagementRate: round3(num(r.metricValues?.[1])),
         keyEvents,
-        conversionRate: sessions > 0 ? round4(keyEvents / sessions) : 0,
+        conversionRate: resolveCvr(r.metricValues?.[3], sessions, keyEvents),
       };
     }),
     channels,
