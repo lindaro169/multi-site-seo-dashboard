@@ -5,262 +5,469 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Local Multi-Site SEO & GEO Workbench</title>
   <style>
-    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: #FAFAFA; color: #18181B; }
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px; }
-    h1 { font-size: 20px; margin: 0 0 6px; }
-    .sub { color: #71717A; font-size: 13px; margin-bottom: 24px; }
-    .card { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 10px; padding: 16px; margin-bottom: 18px; overflow-x: auto; }
-    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-    .card-note { color: #71717A; font-size: 12px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #E4E4E7; vertical-align: top; }
-    th { color: #71717A; font-weight: 600; font-size: 12px; white-space: nowrap; }
-    code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: #F4F4F5; padding: 2px 6px; border-radius: 4px; }
-    .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #F4F4F5; color: #3F3F46; white-space: nowrap; }
+    :root {
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --border: #E4E4E7;
+      --border-soft: #F4F4F5;
+      --text: #18181B;
+      --muted: #71717A;
+      --blue: #2563EB;
+      --purple: #7C3AED;
+      --green: #059669;
+      --amber: #D97706;
+      --red: #B91C1C;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px 48px; }
+    h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+    .lang-switch { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
+    .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .lang-btn:hover { background: var(--border-soft); color: var(--text); }
+    .lang-btn[aria-pressed="true"] { background: var(--text); color: #FFFFFF; }
+    .lang-btn:focus-visible, .filter-pill:focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    /* Site switcher */
+    .site-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+    .site-bar-label { font-size: 12px; color: var(--muted); margin-right: 4px; font-weight: 500; }
+    .filter-pill { background: var(--surface); border: 1px solid var(--border); color: #3F3F46; border-radius: 999px; padding: 5px 12px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .filter-pill:hover { background: var(--border-soft); border-color: #A1A1AA; }
+    .filter-pill[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #FFFFFF; }
+
+    /* KPI grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Cards & tables */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .card-title-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .card-note { color: var(--muted); font-size: 12px; }
+    .card-foot { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; max-inline-size: 100%; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    thead th { position: sticky; inset-block-start: 0; background: var(--surface); color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; z-index: 1; }
+    code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: var(--border-soft); padding: 2px 6px; border-radius: 4px; }
+    .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--border-soft); color: #3F3F46; white-space: nowrap; }
     .pill-core { background: #FEF3C7; color: #92400E; }
     .pill-ok { background: #DCFCE7; color: #166534; }
     .pill-warn { background: #FEE2E2; color: #991B1B; }
-    .alert { color: #B91C1C; font-weight: 600; }
+    .pill-info { background: #DBEAFE; color: #1E40AF; }
+    .pill-hint { cursor: help; border-bottom: 1px dotted #A1A1AA; }
+    .alert { color: var(--red); font-weight: 600; }
     .ok { color: #15803D; font-weight: 500; }
-    .muted { color: #71717A; font-size: 12px; }
-    .hidden { display: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-    .topbar .sub { margin-bottom: 0; }
-    .lang-switch { display: inline-flex; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
-    .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-    .lang-btn:hover { background: #F4F4F5; color: #18181B; }
-    .lang-btn[aria-pressed="true"] { background: #18181B; color: #FFFFFF; }
-    .lang-btn:focus-visible { outline: 2px solid #18181B; outline-offset: 2px; }
-    .sub-table { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #E4E4E7; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    .sub-table { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
     .sub-title { font-size: 12px; font-weight: 600; color: #52525B; margin-bottom: 6px; }
-    tbody.site-group tr td { border-bottom: 1px solid #F4F4F5; }
-    tbody.site-group tr:last-child td { border-bottom: 1px solid #E4E4E7; }
-    tbody.site-group + tbody.site-group tr:first-child td { border-top: 2px solid #E4E4E7; padding-top: 12px; }
-    .site-meta { color: #71717A; font-size: 11px; margin-top: 3px; white-space: nowrap; }
+    tbody.site-group tr td { border-bottom: 1px solid var(--border-soft); }
+    tbody.site-group tr:last-child td { border-bottom: 1px solid var(--border); }
+    tbody.site-group + tbody.site-group tr:first-child td { border-top: 2px solid var(--border); padding-top: 12px; }
+    .site-meta { color: var(--muted); font-size: 11px; margin-top: 3px; white-space: nowrap; }
+
+    /* GSC Performance SVG chart */
+    .chart-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .seg-group { display: inline-flex; background: var(--border-soft); border-radius: 7px; padding: 2px; gap: 2px; }
+    .seg-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 4px 9px; min-block-size: 26px; font-size: 12px; font-weight: 500; cursor: pointer; }
+    .seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .metric-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .metric-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; min-block-size: 30px; font-size: 12px; color: #52525B; cursor: pointer; }
+    .metric-chip[aria-pressed="true"] { border-color: var(--chip-color, var(--text)); color: var(--text); background: #FAFAFA; font-weight: 600; }
+    .metric-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--chip-color, var(--text)); opacity: 0.35; }
+    .metric-chip[aria-pressed="true"] .metric-dot { opacity: 1; }
+    .chart-box { position: relative; width: 100%; }
+    .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .chart-tooltip { position: absolute; pointer-events: none; background: rgba(24, 24, 27, 0.95); color: #FAFAFA; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; min-width: 170px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); z-index: 5; }
+    .chart-tooltip .tt-date { font-weight: 600; margin-bottom: 4px; color: #FFFFFF; }
+    .chart-tooltip .tt-row { display: flex; justify-content: space-between; gap: 12px; }
+    .chart-tooltip .tt-note { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.16); color: #FDE68A; font-size: 11px; }
+    .chart-empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 13px; background: #FAFAFA; border-radius: 8px; border: 1px dashed var(--border); }
+
+    /* Top 5 priority actions */
+    .actions-list { display: flex; flex-direction: column; gap: 8px; }
+    .action-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #FAFAFA; flex-wrap: wrap; }
+    .action-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+    .action-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+    .action-detail { font-size: 12px; color: #52525B; word-break: break-word; }
+    .copy-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 10px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .copy-btn:hover { background: var(--border-soft); border-color: #A1A1AA; }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 640px) {
-      .wrap { padding: 16px 12px; }
+      .wrap { padding: 14px 12px 36px; }
       th, td { padding: 8px 6px; font-size: 12px; }
+      .kpi-val { font-size: 19px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
+    <header class="topbar">
       <div>
         <h1 data-i18n="title">Local Multi-Site SEO & GEO Workbench</h1>
-        <div class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></div>
+        <p class="sub" id="subtitle">Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code></p>
       </div>
       <div class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">English</button>
         <button type="button" class="lang-btn" data-lang="zh" lang="zh-CN" aria-pressed="false">中文</button>
       </div>
-    </div>
+    </header>
 
-    <div id="cockpit-card" class="card hidden">
-      <div class="card-head"><strong data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong></div>
-      <table id="cockpit"><thead><tr><th data-i18n="thSite">Site</th><th data-i18n="thType">Type</th><th data-i18n="thRevenue">Today Revenue</th><th data-i18n="thCost">Upstream Cost</th><th data-i18n="thOrders">Orders/Leads</th><th data-i18n="thFailed">Failed 24h</th><th data-i18n="thAdmin">Admin</th></tr></thead><tbody></tbody></table>
-    </div>
+    <nav id="site-bar" class="site-bar hidden" aria-label="Filter by site"></nav>
 
-    <div class="card">
-      <div class="card-head"><strong data-i18n="overviewTitle">Sites Overview</strong></div>
-      <table id="overview"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thType">Type</th>
-        <th data-i18n="thAvgPos">Avg Pos</th>
-        <th data-i18n="thEdge0">7–20 0-Click</th>
-        <th data-i18n="thSeeds">8–20 Seeds</th>
-        <th data-i18n="thLowCtr">Low CTR</th>
-        <th data-i18n="thDecay">90d Decay</th>
-        <th data-i18n="thGenAi">GSC AI (90d)</th>
-        <th data-i18n="thBing">Bing Index</th>
-        <th id="th-bingai" class="hidden" data-i18n="thBingAi">Bing AI Citations</th>
-        <th data-i18n="thHygiene">GEO Hygiene</th>
-        <th data-i18n="thBots">7d AI Bots</th>
-        <th data-i18n="thClarity">Clarity UX</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+    <main>
+      <section class="kpi-grid" aria-label="Key metrics">
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpiClicks">GSC Clicks (90d)</div>
+          <div class="kpi-val" id="kpi-clicks">—</div>
+          <div class="kpi-sub" id="kpi-impressions">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpiPos">GSC Avg Position</div>
+          <div class="kpi-val" id="kpi-pos">—</div>
+          <div class="kpi-sub" id="kpi-genai">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpiGa4">GA4 Sessions (7d)</div>
+          <div class="kpi-val" id="kpi-ga4">—</div>
+          <div class="kpi-sub" id="kpi-ga4-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpiIssues">Priority Opportunities</div>
+          <div class="kpi-val" id="kpi-issues">—</div>
+          <div class="kpi-sub" id="kpi-issues-sub">—</div>
+        </div>
+      </section>
 
-    <div id="edge-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="edgeTitle">High-Impression Near-Zero-Click Opportunities (Rank 7–20)</strong>
-        <span class="card-note" data-i18n="edgeNote">Pages marked Core already bring steady clicks — edit carefully</span>
-      </div>
-      <table id="edge"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thQuery">Query</th>
-        <th data-i18n="thImpressions">Impressions</th>
-        <th data-i18n="thClicks">Clicks</th>
-        <th data-i18n="thCtr">CTR</th>
-        <th data-i18n="thPos">Pos</th>
-        <th data-i18n="thPage">Page</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="gsc-chart-card" class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="gsc-chart-title" data-i18n="gscChartTitle">GSC Performance Trend</strong>
+            <span class="card-note" id="gsc-chart-range"></span>
+          </div>
+          <div class="chart-controls">
+            <div class="seg-group" role="group" aria-label="Date range">
+              <button type="button" class="seg-btn" data-range="7" aria-pressed="false">7d</button>
+              <button type="button" class="seg-btn" data-range="28" aria-pressed="false">28d</button>
+              <button type="button" class="seg-btn" data-range="90" aria-pressed="true">90d</button>
+            </div>
+          </div>
+        </div>
+        <div class="metric-chips" role="group" aria-label="Chart metrics">
+          <button type="button" class="metric-chip" data-metric="clicks" style="--chip-color: var(--blue)" aria-pressed="true">
+            <span class="metric-dot"></span><span data-i18n="metricClicks">Clicks</span><span id="chip-clicks" class="muted"></span>
+          </button>
+          <button type="button" class="metric-chip" data-metric="impressions" style="--chip-color: var(--purple)" aria-pressed="true">
+            <span class="metric-dot"></span><span data-i18n="metricImp">Impressions</span><span id="chip-impressions" class="muted"></span>
+          </button>
+          <button type="button" class="metric-chip" data-metric="ctr" style="--chip-color: var(--green)" aria-pressed="false">
+            <span class="metric-dot"></span><span data-i18n="metricCtr">CTR</span><span id="chip-ctr" class="muted"></span>
+          </button>
+          <button type="button" class="metric-chip" data-metric="position" style="--chip-color: var(--amber)" aria-pressed="false">
+            <span class="metric-dot"></span><span data-i18n="metricPos">Avg Pos</span><span id="chip-position" class="muted"></span>
+          </button>
+        </div>
+        <div id="gsc-chart-box" class="chart-box"></div>
+      </section>
 
-    <div id="ga4-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="ga4Title">GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)</strong>
-      </div>
-      <table id="ga4-channels"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thChannel">Channel</th>
-        <th data-i18n="thSessions">Sessions</th>
-        <th data-i18n="thEngage">Engagement</th>
-        <th data-i18n="thEvents">Key Events</th>
-        <th data-i18n="thCvr">CVR</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="actions-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong data-i18n="actionsTitle">Top 5 Priority Actions</strong>
+            <span class="card-note" data-i18n="actionsNote">Highest-impact pages to fix first · click to copy agent command</span>
+          </div>
+        </div>
+        <div id="actions-list" class="actions-list"></div>
+      </section>
 
-    <div id="genai-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="genAiTitle">GSC Generative AI Performance (AI Overviews / AI Mode)</strong>
-        <span class="card-note" data-i18n="genAiNote">scope=generativeAi · page-level clicks, impressions &amp; AI share</span>
-      </div>
-      <table id="genai-sites"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thAiImp">AI Impressions</th>
-        <th data-i18n="thAiClicks">AI Clicks</th>
-        <th data-i18n="thAiCtr">AI CTR</th>
-        <th data-i18n="thAiShare">AI Imp Share</th>
-        <th data-i18n="thHighImpLowCtr">High-AI-Imp Low-CTR</th>
-        <th data-i18n="thTopAiPages">Top AI-Cited Pages</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="cockpit-card" class="card hidden">
+        <div class="card-head"><strong id="cockpit-heading" data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cockpit-heading">
+          <table id="cockpit"><thead><tr><th scope="col" data-i18n="thSite">Site</th><th scope="col" data-i18n="thType">Type</th><th scope="col" data-i18n="thRevenue">Today Revenue</th><th scope="col" data-i18n="thCost">Upstream Cost</th><th scope="col" data-i18n="thOrders">Orders/Leads</th><th scope="col" data-i18n="thFailed">Failed 24h</th><th scope="col" data-i18n="thAdmin">Admin</th></tr></thead><tbody></tbody></table>
+        </div>
+      </section>
 
-    <div id="bingai-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="bingAiTitle">Bing AI Performance (Copilot / Bing AI Answers)</strong>
-        <span class="card-note" data-i18n="bingAiNote">From manual CSV exports · citations are not clicks</span>
-      </div>
-      <table id="bingai-sites"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thCitations">Citations</th>
-        <th data-i18n="thCitations7d">7d (vs prev 7d)</th>
-        <th data-i18n="thAvgCitedPages">Avg Cited Pages/Day</th>
-        <th data-i18n="thTopGrounding">Top Grounding Queries</th>
-        <th data-i18n="thTopCitedPages">Top Cited Pages</th>
-        <th data-i18n="thIntentMix">Intent / Topic Mix</th>
-      </tr></thead><tbody></tbody></table>
-      <div id="bingai-lowshare-wrap" class="sub-table hidden">
-        <div class="sub-title" data-i18n="bingAiLowShareSub">Low Citation Share Queries (competitors get most AI citations)</div>
-        <table id="bingai-lowshare"><thead><tr>
-          <th data-i18n="thDomain">Domain</th>
-          <th data-i18n="thQuery">Query</th>
-          <th data-i18n="thCitations">Citations</th>
-          <th data-i18n="thShare">Your Share</th>
-          <th data-i18n="thIntentMix">Intent / Topic</th>
-        </tr></thead><tbody></tbody></table>
-      </div>
-    </div>
+      <section class="card">
+        <div class="card-head"><strong id="overview-heading" data-i18n="overviewTitle">Sites Overview</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="overview-heading">
+          <table id="overview"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thType">Type</th>
+            <th scope="col" data-i18n="thGsc90d">GSC 90d (Clk / Imp)</th>
+            <th scope="col" data-i18n="thAvgPos">Avg Pos</th>
+            <th scope="col" data-i18n="thEdge0">7–20 0-Click</th>
+            <th scope="col" data-i18n="thSeeds">8–20 Seeds</th>
+            <th scope="col" data-i18n="thLowCtr">Low CTR</th>
+            <th scope="col" data-i18n="thDecay">90d Decay</th>
+            <th scope="col" data-i18n="thGenAi">GSC AI (90d)</th>
+            <th scope="col" id="th-ga4" data-i18n="thGa4">GA4 7d (Sess / Ev)</th>
+            <th scope="col" id="th-bing" data-i18n="thBing">Bing Index</th>
+            <th scope="col" id="th-bingai" class="hidden" data-i18n="thBingAi">Bing AI Citations</th>
+            <th scope="col" id="th-hygiene" data-i18n="thHygiene">GEO Hygiene</th>
+            <th scope="col" id="th-bots" data-i18n="thBots">7d AI Bots</th>
+            <th scope="col" id="th-clarity" data-i18n="thClarity">Clarity UX</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div id="overview-unconfigured" class="card-foot hidden"></div>
+      </section>
 
-    <div id="extra-types-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="extraTypesTitle">GSC Extra Search Types (webMultimodal / News / Discover)</strong>
-      </div>
-      <table id="extra-types"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thType">Search Type</th>
-        <th data-i18n="thImpressions">Impressions</th>
-        <th data-i18n="thClicks">Clicks</th>
-        <th data-i18n="thCtr">CTR</th>
-        <th data-i18n="thGenAi">GenAI (Imp / Clk)</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="edge-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="edge-heading" data-i18n="edgeTitle">High-Impression Near-Zero-Click Opportunities (Rank 7–20)</strong>
+            <span class="card-note" data-i18n="edgeNote">Pages marked Core already bring steady clicks — edit carefully</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="edge-heading">
+          <table id="edge"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thQuery">Query</th>
+            <th scope="col" data-i18n="thImpressions">Impressions</th>
+            <th scope="col" data-i18n="thClicks">Clicks</th>
+            <th scope="col" data-i18n="thCtr">CTR</th>
+            <th scope="col" data-i18n="thPos">Pos</th>
+            <th scope="col" data-i18n="thPage">Page</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
 
-    <div id="clarity-card" class="card hidden">
-      <div class="card-head">
-        <strong data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong>
-      </div>
-      <table id="clarity-friction"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thPage">Page</th>
-        <th data-i18n="thDevice">Device</th>
-        <th data-i18n="thSessions">Sessions</th>
-        <th data-i18n="thScroll">Scroll Depth</th>
-        <th data-i18n="thFriction">Dead / Rage / Quickback / JS Err</th>
-      </tr></thead><tbody></tbody></table>
-      <div id="clarity-channels-wrap" class="sub-table hidden">
-        <div class="sub-title" data-i18n="clarityChannelsSub">Clarity Behavior Quality by Channel</div>
-        <table id="clarity-channels"><thead><tr>
-          <th data-i18n="thDomain">Domain</th>
-          <th data-i18n="thChannel">Channel</th>
-          <th data-i18n="thSessions">Sessions</th>
-          <th data-i18n="thScroll">Avg Scroll</th>
-          <th data-i18n="thActiveTime">Active Time</th>
-          <th data-i18n="thQuickback">Quickback</th>
-          <th data-i18n="thDeadRage">Dead / Rage</th>
-        </tr></thead><tbody></tbody></table>
-      </div>
-    </div>
+      <section id="ga4-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="ga4-heading" data-i18n="ga4Title">GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)</strong>
+            <span class="card-note" data-i18n="ga4Note">Hover channel pill for attribution definition</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ga4-heading">
+          <table id="ga4-channels"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thChannel">Channel</th>
+            <th scope="col" data-i18n="thSessions">Sessions</th>
+            <th scope="col" data-i18n="thEngage">Engagement</th>
+            <th scope="col" data-i18n="thEvents">Key Events</th>
+            <th scope="col" data-i18n="thCvr">CVR</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
 
-    <div id="cookieless-card" class="card hidden">
-      <div class="card-head"><strong data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong></div>
-      <table id="cookieless"><thead><tr>
-        <th data-i18n="thSite">Site</th>
-        <th data-i18n="thPvUv">PV / UV</th>
-        <th data-i18n="thDc">Datacenter</th>
-        <th data-i18n="thAiVisitors">AI Referral Visitors</th>
-        <th data-i18n="thAiLandings">AI Landing Pages</th>
-        <th data-i18n="thFake">Fake Traffic</th>
-        <th data-i18n="thLanding">Top Landing Pages</th>
-      </tr></thead><tbody></tbody></table>
-      <div id="conversions" class="hidden">
-        <div class="card-head"><strong data-i18n="conversionsTitle">Conversion events</strong></div>
-        <table><thead><tr>
-          <th data-i18n="thSite">Site</th>
-          <th data-i18n="thEventCount">Events (count / visitors)</th>
-          <th data-i18n="thConvPaths">Recent conversion paths (same day)</th>
-        </tr></thead><tbody></tbody></table>
-      </div>
-    </div>
+      <section id="genai-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="genai-heading" data-i18n="genAiTitle">GSC Generative AI Performance (AI Overviews / AI Mode)</strong>
+            <span class="card-note" data-i18n="genAiNote">scope=generativeAi · page-level clicks, impressions &amp; AI share</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="genai-heading">
+          <table id="genai-sites"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thAiImp">AI Impressions</th>
+            <th scope="col" data-i18n="thAiClicks">AI Clicks</th>
+            <th scope="col" data-i18n="thAiCtr">AI CTR</th>
+            <th scope="col" data-i18n="thAiShare">AI Imp Share</th>
+            <th scope="col" data-i18n="thHighImpLowCtr">High-AI-Imp Low-CTR</th>
+            <th scope="col" data-i18n="thTopAiPages">Top AI-Cited Pages</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
 
-    <div id="hygiene-card" class="card hidden">
-      <div class="card-head"><strong data-i18n="hygieneTitle">GEO Infrastructure Hygiene &amp; Index Coverage</strong></div>
-      <table id="hygiene"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thScore">Score</th>
-        <th data-i18n="thRobots">robots.txt AI Bots</th>
-        <th data-i18n="thLlms">/llms.txt</th>
-        <th data-i18n="thOrgSchema">Organization + sameAs</th>
-        <th data-i18n="thCoverage">Sitemap / GSC Pages / Bing Index</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="bingai-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="bingai-heading" data-i18n="bingAiTitle">Bing AI Performance (Copilot / Bing AI Answers)</strong>
+            <span class="card-note" data-i18n="bingAiNote">From manual CSV exports · citations are not clicks</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="bingai-heading">
+          <table id="bingai-sites"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thCitations">Citations</th>
+            <th scope="col" data-i18n="thCitations7d">7d (vs prev 7d)</th>
+            <th scope="col" data-i18n="thAvgCitedPages">Avg Cited Pages/Day</th>
+            <th scope="col" data-i18n="thTopGrounding">Top Grounding Queries</th>
+            <th scope="col" data-i18n="thTopCitedPages">Top Cited Pages</th>
+            <th scope="col" data-i18n="thIntentMix">Intent / Topic Mix</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div id="bingai-lowshare-wrap" class="sub-table hidden">
+          <div class="sub-title" data-i18n="bingAiLowShareSub">Low Citation Share Queries (competitors get most AI citations)</div>
+          <div class="table-wrap" tabindex="0">
+            <table id="bingai-lowshare"><thead><tr>
+              <th scope="col" data-i18n="thDomain">Domain</th>
+              <th scope="col" data-i18n="thQuery">Query</th>
+              <th scope="col" data-i18n="thCitations">Citations</th>
+              <th scope="col" data-i18n="thShare">Your Share</th>
+              <th scope="col" data-i18n="thIntentMix">Intent / Topic</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
 
-    <div id="history-card" class="card hidden">
-      <div class="card-head"><strong data-i18n="historyTitle">Historical Trends (Local JSONL Snapshots)</strong></div>
-      <table id="history"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thSnapshots">Snapshots</th>
-        <th data-i18n="thAvgPos">Avg Pos (Δ)</th>
-        <th data-i18n="thGscPages">GSC Pages (Δ)</th>
-        <th data-i18n="thAiImp">GSC AI Imp (Δ)</th>
-        <th data-i18n="thBing">Bing Index (Δ)</th>
-        <th data-i18n="thAiVisitors">AI Visitors 7d (Δ)</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="extra-types-card" class="card hidden">
+        <div class="card-head"><strong id="extra-heading" data-i18n="extraTypesTitle">GSC Extra Search Types (webMultimodal / News / Discover)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="extra-heading">
+          <table id="extra-types"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thType">Search Type</th>
+            <th scope="col" data-i18n="thImpressions">Impressions</th>
+            <th scope="col" data-i18n="thClicks">Clicks</th>
+            <th scope="col" data-i18n="thCtr">CTR</th>
+            <th scope="col" data-i18n="thGenAi">GenAI (Imp / Clk)</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
 
-    <div class="card">
-      <div class="card-head"><strong data-i18n="questionsTitle">Top Question Queries (for FAQ &amp; Schema Rewrite)</strong></div>
-      <table id="questions"><thead><tr>
-        <th data-i18n="thDomain">Domain</th>
-        <th data-i18n="thQuery">Query</th>
-        <th data-i18n="thType">Type</th>
-        <th data-i18n="thImpressions">Impressions</th>
-        <th data-i18n="thPos">Pos</th>
-        <th data-i18n="thPage">Page</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
+      <section id="clarity-card" class="card hidden">
+        <div class="card-head"><strong id="clarity-heading" data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="clarity-heading">
+          <table id="clarity-friction"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thPage">Page</th>
+            <th scope="col" data-i18n="thDevice">Device</th>
+            <th scope="col" data-i18n="thSessions">Sessions</th>
+            <th scope="col" data-i18n="thScroll">Scroll Depth</th>
+            <th scope="col" data-i18n="thFriction">Dead / Rage / Quickback / JS Err</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div id="clarity-channels-wrap" class="sub-table hidden">
+          <div class="sub-title" data-i18n="clarityChannelsSub">Clarity Behavior Quality by Channel</div>
+          <div class="table-wrap" tabindex="0">
+            <table id="clarity-channels"><thead><tr>
+              <th scope="col" data-i18n="thDomain">Domain</th>
+              <th scope="col" data-i18n="thChannel">Channel</th>
+              <th scope="col" data-i18n="thSessions">Sessions</th>
+              <th scope="col" data-i18n="thScroll">Avg Scroll</th>
+              <th scope="col" data-i18n="thActiveTime">Active Time</th>
+              <th scope="col" data-i18n="thQuickback">Quickback</th>
+              <th scope="col" data-i18n="thDeadRage">Dead / Rage</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <section id="cookieless-card" class="card hidden">
+        <div class="card-head"><strong id="cookieless-heading" data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cookieless-heading">
+          <table id="cookieless"><thead><tr>
+            <th scope="col" data-i18n="thSite">Site</th>
+            <th scope="col" data-i18n="thPvUv">PV / UV</th>
+            <th scope="col" data-i18n="thDc">Datacenter</th>
+            <th scope="col" data-i18n="thAiVisitors">AI Referral Visitors</th>
+            <th scope="col" data-i18n="thAiLandings">AI Landing Pages</th>
+            <th scope="col" data-i18n="thFake">Fake Traffic</th>
+            <th scope="col" data-i18n="thLanding">Top Landing Pages</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div id="conversions" class="sub-table hidden">
+          <div class="sub-title" data-i18n="conversionsTitle">Conversion events</div>
+          <div class="table-wrap" tabindex="0">
+            <table><thead><tr>
+              <th scope="col" data-i18n="thSite">Site</th>
+              <th scope="col" data-i18n="thEventCount">Events (count / visitors)</th>
+              <th scope="col" data-i18n="thConvPaths">Recent conversion paths (same day)</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <section id="hygiene-card" class="card hidden">
+        <div class="card-head"><strong id="hygiene-heading" data-i18n="hygieneTitle">GEO Infrastructure Hygiene &amp; Index Coverage</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="hygiene-heading">
+          <table id="hygiene"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thScore">Score</th>
+            <th scope="col" data-i18n="thRobots">robots.txt AI Bots</th>
+            <th scope="col" data-i18n="thLlms">/llms.txt</th>
+            <th scope="col" data-i18n="thOrgSchema">Organization + sameAs</th>
+            <th scope="col" data-i18n="thCoverage">Sitemap / GSC Pages / Bing Index</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section id="history-card" class="card hidden">
+        <div class="card-head"><strong id="history-heading" data-i18n="historyTitle">Historical Trends (Local JSONL Snapshots)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="history-heading">
+          <table id="history"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thSnapshots">Snapshots</th>
+            <th scope="col" data-i18n="thAvgPos">Avg Pos (Δ)</th>
+            <th scope="col" data-i18n="thGscPages">GSC Pages (Δ)</th>
+            <th scope="col" data-i18n="thAiImp">GSC AI Imp (Δ)</th>
+            <th scope="col" data-i18n="thBing">Bing Index (Δ)</th>
+            <th scope="col" data-i18n="thAiVisitors">AI Visitors 7d (Δ)</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><strong id="questions-heading" data-i18n="questionsTitle">Top Question Queries (for FAQ &amp; Schema Rewrite)</strong></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="questions-heading">
+          <table id="questions"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thQuery">Query</th>
+            <th scope="col" data-i18n="thType">Type</th>
+            <th scope="col" data-i18n="thImpressions">Impressions</th>
+            <th scope="col" data-i18n="thPos">Pos</th>
+            <th scope="col" data-i18n="thPage">Page</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+    </main>
   </div>
+
   <script>
     const I18N = {
       en: {
         title: 'Local Multi-Site SEO & GEO Workbench',
         subtitle: 'Zero-DB local snapshots · Run <code>npm run fetch</code> then open via <code>npm run serve</code>',
-        toggle: '中文',
+        filterLabel: 'Site:',
+        allSites: 'All Sites ({n})',
+        kpiClicks: 'GSC Clicks (90d)',
+        kpiImpressionsSub: '{n} impressions',
+        kpiPos: 'GSC Avg Position',
+        kpiGenAiSub: 'GSC AI: {imp} imp / {clk} clk',
+        kpiGa4: 'GA4 Sessions (7d)',
+        kpiGa4Sub: '{ev} key events · {cvr} CVR',
+        kpiIssues: 'Priority Opportunities',
+        kpiIssuesSub: '{edge} zero-click · {low} low-CTR · {decay} decay',
+        gscChartTitle: 'GSC Performance Trend',
+        metricClicks: 'Clicks',
+        metricImp: 'Impressions',
+        metricCtr: 'CTR',
+        metricPos: 'Avg Pos',
+        gscChartEmpty: 'No daily GSC trend data yet. Run `npm run fetch` to pull 90-day daily clicks and impressions.',
+        changelogTag: 'Site edit:',
+        actionsTitle: 'Top 5 Priority Actions',
+        actionsNote: 'Highest-impact items to fix first · click to copy command',
+        copyCmd: 'Copy command',
+        copied: 'Copied ✓',
+        issueLabels: {
+          decay_90d: '90d Traffic Decay',
+          edge_7_20_zero_click: 'Rank 7–20 Zero-Click',
+          high_imp_low_ctr: 'High Imp / Low CTR',
+          genai_high_imp_low_ctr: 'GSC AI Low CTR',
+          bing_index_drop: 'Bing Index Drop',
+          bing_ai_citation_drop: 'Bing AI Drop',
+          clarity_ux_friction: 'Clarity UX Friction',
+        },
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
+        unconfiguredFoot: 'Optional sources hidden (all N/A): {list} · Run `npm run doctor` for setup checklist',
         edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
         edgeNote: 'Pages marked Core already bring steady clicks — edit carefully',
         ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
+        ga4Note: 'Hover channel badge for attribution definition',
         genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
         genAiNote: 'scope=generativeAi · page-level clicks, impressions & AI share',
         extraTypesTitle: 'GSC Extra Search Types (webMultimodal / News / Discover)',
@@ -277,7 +484,8 @@
         historyTitle: 'Historical Trends (Local JSONL Snapshots)',
         questionsTitle: 'Top Question Queries (for FAQ & Schema Rewrite)',
         thSite: 'Site', thType: 'Type', thRevenue: 'Today Revenue', thCost: 'Upstream Cost', thOrders: 'Orders/Leads', thFailed: 'Failed 24h', thAdmin: 'Admin',
-        thDomain: 'Domain', thAvgPos: 'Avg Pos', thEdge0: '7–20 0-Click', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay',
+        thDomain: 'Domain', thGsc90d: 'GSC 90d (Clk / Imp)', thGa4: 'GA4 7d (Sess / Ev)',
+        thAvgPos: 'Avg Pos', thEdge0: '7–20 0-Click', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay',
         thGenAi: 'GSC AI (90d)', thBing: 'Bing Index', thHygiene: 'GEO Hygiene', thBots: '7d AI Bots', thClarity: 'Clarity UX',
         thQuery: 'Query', thImpressions: 'Impressions', thClicks: 'Clicks', thCtr: 'CTR', thPos: 'Pos', thPage: 'Page',
         thChannel: 'Channel', thSessions: 'Sessions', thEngage: 'Engagement', thEvents: 'Key Events', thCvr: 'CVR',
@@ -301,16 +509,62 @@
         blocked: 'Blocked: ',
         present: 'OK',
         missing: 'Missing',
+        notConfigured: 'Not set',
+        coreTag: 'Core',
+        frictionZero: '0 friction',
+        frictionCount: '{n} friction',
+        channels: {
+          direct: ['Direct', 'No referrer or UTM (typed URL, bookmarks, messaging apps, or unflagged bots)'],
+          organic_search: ['Organic Search', 'Unpaid clicks from search engines (Google, Bing, DuckDuckGo, etc.)'],
+          ai: ['AI Assistants', 'Visits referred by ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek, or Grok'],
+          social: ['Social', 'Visits from social networks (X, LinkedIn, Reddit, YouTube, etc.)'],
+          referral: ['Referral', 'Visits from links on external websites'],
+          email: ['Email', 'Visits tagged or attributed to email campaigns'],
+          paid: ['Paid Ads', 'Paid search, social, or display campaigns'],
+          other: ['Other / Unassigned', 'GA4 Unassigned or other channels (e.g. non-standard UTM or missing session_start)'],
+        },
+        siteTypes: { b2b: 'B2B', b2c: 'B2C', content: 'Content', tool: 'Tool', saas: 'SaaS', general: 'General' },
       },
       zh: {
         title: '本地多站 SEO & GEO 看板',
         subtitle: '免数据库本地快照 · 先运行 <code>npm run fetch</code>，再通过 <code>npm run serve</code> 打开',
-        toggle: 'EN',
+        filterLabel: '站点筛选：',
+        allSites: '全部站点 ({n})',
+        kpiClicks: 'GSC 点击数（近 90 天）',
+        kpiImpressionsSub: '{n} 次曝光',
+        kpiPos: 'GSC 平均排名',
+        kpiGenAiSub: 'GSC AI：{imp} 曝光 / {clk} 点击',
+        kpiGa4: 'GA4 会话数（近 7 天）',
+        kpiGa4Sub: '{ev} 次关键事件 · {cvr} 转化率',
+        kpiIssues: '优先优化机会',
+        kpiIssuesSub: '{edge} 零点击 · {low} 低点击率 · {decay} 衰减',
+        gscChartTitle: 'GSC 搜索表现趋势（Performance）',
+        metricClicks: '点击数',
+        metricImp: '曝光量',
+        metricCtr: '点击率',
+        metricPos: '平均排名',
+        gscChartEmpty: '暂无 GSC 每日趋势数据。请重新运行 `npm run fetch` 拉取近 90 天每日点击与曝光。',
+        changelogTag: '站点改版：',
+        actionsTitle: '本周 Top 5 优先动作',
+        actionsNote: '按影响排序最值得先处理的页面 · 点击复制命令交给 AI 助手执行',
+        copyCmd: '复制命令',
+        copied: '已复制 ✓',
+        issueLabels: {
+          decay_90d: '90 天流量衰减',
+          edge_7_20_zero_click: '排名 7–20 零点击',
+          high_imp_low_ctr: '高曝光低点击率',
+          genai_high_imp_low_ctr: 'GSC AI 低点击率',
+          bing_index_drop: 'Bing 收录下跌',
+          bing_ai_citation_drop: 'Bing AI 引用下跌',
+          clarity_ux_friction: 'Clarity 体验摩擦',
+        },
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
+        unconfiguredFoot: '已自动隐藏未配置的可选列：{list} · 运行 `npm run doctor` 查看接入清单',
         edgeTitle: '高曝光极低点击机会页（排名 7–20）',
-        edgeNote: '标注 Core 的页面已有稳定点击，修改时请谨慎',
+        edgeNote: '标注核心页的页面已有稳定点击，修改时请谨慎',
         ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
+        ga4Note: '鼠标悬停在渠道标签上可查看口径说明',
         genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
         genAiNote: 'scope=generativeAi · 页面级 AI 曝光、点击与占比',
         extraTypesTitle: 'GSC 扩展搜索类型（视觉搜图 webMultimodal / News / Discover）',
@@ -327,7 +581,8 @@
         historyTitle: '历史趋势（本地 JSONL 快照）',
         questionsTitle: '高频问题词（用于 FAQ 与 Schema 改写）',
         thSite: '站点', thType: '类型', thRevenue: '今日营收', thCost: '上游成本', thOrders: '订单 / 线索', thFailed: '24h 失败', thAdmin: '后台',
-        thDomain: '域名', thAvgPos: '均排名', thEdge0: '7–20 零点击', thSeeds: '8–20 机会词', thLowCtr: '高展低点', thDecay: '90 天衰减',
+        thDomain: '域名', thGsc90d: 'GSC 90d（点击/曝光）', thGa4: 'GA4 7d（会话/转化）',
+        thAvgPos: '均排名', thEdge0: '7–20 零点击', thSeeds: '8–20 机会词', thLowCtr: '高展低点', thDecay: '90 天衰减',
         thGenAi: 'GSC AI (90d)', thBing: 'Bing 收录', thHygiene: 'GEO 体检', thBots: '7d AI 爬虫', thClarity: 'Clarity 体验',
         thQuery: '搜索词', thImpressions: '展示量', thClicks: '点击', thCtr: '点击率', thPos: '排名', thPage: '着陆页',
         thChannel: '渠道', thSessions: '会话数', thEngage: '互动率', thEvents: '关键事件', thCvr: '转化率',
@@ -351,17 +606,35 @@
         blocked: '拦截: ',
         present: '正常',
         missing: '缺失',
+        notConfigured: '未配置',
+        coreTag: '核心页',
+        frictionZero: '无摩擦',
+        frictionCount: '{n} 页异常',
+        channels: {
+          direct: ['直接访问', '无来路或未带 UTM（手输网址、书签、聊天软件/App 跳转，也可能混入未识别脚本）'],
+          organic_search: ['自然搜索', '来自 Google / Bing 等搜索引擎的自然免费结果'],
+          ai: ['AI 推荐', '来自 ChatGPT、Perplexity、Claude、Gemini、Copilot、DeepSeek、Grok 的访客'],
+          social: ['社交媒体', '来自 X、LinkedIn、Reddit、YouTube 等社媒平台'],
+          referral: ['外链引荐', '来自其他外部网站链接跳转'],
+          email: ['邮件', '来自邮件营销或带邮件归因的链接'],
+          paid: ['付费广告', '来自搜索广告、社媒广告或展示广告'],
+          other: ['其他 / 未归类', 'GA4 Unassigned 或小众渠道（常见为不规范 UTM 或缺少 session_start）'],
+        },
+        siteTypes: { b2b: 'B2B', b2c: 'B2C', content: '内容站', tool: '工具站', saas: 'SaaS', general: '通用' },
       },
     };
 
     let lang = localStorage.getItem('dashboard_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
     if (lang !== 'zh' && lang !== 'en') lang = 'en';
+    let selectedDomain = 'all';
+    let chartRange = 90;
+    const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
 
-    // 数据里的搜索词、路径来自外部访客，一律转义后再显示
     const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
     const getJson = (f) => fetch('../data/latest/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const fmtNum = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString());
     const na = (v) => (v === null || v === undefined ? '<span class="muted">N/A</span>' : esc(v));
     const pct = (v) => (v === null || v === undefined ? '<span class="muted">N/A</span>' : `${(Number(v) * 100).toFixed(1)}%`);
     const fmtDelta = (val, invertGood = false) => {
@@ -370,6 +643,25 @@
       const sign = val > 0 ? '+' : '';
       return ` <span class="${good ? 'ok' : 'alert'}">(${sign}${esc(val)})</span>`;
     };
+    const bySite = (arr) => {
+      const list = Array.isArray(arr) ? arr : [];
+      if (selectedDomain === 'all') return list;
+      return list.filter((x) => String(x?.domain || '').toLowerCase() === selectedDomain);
+    };
+
+    function formatChannelBadge(rawChannel) {
+      const key = String(rawChannel || 'other').toLowerCase();
+      const entry = I18N[lang].channels[key];
+      const label = entry ? entry[0] : rawChannel;
+      const hint = entry ? entry[1] : '';
+      const cls = `pill ${key === 'ai' ? 'pill-ok' : ''} ${hint ? 'pill-hint' : ''}`;
+      return `<span class="${cls}"${hint ? ` title="${esc(hint)}"` : ''}>${esc(label)}</span>`;
+    }
+
+    function formatSiteType(raw) {
+      const key = String(raw || 'general').toLowerCase();
+      return I18N[lang].siteTypes[key] || raw || 'general';
+    }
 
     function renderGroupedSiteTable(tableId, items, renderCells, { emptyHtml = '', metaText = null } = {}) {
       const table = document.getElementById(tableId);
@@ -409,78 +701,473 @@
       });
     }
 
+    function renderSiteFilter(ov) {
+      const bar = document.getElementById('site-bar');
+      const domains = [...new Set((ov || []).map((s) => s.domain).filter(Boolean))];
+      if (domains.length <= 1) {
+        bar.classList.add('hidden');
+        selectedDomain = 'all';
+        return;
+      }
+      if (selectedDomain !== 'all' && !domains.some((d) => d.toLowerCase() === selectedDomain)) {
+        selectedDomain = 'all';
+      }
+      bar.classList.remove('hidden');
+      const t = I18N[lang];
+      const allBtn = `<button type="button" class="filter-pill" data-site="all" aria-pressed="${selectedDomain === 'all'}">${esc(t.allSites.replace('{n}', domains.length))}</button>`;
+      const siteBtns = domains.map((d) => {
+        const active = selectedDomain === d.toLowerCase();
+        return `<button type="button" class="filter-pill" data-site="${esc(d.toLowerCase())}" aria-pressed="${active}">${esc(d)}</button>`;
+      }).join('');
+      bar.innerHTML = `<span class="site-bar-label">${esc(t.filterLabel)}</span>${allBtn}${siteBtns}`;
+      bar.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedDomain = btn.dataset.site || 'all';
+          render();
+        });
+      });
+    }
+
+    function renderKpis(ovFiltered, ga4Filtered) {
+      const t = I18N[lang];
+      const clicks = ovFiltered.reduce((s, x) => s + (Number(x.gscClicks90d) || 0), 0);
+      const imp = ovFiltered.reduce((s, x) => s + (Number(x.gscImpressions90d) || 0), 0);
+      const aiImp = ovFiltered.reduce((s, x) => s + (Number(x.genAiImpressions90d) || 0), 0);
+      const aiClk = ovFiltered.reduce((s, x) => s + (Number(x.genAiClicks90d) || 0), 0);
+      let posW = 0, posN = 0;
+      for (const s of ovFiltered) {
+        if (typeof s.avgPosition === 'number') {
+          const w = Math.max(1, Number(s.gscImpressions90d) || 0);
+          posW += s.avgPosition * w;
+          posN += w;
+        }
+      }
+      const avgPos = posN > 0 ? (posW / posN).toFixed(1) : 'N/A';
+
+      const validGa4 = ga4Filtered.filter((g) => g && !g.error);
+      const hasGa4 = validGa4.length > 0;
+      const ga4Sess = validGa4.reduce((s, x) => s + (Number(x.sessions7d) || 0), 0);
+      const ga4Ev = validGa4.reduce((s, x) => s + (Number(x.keyEvents7d) || 0), 0);
+      const ga4Cvr = ga4Sess > 0 ? `${((ga4Ev / ga4Sess) * 100).toFixed(1)}%` : '0.0%';
+
+      const edge = ovFiltered.reduce((s, x) => s + (Number(x.edge7to20ZeroClickCount) || 0), 0);
+      const low = ovFiltered.reduce((s, x) => s + (Number(x.lowCtrCount) || 0), 0);
+      const decay = ovFiltered.reduce((s, x) => s + (Number(x.decayCount) || 0), 0);
+
+      document.getElementById('kpi-clicks').textContent = fmtNum(clicks);
+      document.getElementById('kpi-impressions').textContent = t.kpiImpressionsSub.replace('{n}', fmtNum(imp));
+      document.getElementById('kpi-pos').textContent = avgPos;
+      document.getElementById('kpi-genai').textContent = t.kpiGenAiSub.replace('{imp}', fmtNum(aiImp)).replace('{clk}', fmtNum(aiClk));
+      document.getElementById('kpi-ga4').textContent = hasGa4 ? fmtNum(ga4Sess) : 'N/A';
+      document.getElementById('kpi-ga4-sub').textContent = hasGa4
+        ? t.kpiGa4Sub.replace('{ev}', fmtNum(ga4Ev)).replace('{cvr}', ga4Cvr)
+        : t.notConfigured;
+      document.getElementById('kpi-issues').textContent = fmtNum(edge + low + decay);
+      document.getElementById('kpi-issues-sub').textContent = t.kpiIssuesSub
+        .replace('{edge}', fmtNum(edge))
+        .replace('{low}', fmtNum(low))
+        .replace('{decay}', fmtNum(decay));
+    }
+
+    function renderGscChart(gscDaily) {
+      const t = I18N[lang];
+      const box = document.getElementById('gsc-chart-box');
+      const rangeEl = document.getElementById('gsc-chart-range');
+      let rawDays = [];
+      if (gscDaily) {
+        if (selectedDomain === 'all') {
+          rawDays = Array.isArray(gscDaily.aggregateDays) ? gscDaily.aggregateDays : [];
+        } else {
+          const site = (gscDaily.sites || []).find((s) => String(s.domain || '').toLowerCase() === selectedDomain);
+          rawDays = Array.isArray(site?.days) ? site.days : [];
+        }
+      }
+
+      const days = rawDays.slice(-chartRange);
+      // 更新时间范围按钮与指标开关状态
+      document.querySelectorAll('.seg-btn[data-range]').forEach((b) => {
+        b.setAttribute('aria-pressed', Number(b.dataset.range) === chartRange ? 'true' : 'false');
+      });
+      document.querySelectorAll('.metric-chip[data-metric]').forEach((b) => {
+        b.setAttribute('aria-pressed', activeMetrics.has(b.dataset.metric) ? 'true' : 'false');
+      });
+
+      if (days.length === 0) {
+        rangeEl.textContent = '';
+        for (const k of ['clicks', 'impressions', 'ctr', 'position']) {
+          document.getElementById(`chip-${k}`).textContent = '';
+        }
+        box.innerHTML = `<div class="chart-empty">${esc(t.gscChartEmpty)}</div>`;
+        return;
+      }
+
+      // 计算当前区间汇总值显示在指标芯片上
+      let sumClk = 0, sumImp = 0, posW = 0, posN = 0;
+      for (const d of days) {
+        sumClk += d.clicks || 0;
+        sumImp += d.impressions || 0;
+        if (typeof d.position === 'number' && (d.impressions || 0) > 0) {
+          posW += d.position * d.impressions;
+          posN += d.impressions;
+        }
+      }
+      const avgCtr = sumImp > 0 ? `${((sumClk / sumImp) * 100).toFixed(1)}%` : '0.0%';
+      const avgPos = posN > 0 ? (posW / posN).toFixed(1) : '—';
+      document.getElementById('chip-clicks').textContent = fmtNum(sumClk);
+      document.getElementById('chip-impressions').textContent = fmtNum(sumImp);
+      document.getElementById('chip-ctr').textContent = avgCtr;
+      document.getElementById('chip-position').textContent = avgPos;
+      rangeEl.textContent = `${days[0].date} → ${days[days.length - 1].date} (${days.length}d)`;
+
+      // 绘制响应式原生 SVG 图表 (viewBox 1000 x 260)
+      const W = 1000, H = 260;
+      const padL = 52, padR = 56, padT = 18, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xAt = (i) => days.length === 1 ? padL + plotW / 2 : padL + (i / (days.length - 1)) * plotW;
+
+      const metricDefs = {
+        clicks: { color: '#2563EB', side: 'left', get: (d) => d.clicks || 0, fmt: (v) => fmtNum(Math.round(v)) },
+        impressions: { color: '#7C3AED', side: 'right', get: (d) => d.impressions || 0, fmt: (v) => fmtNum(Math.round(v)) },
+        ctr: { color: '#059669', side: 'right', get: (d) => (d.ctr || 0) * 100, fmt: (v) => `${v.toFixed(1)}%` },
+        position: { color: '#D97706', side: 'right', invert: true, get: (d) => d.position, fmt: (v) => v.toFixed(1) },
+      };
+
+      const seriesKeys = [...activeMetrics].filter((k) => metricDefs[k]);
+      if (seriesKeys.length === 0) seriesKeys.push('clicks');
+
+      const scales = {};
+      for (const key of seriesKeys) {
+        const def = metricDefs[key];
+        const vals = days.map(def.get).filter((v) => typeof v === 'number' && Number.isFinite(v));
+        const max = Math.max(1, ...(vals.length ? vals : [1]));
+        const min = def.invert ? Math.max(1, Math.min(...(vals.length ? vals : [1]))) : 0;
+        const span = Math.max(def.invert ? 1 : 0.0001, max - min);
+        scales[key] = {
+          min,
+          max,
+          yAt: (v) => {
+            if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+            const norm = def.invert ? (v - min) / span : 1 - (v - min) / span;
+            return padT + Math.max(0, Math.min(1, norm)) * plotH;
+          },
+        };
+      }
+
+      // 网格与左右刻度
+      let gridSvg = '';
+      const leftKey = seriesKeys.includes('clicks') ? 'clicks' : seriesKeys[0];
+      const rightKey = seriesKeys.find((k) => k !== leftKey) || null;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * plotH;
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E4E4E7" stroke-width="1" />`;
+        const lScale = scales[leftKey];
+        const lVal = metricDefs[leftKey].invert
+          ? lScale.min + (i / 4) * (lScale.max - lScale.min)
+          : lScale.max - (i / 4) * (lScale.max - lScale.min);
+        gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${metricDefs[leftKey].color}">${esc(metricDefs[leftKey].fmt(lVal))}</text>`;
+        if (rightKey) {
+          const rScale = scales[rightKey];
+          const rVal = metricDefs[rightKey].invert
+            ? rScale.min + (i / 4) * (rScale.max - rScale.min)
+            : rScale.max - (i / 4) * (rScale.max - rScale.min);
+          gridSvg += `<text x="${W - padR + 8}" y="${y + 4}" text-anchor="start" font-size="11" fill="${metricDefs[rightKey].color}">${esc(metricDefs[rightKey].fmt(rVal))}</text>`;
+        }
+      }
+
+      // X 轴日期刻度（最多 6 个）
+      let xTicksSvg = '';
+      const tickCount = Math.min(6, days.length);
+      for (let i = 0; i < tickCount; i++) {
+        const idx = tickCount === 1 ? 0 : Math.round((i / (tickCount - 1)) * (days.length - 1));
+        const x = xAt(idx);
+        xTicksSvg += `<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#71717A">${esc(days[idx].date.slice(5))}</text>`;
+      }
+
+      // Changelog 竖线标注
+      const dateIndex = new Map(days.map((d, i) => [d.date, i]));
+      const changelogByDate = new Map();
+      let changelogSvg = '';
+      for (const m of (gscDaily?.changelog || [])) {
+        if (!dateIndex.has(m.date)) continue;
+        changelogByDate.set(m.date, m.summary);
+        const x = xAt(dateIndex.get(m.date));
+        changelogSvg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#D97706" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.7" />`;
+      }
+
+      // 折线与浅面积填充
+      let linesSvg = '';
+      for (const key of seriesKeys) {
+        const def = metricDefs[key];
+        const scale = scales[key];
+        const pts = [];
+        days.forEach((d, i) => {
+          const y = scale.yAt(def.get(d));
+          if (y !== null) pts.push([xAt(i), y]);
+        });
+        if (pts.length === 0) continue;
+        const pathD = pts.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        if (key === 'clicks' && pts.length > 1) {
+          const areaD = `${pathD} L${pts[pts.length - 1][0].toFixed(1)},${padT + plotH} L${pts[0][0].toFixed(1)},${padT + plotH} Z`;
+          linesSvg += `<path d="${areaD}" fill="${def.color}" opacity="0.08" />`;
+        }
+        linesSvg += `<path d="${pathD}" fill="none" stroke="${def.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />`;
+        if (pts.length <= 14) {
+          for (const [x, y] of pts) {
+            linesSvg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${def.color}" />`;
+          }
+        }
+      }
+
+      box.innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.gscChartTitle)}">
+          ${gridSvg}
+          ${changelogSvg}
+          ${linesSvg}
+          ${xTicksSvg}
+          <line id="chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#71717A" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" />
+          <g id="chart-dots"></g>
+          <rect id="chart-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" />
+        </svg>
+        <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+      `;
+
+      // 悬停交互
+      const svg = box.querySelector('svg');
+      const hit = box.querySelector('#chart-hit');
+      const crosshair = box.querySelector('#chart-crosshair');
+      const dots = box.querySelector('#chart-dots');
+      const tooltip = box.querySelector('#chart-tooltip');
+
+      const showAt = (clientX) => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * W;
+        const ratio = Math.max(0, Math.min(1, (relX - padL) / plotW));
+        const idx = days.length === 1 ? 0 : Math.round(ratio * (days.length - 1));
+        const d = days[idx];
+        const x = xAt(idx);
+        crosshair.setAttribute('x1', x);
+        crosshair.setAttribute('x2', x);
+        crosshair.setAttribute('visibility', 'visible');
+        dots.innerHTML = seriesKeys.map((key) => {
+          const y = scales[key].yAt(metricDefs[key].get(d));
+          return y !== null ? `<circle cx="${x}" cy="${y}" r="4.2" fill="${metricDefs[key].color}" stroke="#FFFFFF" stroke-width="1.5" />` : '';
+        }).join('');
+        const note = changelogByDate.get(d.date);
+        tooltip.innerHTML = `
+          <div class="tt-date">${esc(d.date)}</div>
+          <div class="tt-row"><span>${esc(t.metricClicks)}</span><strong>${esc(fmtNum(d.clicks))}</strong></div>
+          <div class="tt-row"><span>${esc(t.metricImp)}</span><strong>${esc(fmtNum(d.impressions))}</strong></div>
+          <div class="tt-row"><span>${esc(t.metricCtr)}</span><strong>${pct(d.ctr)}</strong></div>
+          <div class="tt-row"><span>${esc(t.metricPos)}</span><strong>${d.position !== null ? esc(d.position) : '—'}</strong></div>
+          ${note ? `<div class="tt-note">${esc(t.changelogTag)} ${esc(note)}</div>` : ''}
+        `;
+        tooltip.classList.remove('hidden');
+        const pxX = (x / W) * rect.width;
+        const left = pxX > rect.width * 0.62 ? Math.max(8, pxX - tooltip.offsetWidth - 14) : Math.min(rect.width - tooltip.offsetWidth - 8, pxX + 14);
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = '10px';
+      };
+
+      hit.addEventListener('mousemove', (e) => showAt(e.clientX));
+      hit.addEventListener('mouseleave', () => {
+        crosshair.setAttribute('visibility', 'hidden');
+        dots.innerHTML = '';
+        tooltip.classList.add('hidden');
+      });
+    }
+
+    function renderPriorityActions(issuesFiltered) {
+      const card = document.getElementById('actions-card');
+      const listEl = document.getElementById('actions-list');
+      const t = I18N[lang];
+      const weight = {
+        decay_90d: 100,
+        bing_index_drop: 95,
+        bing_ai_citation_drop: 90,
+        edge_7_20_zero_click: 80,
+        high_imp_low_ctr: 75,
+        genai_high_imp_low_ctr: 70,
+        clarity_ux_friction: 65,
+      };
+      const ranked = [...issuesFiltered]
+        .sort((a, b) => {
+          const wa = (weight[a.issueType] || 50) + (a.isCorePage ? 10 : 0);
+          const wb = (weight[b.issueType] || 50) + (b.isCorePage ? 10 : 0);
+          return wb - wa || (b.impressions || b.sessions || 0) - (a.impressions || a.sessions || 0);
+        })
+        .slice(0, 5);
+
+      if (ranked.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+
+      listEl.innerHTML = ranked.map((item, idx) => {
+        const badgeLabel = t.issueLabels[item.issueType] || item.issueType;
+        const badgeCls = item.issueType === 'decay_90d' || item.issueType.includes('drop') || item.issueType.startsWith('fake_traffic')
+          ? 'pill-warn'
+          : (item.issueType === 'edge_7_20_zero_click' ? 'pill-info' : 'pill-core');
+        const detail = item.message
+          || (item.query
+            ? `"${item.query}" · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk${item.position ? ` · pos ${item.position}` : ''}${item.page ? ` → ${item.page}` : ''}`
+            : `${item.page || item.domain} · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk`);
+        const cmd = item.issueType === 'decay_90d'
+          ? `npm run diagnose-drop -- ${item.siteId || item.domain}`
+          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`);
+        return `<div class="action-item">
+          <div class="action-main">
+            <div class="action-top">
+              <code>${esc(item.domain)}</code>
+              <span class="pill ${badgeCls}">${esc(badgeLabel)}</span>
+              ${item.isCorePage ? `<span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}
+            </div>
+            <div class="action-detail">${esc(detail)}</div>
+          </div>
+          <button type="button" class="copy-btn" data-copy-idx="${idx}" title="${esc(cmd)}">${esc(t.copyCmd)}: <code>${esc(cmd.length > 34 ? cmd.slice(0, 32) + '…' : cmd)}</code></button>
+        </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('.copy-btn').forEach((btn, idx) => {
+        const item = ranked[idx];
+        const cmd = item.issueType === 'decay_90d'
+          ? `npm run diagnose-drop -- ${item.siteId || item.domain}`
+          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`);
+        btn.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(cmd); } catch { /* ignore */ }
+          const orig = btn.innerHTML;
+          btn.textContent = t.copied;
+          setTimeout(() => { btn.innerHTML = orig; }, 1400);
+        });
+      });
+    }
+
     function render() {
       applyStaticI18n();
       if (!cachedData) return;
       const t = I18N[lang];
-      const { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi } = cachedData;
 
-      if (Array.isArray(biz) && biz.length > 0) {
-        document.getElementById('cockpit-card').classList.remove('hidden');
-        document.querySelector('#cockpit tbody').innerHTML = biz.map((b) => {
+      renderSiteFilter(ov || []);
+
+      const ovF = bySite(ov);
+      const issuesF = bySite(issues);
+      const qsF = bySite(qs);
+      const ga4F = bySite(ga4);
+      const genAiF = bySite(genAi);
+      const extraF = bySite(extraTypes);
+      const clarityF = bySite(clarity);
+      const hygieneF = bySite(hygiene);
+      const historyF = bySite(history);
+      const bingAiF = bySite(bingAi);
+
+      renderKpis(ovF, ga4F);
+      renderGscChart(gscDaily);
+      renderPriorityActions(issuesF);
+
+      // Cockpit
+      const bizList = Array.isArray(biz) ? biz : [];
+      document.getElementById('cockpit-card').classList.toggle('hidden', bizList.length === 0);
+      if (bizList.length > 0) {
+        document.querySelector('#cockpit tbody').innerHTML = bizList.map((b) => {
           const admin = safeUrl(b.admin_url);
-          return `<tr><td><code>${esc(b.site)}</code></td><td>${esc(b.type)}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">${t.openAdmin}</a>` : '—'}</td></tr>`;
+          return `<tr><td><code>${esc(b.site)}</code></td><td>${esc(formatSiteType(b.type))}</td><td>${esc(b.revenue_usd_today)}</td><td>${esc(b.upstream_cost_usd_today)}</td><td>${esc(b.orders_or_leads_today)}</td><td>${esc(b.failed_jobs_24h ?? 0)}</td><td>${admin ? `<a href="${admin}" target="_blank" rel="noopener">${t.openAdmin}</a>` : '—'}</td></tr>`;
         }).join('');
       }
 
-      // Bing AI 只能手动导出，没有任何站点导入过就不显示这一列
-      const showBingAi = (ov || []).some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
-      document.getElementById('th-bingai').classList.toggle('hidden', !showBingAi);
-      document.querySelector('#overview tbody').innerHTML = (ov || []).map((s) => {
+      // Sites Overview：自动隐藏全员未配置的可选数据源列
+      const hasGa4Col = ovF.some((s) => s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined);
+      const hasBingCol = ovF.some((s) => s.bingInIndex !== null && s.bingInIndex !== undefined);
+      const hasBingAiCol = ovF.some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
+      const hasHygieneCol = ovF.some((s) => s.geoHygieneScore !== null && s.geoHygieneScore !== undefined);
+      const hasBotsCol = ovF.some((s) => s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined);
+      const hasClarityCol = ovF.some((s) => s.clarityStatus && s.clarityStatus !== 'not_configured');
+
+      document.getElementById('th-ga4').classList.toggle('hidden', !hasGa4Col);
+      document.getElementById('th-bing').classList.toggle('hidden', !hasBingCol);
+      document.getElementById('th-bingai').classList.toggle('hidden', !hasBingAiCol);
+      document.getElementById('th-hygiene').classList.toggle('hidden', !hasHygieneCol);
+      document.getElementById('th-bots').classList.toggle('hidden', !hasBotsCol);
+      document.getElementById('th-clarity').classList.toggle('hidden', !hasClarityCol);
+
+      const visibleCols = 9 + [hasGa4Col, hasBingCol, hasBingAiCol, hasHygieneCol, hasBotsCol, hasClarityCol].filter(Boolean).length;
+      document.querySelector('#overview tbody').innerHTML = ovF.map((s) => {
+        const gscCell = `${esc(fmtNum(s.gscClicks90d ?? 0))} / <span class="muted">${esc(fmtNum(s.gscImpressions90d ?? 0))}</span>`;
         const genCell = s.genAiImpressions90d !== null && s.genAiImpressions90d !== undefined
-          ? `${esc(s.genAiImpressions90d)} / ${esc(s.genAiClicks90d)}`
+          ? `${esc(fmtNum(s.genAiImpressions90d))} / ${esc(fmtNum(s.genAiClicks90d))}`
+          : '<span class="muted">N/A</span>';
+        const ga4Cell = s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined
+          ? `${esc(fmtNum(s.ga4Sessions7d))} / ${esc(fmtNum(s.ga4KeyEvents7d ?? 0))}`
           : '<span class="muted">N/A</span>';
         const bingCell = s.bingInIndex !== null && s.bingInIndex !== undefined
-          ? `${esc(s.bingInIndex)}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
+          ? `${esc(fmtNum(s.bingInIndex))}${s.bingIndexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : fmtDelta(s.bingInIndexDelta14d)}`
           : '<span class="muted">N/A</span>';
         const bingAiCell = s.bingAiCitations !== null && s.bingAiCitations !== undefined
-          ? `${esc(s.bingAiCitations)}${s.bingAiDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}`
+          ? `${esc(fmtNum(s.bingAiCitations))}${s.bingAiDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}`
           : `<span class="muted">${s.bingAiStatus && s.bingAiStatus !== 'no_export' ? esc(s.bingAiStatus) : 'N/A'}</span>`;
         const clarityCell = s.clarityFrictionPagesCount !== null && s.clarityFrictionPagesCount !== undefined
-          ? (s.clarityFrictionPagesCount > 0 ? `<span class="pill pill-warn">${esc(s.clarityFrictionPagesCount)} friction</span>` : `<span class="pill pill-ok">0 friction</span>`)
-          : `<span class="muted">${esc(s.clarityStatus || 'N/A')}</span>`;
+          ? (s.clarityFrictionPagesCount > 0 ? `<span class="pill pill-warn">${esc(t.frictionCount.replace('{n}', s.clarityFrictionPagesCount))}</span>` : `<span class="pill pill-ok">${esc(t.frictionZero)}</span>`)
+          : `<span class="muted">${esc(s.clarityStatus === 'not_configured' ? t.notConfigured : (s.clarityStatus || 'N/A'))}</span>`;
         return `<tr>
           <td><code>${esc(s.domain)}</code></td>
-          <td><span class="pill">${esc(s.siteType || 'general')}</span></td>
+          <td><span class="pill">${esc(formatSiteType(s.siteType))}</span></td>
+          <td>${gscCell}</td>
           <td>${na(s.avgPosition)}</td>
           <td>${esc(s.edge7to20ZeroClickCount ?? 0)}</td>
           <td>${esc(s.strikingDistanceCount ?? 0)}</td>
           <td>${esc(s.lowCtrCount ?? 0)}</td>
           <td>${esc(s.decayCount ?? 0)}</td>
           <td>${genCell}</td>
-          <td>${bingCell}</td>
-          ${showBingAi ? `<td>${bingAiCell}</td>` : ''}
-          <td>${na(s.geoHygieneScore)}</td>
-          <td>${na(s.aiSearchBotHits7d)}</td>
-          <td>${clarityCell}</td>
+          ${hasGa4Col ? `<td>${ga4Cell}</td>` : ''}
+          ${hasBingCol ? `<td>${bingCell}</td>` : ''}
+          ${hasBingAiCol ? `<td>${bingAiCell}</td>` : ''}
+          ${hasHygieneCol ? `<td>${na(s.geoHygieneScore)}</td>` : ''}
+          ${hasBotsCol ? `<td>${na(s.aiSearchBotHits7d)}</td>` : ''}
+          ${hasClarityCol ? `<td>${clarityCell}</td>` : ''}
         </tr>`;
-      }).join('') || `<tr><td colspan="${showBingAi ? 13 : 12}">${t.emptyOverview}</td></tr>`;
+      }).join('') || `<tr><td colspan="${visibleCols}">${t.emptyOverview}</td></tr>`;
 
-      const edgeItems = (issues || []).filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15);
+      const hiddenOptional = [];
+      if (!hasBingCol) hiddenOptional.push(t.thBing);
+      if (!hasHygieneCol) hiddenOptional.push(t.thHygiene);
+      if (!hasBotsCol) hiddenOptional.push(t.thBots);
+      if (!hasClarityCol) hiddenOptional.push(t.thClarity);
+      const footEl = document.getElementById('overview-unconfigured');
+      if (ovF.length > 0 && hiddenOptional.length > 0) {
+        footEl.classList.remove('hidden');
+        footEl.textContent = t.unconfiguredFoot.replace('{list}', hiddenOptional.join(', '));
+      } else {
+        footEl.classList.add('hidden');
+      }
+
+      // Edge 7-20
+      const edgeItems = issuesF.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15);
+      document.getElementById('edge-card').classList.toggle('hidden', edgeItems.length === 0);
       if (edgeItems.length > 0) {
-        document.getElementById('edge-card').classList.remove('hidden');
         renderGroupedSiteTable('edge', edgeItems, (i) =>
           `<td>${esc(i.query)}</td>
-           <td>${esc(i.impressions)}</td>
-           <td>${esc(i.clicks)}</td>
+           <td>${esc(fmtNum(i.impressions))}</td>
+           <td>${esc(fmtNum(i.clicks))}</td>
            <td>${pct(i.ctr)}</td>
            <td>${esc(i.position)}</td>
-           <td><code>${esc(i.page)}</code>${i.isCorePage ? ' <span class="pill pill-core">Core</span>' : ''}</td>`
+           <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`
         );
       }
 
-      const ga4Sites = (ga4 || [])
+      // GA4 grouped by site, sorted by sessions desc
+      const ga4Sites = ga4F
         .filter((site) => site && !site.error && site.domain)
         .sort((a, b) => (b.sessions7d || 0) - (a.sessions7d || 0) || String(a.domain).localeCompare(String(b.domain)));
+      document.getElementById('ga4-card').classList.toggle('hidden', ga4Sites.length === 0);
       if (ga4Sites.length > 0) {
-        document.getElementById('ga4-card').classList.remove('hidden');
         const ga4Table = document.getElementById('ga4-channels');
         ga4Table.querySelectorAll('tbody').forEach((el) => el.remove());
         const groupsHtml = ga4Sites.map((site) => {
           const chs = Array.isArray(site.channels) ? site.channels : [];
           const summary = t.ga4SiteSummary
-            .replace('{s}', esc(site.sessions7d ?? 0))
-            .replace('{e}', esc(site.keyEvents7d ?? 0));
+            .replace('{s}', esc(fmtNum(site.sessions7d ?? 0)))
+            .replace('{e}', esc(fmtNum(site.keyEvents7d ?? 0)));
           if (chs.length === 0) {
             return `<tbody class="site-group"><tr>
               <td><code>${esc(site.domain)}</code></td>
@@ -494,10 +1181,10 @@
           const rows = chs.map((ch, idx) =>
             `<tr>
               <td>${idx === 0 ? `<code>${esc(site.domain)}</code><div class="site-meta">${summary}</div>` : ''}</td>
-              <td><span class="pill ${ch.channel === 'ai' ? 'pill-ok' : ''}">${esc(ch.channel)}</span></td>
-              <td>${esc(ch.sessions)}</td>
+              <td>${formatChannelBadge(ch.channel)}</td>
+              <td>${esc(fmtNum(ch.sessions))}</td>
               <td>${pct(ch.engagementRate)}</td>
-              <td>${esc(ch.keyEvents)}</td>
+              <td>${esc(fmtNum(ch.keyEvents))}</td>
               <td><strong>${pct(ch.conversionRate)}</strong></td>
             </tr>`
           ).join('');
@@ -506,17 +1193,18 @@
         ga4Table.insertAdjacentHTML('beforeend', groupsHtml);
       }
 
-      const genAiAvailable = (genAi || []).filter((g) => g.available);
+      // GSC Generative AI
+      const genAiAvailable = genAiF.filter((g) => g.available);
+      document.getElementById('genai-card').classList.toggle('hidden', genAiAvailable.length === 0);
       if (genAiAvailable.length > 0) {
-        document.getElementById('genai-card').classList.remove('hidden');
         document.querySelector('#genai-sites tbody').innerHTML = genAiAvailable.map((g) => {
           const topPages = (g.topPages || []).slice(0, 3).map((p) =>
-            `<div><code>${esc(p.page)}</code> ${esc(p.aiImpressions)} imp / ${esc(p.aiClicks)} clk</div>`
+            `<div><code>${esc(p.page)}</code> ${esc(fmtNum(p.aiImpressions))} imp / ${esc(fmtNum(p.aiClicks))} clk</div>`
           ).join('');
           return `<tr>
             <td><code>${esc(g.domain)}</code></td>
-            <td>${esc(g.totals?.impressions)}${fmtDelta(g.impDelta)}</td>
-            <td>${esc(g.totals?.clicks)}${fmtDelta(g.clickDelta)}</td>
+            <td>${esc(fmtNum(g.totals?.impressions))}${fmtDelta(g.impDelta)}</td>
+            <td>${esc(fmtNum(g.totals?.clicks))}${fmtDelta(g.clickDelta)}</td>
             <td>${pct(g.totals?.ctr)}</td>
             <td>${pct(g.aiImpressionShare)}</td>
             <td>${esc((g.highImpLowCtrPages || []).length)}</td>
@@ -525,9 +1213,10 @@
         }).join('');
       }
 
-      const bingAiSites = (bingAi || []).filter((b) => b.available);
+      // Bing AI
+      const bingAiSites = bingAiF.filter((b) => b.available);
+      document.getElementById('bingai-card').classList.toggle('hidden', bingAiSites.length === 0);
       if (bingAiSites.length > 0) {
-        document.getElementById('bingai-card').classList.remove('hidden');
         const pctDelta = (v) => (v === null || v === undefined ? '' : ` <span class="${v >= 0 ? 'ok' : 'alert'}">(${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%)</span>`);
         const mix = (list) => (list || []).slice(0, 2).map((x) => `${esc(x.name)} ${pct(x.share)}`).join(' · ');
         document.querySelector('#bingai-sites tbody').innerHTML = bingAiSites.map((b) => {
@@ -548,30 +1237,32 @@
           </tr>`;
         }).join('');
         const lowShare = bingAiSites.flatMap((b) => (b.lowShareQueries || []).slice(0, 8).map((q) => ({ domain: b.domain, ...q })));
+        document.getElementById('bingai-lowshare-wrap').classList.toggle('hidden', lowShare.length === 0);
         if (lowShare.length > 0) {
-          document.getElementById('bingai-lowshare-wrap').classList.remove('hidden');
           renderGroupedSiteTable('bingai-lowshare', lowShare, (q) =>
             `<td>${esc(q.query)}</td><td>${esc(q.citations)}</td><td class="alert">${pct(q.citationShare)}</td><td>${esc([q.intent, q.topic].filter(Boolean).join(' / ') || '—')}</td>`
           );
         }
       }
 
+      // Extra search types
       const extraRows = [];
-      for (const site of (extraTypes || [])) {
+      for (const site of extraF) {
         for (const item of (site.types || [])) extraRows.push({ domain: site.domain, ...item });
       }
+      document.getElementById('extra-types-card').classList.toggle('hidden', extraRows.length === 0);
       if (extraRows.length > 0) {
-        document.getElementById('extra-types-card').classList.remove('hidden');
         renderGroupedSiteTable('extra-types', extraRows, (r) => {
           if (r.error) return `<td><code>${esc(r.searchType)}</code></td><td colspan="4" class="alert">${esc(r.error)}</td>`;
           const genCell = r.generativeAi ? `${esc(r.generativeAi.impressions)} / ${esc(r.generativeAi.clicks)}` : '<span class="muted">N/A</span>';
-          return `<td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(r.impressions)}</td><td>${esc(r.clicks)}</td><td>${pct(r.ctr)}</td><td>${genCell}</td>`;
+          return `<td><span class="pill">${esc(r.searchType)}</span></td><td>${esc(fmtNum(r.impressions))}</td><td>${esc(fmtNum(r.clicks))}</td><td>${pct(r.ctr)}</td><td>${genCell}</td>`;
         });
       }
 
-      const claritySites = (clarity || []).filter((c) => c.insights);
+      // Clarity
+      const claritySites = clarityF.filter((c) => c.insights);
+      document.getElementById('clarity-card').classList.toggle('hidden', claritySites.length === 0);
       if (claritySites.length > 0) {
-        document.getElementById('clarity-card').classList.remove('hidden');
         const frictionRows = [];
         const channelRows = [];
         for (const c of claritySites) {
@@ -581,17 +1272,16 @@
         renderGroupedSiteTable('clarity-friction', frictionRows, (f) =>
           `<td><code>${esc(f.path)}</code></td>
            <td>${esc(f.device)}</td>
-           <td>${esc(f.sessions)}</td>
+           <td>${esc(fmtNum(f.sessions))}</td>
            <td>${f.scrollDepth !== null ? `${esc(f.scrollDepth)}%` : '—'}</td>
            <td class="alert">${esc(f.deadClicks)} / ${esc(f.rageClicks)} / ${esc(f.quickbackSessionPct)}% / ${esc(f.scriptErrors)}</td>`,
           { emptyHtml: `<tr><td colspan="6" class="ok">${t.emptyClarityFriction}</td></tr>` }
         );
-
+        document.getElementById('clarity-channels-wrap').classList.toggle('hidden', channelRows.length === 0);
         if (channelRows.length > 0) {
-          document.getElementById('clarity-channels-wrap').classList.remove('hidden');
           renderGroupedSiteTable('clarity-channels', channelRows, (ch) =>
             `<td>${esc(ch.channel)}</td>
-             <td>${esc(ch.sessions)}</td>
+             <td>${esc(fmtNum(ch.sessions))}</td>
              <td>${ch.avgScrollDepth !== null ? `${esc(ch.avgScrollDepth)}%` : '—'}</td>
              <td>${esc(ch.avgActiveTimeSec)}s</td>
              <td>${esc(ch.avgQuickbackPct)}%</td>
@@ -600,9 +1290,12 @@
         }
       }
 
+      // Cookieless
+      const selectedSiteIds = new Set(ovF.map((s) => s.siteId));
       if (cl && Array.isArray(cl.sites)) {
-        document.getElementById('cookieless-card').classList.remove('hidden');
-        document.querySelector('#cookieless tbody').innerHTML = cl.sites.map((s) => {
+        const clSites = selectedDomain === 'all' ? cl.sites : cl.sites.filter((s) => selectedSiteIds.has(s.site_id));
+        document.getElementById('cookieless-card').classList.toggle('hidden', clSites.length === 0 && selectedDomain !== 'all');
+        document.querySelector('#cookieless tbody').innerHTML = clSites.map((s) => {
           const ai = (s.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
           const aiPages = (s.ai_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const alerts = (s.fake_traffic_alerts || []).length
@@ -611,15 +1304,15 @@
           const pages = (s.top_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           return `<tr>
             <td><code>${esc(s.site_id)}</code></td>
-            <td>${esc(s.pv)} / ${esc(s.uv)}</td>
+            <td>${esc(fmtNum(s.pv))} / ${esc(fmtNum(s.uv))}</td>
             <td>${s.datacenter_share >= 0.25 ? '<span class="alert">' : ''}${esc(Math.round((s.datacenter_share || 0) * 100))}%${s.datacenter_share >= 0.25 ? '</span>' : ''}</td>
-            <td>${esc(s.ai_visitors)}${ai ? `<div class="muted">${ai}</div>` : ''}</td>
+            <td>${esc(fmtNum(s.ai_visitors))}${ai ? `<div class="muted">${ai}</div>` : ''}</td>
             <td>${aiPages || '—'}</td>
             <td>${alerts}</td>
             <td>${pages || '—'}</td>
           </tr>`;
         }).join('') || `<tr><td colspan="7">${t.emptyVisits}</td></tr>`;
-        const convSites = cl.sites.filter((s) => (s.events || []).length);
+        const convSites = clSites.filter((s) => (s.events || []).length);
         document.getElementById('conversions').classList.toggle('hidden', convSites.length === 0);
         document.querySelector('#conversions tbody').innerHTML = convSites.map((s) => {
           const evs = s.events.map((e) => `<div><code>${esc(e.name)}</code> ${esc(e.count)} / ${esc(e.visitors)}</div>`).join('');
@@ -630,12 +1323,15 @@
       } else if (cl && cl.error) {
         document.getElementById('cookieless-card').classList.remove('hidden');
         document.querySelector('#cookieless tbody').innerHTML = `<tr><td colspan="7" class="alert">${t.collectorErr}${esc(cl.error)}</td></tr>`;
+      } else {
+        document.getElementById('cookieless-card').classList.add('hidden');
       }
 
-      const validHygiene = (hygiene || []).filter((h) => h && h.checks);
+      // GEO Hygiene
+      const validHygiene = hygieneF.filter((h) => h && h.checks);
+      document.getElementById('hygiene-card').classList.toggle('hidden', validHygiene.length === 0);
       if (validHygiene.length > 0) {
-        const ovByDomain = new Map((ov || []).map((s) => [s.domain, s]));
-        document.getElementById('hygiene-card').classList.remove('hidden');
+        const ovByDomain = new Map(ovF.map((s) => [s.domain, s]));
         document.querySelector('#hygiene tbody').innerHTML = validHygiene.map((h) => {
           const c = h.checks;
           const s = ovByDomain.get(h.domain) || {};
@@ -658,9 +1354,10 @@
         }).join('');
       }
 
-      if (Array.isArray(history) && history.length > 0) {
-        document.getElementById('history-card').classList.remove('hidden');
-        document.querySelector('#history tbody').innerHTML = history.map((h) => {
+      // History trends
+      document.getElementById('history-card').classList.toggle('hidden', historyF.length === 0);
+      if (historyF.length > 0) {
+        document.querySelector('#history tbody').innerHTML = historyF.map((h) => {
           const l = h.latest || {};
           const d = h.deltaVsPrev || {};
           return `<tr>
@@ -675,8 +1372,9 @@
         }).join('');
       }
 
-      renderGroupedSiteTable('questions', (qs || []).slice(0, 20), (q) =>
-        `<td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(q.impressions)}</td><td>${esc(q.position)}</td><td>${esc(q.page)}</td>`,
+      // Questions
+      renderGroupedSiteTable('questions', qsF.slice(0, 20), (q) =>
+        `<td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(fmtNum(q.impressions))}</td><td>${esc(q.position)}</td><td><code>${esc(q.page)}</code></td>`,
         { emptyHtml: `<tr><td colspan="6">${t.emptyQuestions}</td></tr>` }
       );
     }
@@ -691,14 +1389,33 @@
       });
     });
 
+    document.querySelectorAll('.seg-btn[data-range]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chartRange = Number(btn.dataset.range) || 90;
+        render();
+      });
+    });
+
+    document.querySelectorAll('.metric-chip[data-metric]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.metric;
+        if (activeMetrics.has(m)) {
+          if (activeMetrics.size > 1) activeMetrics.delete(m);
+        } else {
+          activeMetrics.add(m);
+        }
+        render();
+      });
+    });
+
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
-        'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-extra-types.json', 'clarity.json', 'geo-hygiene.json', 'history-trends.json',
-        'bing-ai.json',
+        'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-daily.json', 'gsc-extra-types.json',
+        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing-ai.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, extraTypes, clarity, hygiene, history, bingAi };
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi };
       render();
     }
     load();

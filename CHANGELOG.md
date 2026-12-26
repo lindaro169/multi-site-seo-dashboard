@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Interactive GSC Performance 90-day trend chart & dashboard UX overhaul** (`src/lib/gsc-daily.mjs`, `dashboard/index.html`):
+  - `npm run fetch` now pulls daily GSC Clicks / Impressions / CTR / Avg Position via `fetchGscDaily()` into `data/latest/gsc-daily.json` with `context/changelog.md` edit markers.
+  - Zero-dependency SVG performance chart (`7d` / `28d` / `90d`, toggleable Clicks / Impressions / CTR / inverted Avg Position, hover crosshair tooltip).
+  - Global site filter bar, 4-card KPI summary, Top 5 Priority Actions with one-click command copy, automatic hiding of unconfigured `N/A` overview columns, site-grouped tables across all multi-row cards, explicit `English | 中文` toggle, and localized channel badges with attribution tooltips.
 - **`npm run doctor` self-check CLI** (`src/doctor.mjs`, `src/lib/doctor.mjs`): offline config & format validation (Node >= 20.12, `.env`, `sites.json`, Google OAuth/service account scopes, GA4 `G-` / `properties/` mistake detection, Cloudflare/Bing/Clarity/IndexNow/Collector pairing) plus optional `--live` read-only API connectivity probes (skips Clarity quota & paid AgentGate endpoints) and `--json` output.
 - **First-run checklist & troubleshooting guide** ([`docs/SETUP.md`](docs/SETUP.md)): staged onboarding (5-minute core setup → optional free sources → cookieless collector → optional paid probes) and common error resolution table.
 - **GitHub Actions CI & Release workflows**:

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
-import { fetchGa4Summary, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
+import { fetchGa4Summary, fetchGscDaily, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
+import { buildGscDailyReport } from './lib/gsc-daily.mjs';
 import { resolveGoogleToken } from './lib/google-oauth.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
 import { fetchBingStats } from './lib/bing.mjs';
@@ -51,12 +52,16 @@ async function fetchCookielessStats() {
 async function syncGsc(site, token) {
   if (!token || !site.gscSiteUrl) return { status: 'manual_files', genAiStatus: 'manual_files' };
   const w = gscWindows();
-  const [current, previous] = await Promise.all([
+  const [current, previous, daily] = await Promise.all([
     fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }),
     fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.previous[0], endDate: w.previous[1] }),
+    fetchGscDaily({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }).catch(() => null),
   ]);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), current);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), previous);
+  if (Array.isArray(daily)) {
+    writeJson(path.join(RAW_DIR, `${site.id}-gsc-daily-90d.json`), daily);
+  }
 
   let genAiStatus = 'unavailable';
   try {
@@ -125,6 +130,7 @@ async function main() {
   const geoHygieneReport = [];
   const historyTrends = [];
   const gscExtraTypesReport = [];
+  const gscDailySites = [];
 
   // 登录过（npm run login）用登录；否则用服务账号；都没有就用手动导出的文件
   const googleToken = await resolveGoogleToken();
@@ -139,6 +145,8 @@ async function main() {
     }
     const gscCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), []);
     const gscPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), []);
+    const gscDaily = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-daily-90d.json`), []);
+    gscDailySites.push({ siteId: site.id, domain: site.domain, days: gscDaily });
     const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || [], { siteType });
     const corePageSet = new Set((gscAnalysis.summary.corePages || []).map((p) => p.page));
 
@@ -344,12 +352,16 @@ async function main() {
     }
   }
 
+  const changelogText = fs.existsSync('context/changelog.md') ? fs.readFileSync('context/changelog.md', 'utf8') : '';
+  const gscDailyReport = buildGscDailyReport({ sitesData: gscDailySites, changelogText });
+
   writeJson(path.join(DATA_DIR, 'overview.json'), overview);
   writeJson(path.join(DATA_DIR, 'priority-issues.json'), priorityIssues);
   writeJson(path.join(DATA_DIR, 'question-gaps.json'), questionGaps);
   writeJson(path.join(DATA_DIR, 'business-cockpit.json'), businessCockpit);
   writeJson(path.join(DATA_DIR, 'ga4.json'), ga4Report);
   writeJson(path.join(DATA_DIR, 'gsc-genai.json'), genAiReport);
+  writeJson(path.join(DATA_DIR, 'gsc-daily.json'), gscDailyReport);
   writeJson(path.join(DATA_DIR, 'clarity.json'), clarityReport);
   writeJson(path.join(DATA_DIR, 'bing.json'), bingReport);
   writeJson(path.join(DATA_DIR, 'bing-ai.json'), bingAiReport);
