@@ -528,10 +528,13 @@
         gscChartEmpty: 'No daily GSC trend data yet. Run `npm run fetch` to pull 90-day daily clicks and impressions.',
         changelogTag: 'Site edit:',
         actionsTitle: 'Top 5 Priority Actions',
-        actionsNote: 'Highest-impact items to fix first · click to copy command',
-        copyCmd: 'Copy command',
+        actionsNote: 'Highest-impact items to fix first · click to copy a ready-to-paste AI prompt',
+        copyCmd: 'Ask AI',
         copied: 'Copied ✓',
         copyFailed: 'Copy failed',
+        promptDrop: 'Diagnose the traffic drop on {domain} (site_id: {siteId}) using run_drop_diagnosis and explain the top losing pages and root causes.',
+        promptAudit: 'Audit and optimize {page} using get_page_audit_context (propose Title/Meta, H2, FAQ, and CRO fixes).',
+        promptPatrol: 'Run a weekly SEO & GEO anomaly check for {domain} using get_site_anomalies and list the highest-impact fixes.',
         snapshotAt: 'Snapshot: {time}',
         snapshotStale: 'Snapshot is {n}d old · run npm run fetch',
         sourceErrorsTitle: 'Source issues detected:',
@@ -661,10 +664,13 @@
         gscChartEmpty: '暂无 GSC 每日趋势数据。请重新运行 `npm run fetch` 拉取近 90 天每日点击与曝光。',
         changelogTag: '站点改版：',
         actionsTitle: '本周 Top 5 优先动作',
-        actionsNote: '按影响排序最值得先处理的页面 · 点击复制命令交给 AI 助手执行',
-        copyCmd: '复制命令',
+        actionsNote: '按影响排序最值得先处理的页面 · 点击复制可直接发给 AI 的诊断指令',
+        copyCmd: '复制给 AI',
         copied: '已复制 ✓',
         copyFailed: '复制失败',
+        promptDrop: '帮我排查 {domain}（site_id: {siteId}）的流量下跌原因，调用 run_drop_diagnosis 找出跌得最惨的页面和根因。',
+        promptAudit: '帮我诊断并优化页面 {page}，调用 get_page_audit_context 给出标题、H2、FAQ 和转化改写建议。',
+        promptPatrol: '帮我巡检 {domain} 的最新 SEO 与 GEO 异常，调用 get_site_anomalies 按优先级列出最该先修的问题。',
         snapshotAt: '数据快照：{time}',
         snapshotStale: '快照已过 {n} 天 · 建议运行 npm run fetch',
         sourceErrorsTitle: '数据源异常提醒：',
@@ -1345,10 +1351,23 @@
       }
       card.classList.remove('hidden');
 
-      const cmdFor = (item) => (
+      const promptFor = (item) => {
+        const siteId = item.siteId || item.domain || '';
+        const domain = item.domain || siteId;
+        if (item.issueType === 'traffic_drop_cliff' || item.issueType === 'decay_90d') {
+          return t.promptDrop.replace('{domain}', domain).replace('{siteId}', siteId);
+        }
+        if (item.page) {
+          return t.promptAudit.replace('{page}', item.page);
+        }
+        return t.promptPatrol.replace('{domain}', domain);
+      };
+      const labelFor = (item) => (
         item.issueType === 'traffic_drop_cliff' || item.issueType === 'decay_90d'
-          ? `npm run diagnose-drop -- ${item.siteId || item.domain}`
-          : (item.page ? `/audit-page ${item.page}` : `/weekly-patrol`)
+          ? (lang === 'zh' ? `排查 ${item.domain} 下跌原因` : `Diagnose ${item.domain} drop`)
+          : (item.page
+            ? (lang === 'zh' ? `诊断优化此页面` : `Audit this page`)
+            : (lang === 'zh' ? `巡检 ${item.domain} 异常` : `Patrol ${item.domain}`))
       );
 
       listEl.innerHTML = ranked.map((grp, idx) => {
@@ -1367,7 +1386,8 @@
               ? `"${item.query}" · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk${item.position ? ` · pos ${item.position}` : ''}${item.page ? ` → ${item.page}` : ''}`
               : `${item.page || item.domain} · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk`));
         const extraNote = grp.count > 1 ? ` · ${t.moreIssuesOnPage.replace('{n}', grp.count - 1)}` : '';
-        const cmd = cmdFor(item);
+        const promptText = promptFor(item);
+        const shortLabel = labelFor(item);
         return `<div class="action-item">
           <div class="action-main">
             <div class="action-top">
@@ -1378,15 +1398,15 @@
             </div>
             <div class="action-detail">${esc(detailBase + extraNote)}</div>
           </div>
-          <button type="button" class="copy-btn" data-copy-idx="${idx}" title="${esc(cmd)}">${esc(t.copyCmd)}: <code>${esc(cmd.length > 34 ? cmd.slice(0, 32) + '…' : cmd)}</code></button>
+          <button type="button" class="copy-btn" data-copy-idx="${idx}" title="${esc(promptText)}">${esc(t.copyCmd)}: ${esc(shortLabel)}</button>
         </div>`;
       }).join('');
 
       listEl.querySelectorAll('.copy-btn').forEach((btn, idx) => {
-        const cmd = cmdFor(ranked[idx].primary);
+        const promptText = promptFor(ranked[idx].primary);
         btn.addEventListener('click', async () => {
           const orig = btn.innerHTML;
-          const ok = await copyTextReliable(cmd);
+          const ok = await copyTextReliable(promptText);
           btn.classList.toggle('copy-err', !ok);
           btn.textContent = ok ? t.copied : t.copyFailed;
           setTimeout(() => {

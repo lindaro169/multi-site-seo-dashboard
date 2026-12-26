@@ -1,16 +1,80 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { execFile, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { isMainModule } from './lib/cli.mjs';
+import { runDoctor } from './lib/doctor.mjs';
+import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
+import { startServer } from './serve.mjs';
 
-const DATA_DIR = path.resolve('data/latest');
-const readJson = (name) => {
-  try { return JSON.parse(fs.readFileSync(path.join(DATA_DIR, name), 'utf8')); } catch { return []; }
-};
+const DEFAULT_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SITE_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-const TOOLS = [
+export const TOOLS = [
+  {
+    name: 'check_setup_status',
+    description: 'Check local setup status (Google OAuth / Search Console & GA4 scopes, sites.json, optional integrations, snapshot freshness) without requiring the user to open a terminal. Call this first when a user starts using the dashboard or asks what needs to be configured.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        live: { type: 'boolean', description: 'When true, also run safe read-only API connectivity checks (skips Clarity quota and paid AgentGate endpoints).' },
+      },
+    },
+  },
+  {
+    name: 'connect_google',
+    description: 'Sign in with Google (read-only Search Console + GA4) by opening the user browser to Google OAuth consent screen. Automatically discovers Search Console sites, matches GA4 properties by domain, and creates sites.json if missing. Never overwrites an existing sites.json.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'refresh_snapshots',
+    description: 'Fetch fresh SEO, GEO, GA4, Clarity, Bing, Cloudflare AI crawler, and cookieless analytics snapshots into data/latest/ (equivalent to running `npm run fetch`). Free & local; skips paid AgentGate probes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        force_clarity: { type: 'boolean', description: 'Bypass same-day Clarity cache (uses 2 of 10 daily requests per site). Default false.' },
+        skip_hygiene: { type: 'boolean', description: 'Skip HTTP GEO hygiene checks (robots.txt, llms.txt, sitemap). Default false.' },
+      },
+    },
+  },
+  {
+    name: 'open_dashboard',
+    description: 'Start the local loopback-only visual dashboard server (127.0.0.1) and return its clickable URL (optionally opening it in the user browser).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        open_browser: { type: 'boolean', description: 'Open the dashboard URL in the default browser automatically. Default true.' },
+      },
+    },
+  },
+  {
+    name: 'run_drop_diagnosis',
+    description: 'Run automated traffic-drop diagnosis for a site: pinpoint the click cliff date, list top losing pages/queries, run free Google URL Inspection checks on the worst losers, and correlate with changelog.md and GSC Generative AI.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        site_id: { type: 'string', description: 'Site id from sites.json / overview.json.' },
+        days: { type: 'number', description: 'Lookback window in days (default 90, range 14-180).' },
+        inspect_limit: { type: 'number', description: 'Max losing URLs to inspect via Google URL Inspection API (default 5, range 0-10).' },
+      },
+      required: ['site_id'],
+    },
+  },
+  {
+    name: 'get_page_audit_context',
+    description: 'Gather all local SEO, GEO, UX friction, AI visibility, question gaps, and 14-day changelog history for a specific page URL so you can audit and propose Title/Meta/H2/FAQ/CRO rewrites without manual CLI commands.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Full page URL (https://...) to audit.' },
+      },
+      required: ['url'],
+    },
+  },
   {
     name: 'get_site_anomalies',
-    description: 'Return overview and priority SEO/GEO anomalies (7-20 near-zero click, low CTR, 90d decay, Bing index drops, Bing AI citation drops, Clarity UX friction, fake traffic) from local snapshots.',
+    description: 'Return overview and priority SEO/GEO anomalies (traffic cliff drops, 90d decay & vanished queries, 7-20 near-zero click, low CTR, Bing index drops, Bing AI citation drops, Clarity UX friction, fake traffic) from local snapshots.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
   {
@@ -20,7 +84,7 @@ const TOOLS = [
   },
   {
     name: 'get_cookieless_stats',
-    description: 'Return 7-day cookieless analytics per site: PV/UV, AI referral visitors by assistant, AI landing pages, top landing pages, countries, fake traffic alerts, conversion events (`events`) and the same-day page path of recent conversions (`conversion_paths`).',
+    description: 'Return 7-day cookieless analytics per site: PV/UV, full traffic channels (`sources`), `top_referrers`, `top_countries`, AI referral visitors by assistant, AI landing pages, top landing pages, fake traffic alerts, conversion events (`events`) and same-day `conversion_paths`.',
     inputSchema: { type: 'object', properties: { site_id: { type: 'string' } } },
   },
   {
@@ -50,85 +114,347 @@ const TOOLS = [
   },
   {
     name: 'get_channel_conversions',
-    description: 'Return GA4 7-day channel conversion rates (SEO vs AI vs Social vs Direct) and top landing pages.',
+    description: 'Return GA4 7-day channel conversion rates (official sessionKeyEventRate across SEO vs AI vs Social vs Direct) and top landing pages.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
   },
   {
     name: 'get_drop_diagnosis',
-    description: 'Return the latest automated traffic-drop diagnosis report (drop cliff date, top losing pages/queries, URL Inspection index verdicts, changelog & AI cannibalization correlation) for a site.',
+    description: 'Return the latest saved traffic-drop diagnosis report (drop cliff date, top losing pages/queries, URL Inspection index verdicts, changelog & AI cannibalization correlation) for a site.',
     inputSchema: { type: 'object', properties: { site_id: { type: 'string' } }, required: ['site_id'] },
   },
 ];
 
-function handleTool(name, args = {}) {
-  const domain = args.domain?.toLowerCase();
-  const filterByDomain = (arr) => (domain ? (Array.isArray(arr) ? arr : []).filter((x) => (x.domain || '').toLowerCase() === domain) : arr);
-  if (name === 'get_site_anomalies') {
-    return { overview: filterByDomain(readJson('overview.json')), issues: filterByDomain(readJson('priority-issues.json')).slice(0, 30) };
-  }
-  if (name === 'get_question_gaps') {
-    return filterByDomain(readJson('question-gaps.json')).slice(0, args.limit || 25);
-  }
-  if (name === 'get_cookieless_stats') {
-    const stats = readJson('cookieless-stats.json');
-    const sites = Array.isArray(stats?.sites) ? stats.sites : [];
-    return args.site_id ? sites.filter((s) => s.site_id === args.site_id) : sites;
-  }
-  if (name === 'get_top_ai_crawled_pages') {
-    return filterByDomain(readJson('overview.json')).map((s) => ({
-      domain: s.domain,
-      aiSearchBotHits7d: s.aiSearchBotHits7d,
-      aiReferralVisitors7d: s.aiReferralVisitors7d,
-      topAiCrawledPages: s.topAiCrawledPages,
-    }));
-  }
-  if (name === 'get_genai_report') {
-    return filterByDomain(readJson('gsc-genai.json'));
-  }
-  if (name === 'get_bing_ai_performance') {
-    return filterByDomain(readJson('bing-ai.json'));
-  }
-  if (name === 'get_clarity_insights') {
-    return filterByDomain(readJson('clarity.json'));
-  }
-  if (name === 'get_geo_hygiene') {
-    return {
-      hygiene: filterByDomain(readJson('geo-hygiene.json')),
-      bing: filterByDomain(readJson('bing.json')),
-    };
-  }
-  if (name === 'get_channel_conversions') {
-    return filterByDomain(readJson('ga4.json'));
-  }
-  if (name === 'get_drop_diagnosis') {
-    const id = String(args.site_id || '').replace(/[^a-z0-9._-]/gi, '');
-    if (!id) throw new Error('site_id is required');
-    return readJson(`${id}-drop-diagnosis.json`);
-  }
-  throw new Error(`Unknown tool: ${name}`);
+function defaultRunNodeScript(scriptPath, args, { cwd, env, timeoutMs = 180_000 }) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      process.execPath,
+      [scriptPath, ...args],
+      { cwd, env, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          const detail = String(stderr || stdout || err.message).trim().slice(0, 400);
+          reject(new Error(detail || err.message));
+          return;
+        }
+        resolve({ stdout: String(stdout || '').trim(), stderr: String(stderr || '').trim() });
+      },
+    );
+  });
 }
 
-const rl = readline.createInterface({ input: process.stdin });
-rl.on('line', (line) => {
-  if (!line.trim()) return;
-  let req;
-  try { req = JSON.parse(line); } catch { return; }
-  const { id, method, params } = req;
-  if (id === undefined) return;
+function defaultOpenUrl(url) {
+  const { cmd, args, options } = browserOpenCommand(url);
+  const child = spawn(cmd, args, options);
+  child.on('error', () => {});
+  child.unref();
+}
+
+function normUrl(raw = '') {
   try {
-    let result;
-    if (method === 'initialize') {
-      result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'multi-site-seo-dashboard-local', version: '1.4.0' } };
-    } else if (method === 'tools/list') {
-      result = { tools: TOOLS };
-    } else if (method === 'tools/call') {
-      const data = handleTool(params?.name, params?.arguments);
-      result = { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
-    } else {
-      result = {};
-    }
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
-  } catch (err) {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } }) + '\n');
+    const u = new URL(String(raw).trim());
+    const pathname = u.pathname.replace(/\/+$/, '') || '/';
+    return {
+      host: u.hostname.toLowerCase().replace(/^www\./, ''),
+      pathname: pathname.toLowerCase(),
+      full: `${u.origin.toLowerCase()}${pathname.toLowerCase()}`,
+    };
+  } catch {
+    return null;
   }
-});
+}
+
+function parseRecentChangelog(changelogText = '', targetNorm = null, now = new Date()) {
+  if (!changelogText) return { matchingEntries: [], recent14dEntries: [], inObservationWindow: false };
+  const cutoff = new Date(now.getTime() - 14 * 86400_000).toISOString().slice(0, 10);
+  const matchingEntries = [];
+  const recent14dEntries = [];
+  for (const line of String(changelogText).split(/\r?\n/)) {
+    const m = line.match(/\[(\d{4}-\d{2}-\d{2})\]\s*(.*)/);
+    if (!m) continue;
+    const [, date, summary] = m;
+    const entry = { date, summary: summary.trim() };
+    if (date >= cutoff) recent14dEntries.push(entry);
+    if (targetNorm) {
+      const lower = summary.toLowerCase();
+      if (lower.includes(targetNorm.full) || (targetNorm.pathname !== '/' && lower.includes(targetNorm.pathname))) {
+        matchingEntries.push(entry);
+      }
+    }
+  }
+  const inObservationWindow = matchingEntries.some((e) => e.date >= cutoff);
+  return { matchingEntries, recent14dEntries, inObservationWindow };
+}
+
+export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps = {} } = {}) {
+  const dataDir = path.join(root, 'data/latest');
+  const runDoctorImpl = deps.runDoctor || runDoctor;
+  const runLoginImpl = deps.runLogin || runLogin;
+  const discoverGoogleSitesImpl = deps.discoverGoogleSites || discoverGoogleSites;
+  const startServerImpl = deps.startServer || startServer;
+  const openUrlImpl = deps.openUrl || defaultOpenUrl;
+  const runNodeScriptImpl = deps.runNodeScript || defaultRunNodeScript;
+
+  let dashboardServer = null;
+  let dashboardUrl = null;
+
+  const readJson = (name, fallback = []) => {
+    try { return JSON.parse(fs.readFileSync(path.join(dataDir, name), 'utf8')); } catch { return fallback; }
+  };
+
+  async function handleTool(name, args = {}) {
+    const domain = args.domain?.toLowerCase();
+    const filterByDomain = (arr) => (domain ? (Array.isArray(arr) ? arr : []).filter((x) => (x.domain || '').toLowerCase() === domain) : arr);
+
+    if (name === 'check_setup_status') {
+      const report = await runDoctorImpl({ cwd: root, env, live: Boolean(args.live) });
+      const authCheck = report.checks.find((c) => c.id === 'google.auth');
+      const snapCheck = report.checks.find((c) => c.id === 'snapshot.latest');
+      let nextAction = 'Ready. Ask questions or call open_dashboard to inspect your sites.';
+      if (authCheck && authCheck.status !== 'ok') {
+        nextAction = 'Call connect_google to sign in with Google (read-only Search Console & GA4) and auto-generate sites.json.';
+      } else if (!snapCheck || snapCheck.status !== 'ok') {
+        nextAction = 'Call refresh_snapshots to pull fresh SEO, GEO, and GA4 data into data/latest/.';
+      }
+      return { ...report, nextAction };
+    }
+
+    if (name === 'connect_google') {
+      const result = await runLoginImpl({
+        env,
+        log: (msg) => process.stderr.write(`${msg}\n`),
+      });
+      const found = await discoverGoogleSitesImpl(result.accessToken);
+      const draft = buildSitesDraft(found);
+      const sitesPath = path.join(root, 'sites.json');
+      let sitesCreated = false;
+      let newlyDiscovered = [];
+
+      if (!fs.existsSync(sitesPath)) {
+        if (draft.length > 0) {
+          fs.writeFileSync(sitesPath, JSON.stringify(draft, null, 2) + '\n');
+          sitesCreated = true;
+        }
+      } else {
+        const existing = new Set(
+          (JSON.parse(fs.readFileSync(sitesPath, 'utf8')) || []).map((s) => String(s.domain || '').toLowerCase()),
+        );
+        newlyDiscovered = draft.filter((s) => !existing.has(String(s.domain || '').toLowerCase()));
+      }
+
+      return {
+        signedIn: true,
+        tokenFile: result.file,
+        missingScopes: result.missing || [],
+        gscSitesFound: found.gsc.length,
+        ga4PropertiesFound: found.ga4.length,
+        sitesCreated,
+        sites: draft,
+        newlyDiscovered,
+        nextStep: 'Call refresh_snapshots to pull your data, then open_dashboard to view it visually.',
+      };
+    }
+
+    if (name === 'refresh_snapshots') {
+      const cliArgs = [];
+      if (args.force_clarity) cliArgs.push('--force-clarity');
+      if (args.skip_hygiene) cliArgs.push('--skip-hygiene');
+      const scriptPath = path.join(root, 'src/fetch-all.mjs');
+      const run = await runNodeScriptImpl(scriptPath, cliArgs, { cwd: root, env });
+      const overview = readJson('overview.json', []);
+      return {
+        ok: true,
+        summary: run.stdout || `Updated ${overview.length} site(s)`,
+        warnings: run.stderr ? run.stderr.split(/\r?\n/).filter(Boolean).slice(0, 10) : [],
+        sitesCount: overview.length,
+        overview,
+        nextStep: 'Call open_dashboard to view the updated dashboard or get_site_anomalies for top issues.',
+      };
+    }
+
+    if (name === 'open_dashboard') {
+      if (!dashboardServer || !dashboardServer.listening) {
+        dashboardServer = await startServerImpl({ root });
+        const addr = dashboardServer.address();
+        dashboardUrl = `http://127.0.0.1:${addr.port}/dashboard/`;
+      }
+      const shouldOpen = args.open_browser !== false;
+      let openedBrowser = false;
+      if (shouldOpen) {
+        try {
+          openUrlImpl(dashboardUrl);
+          openedBrowser = true;
+        } catch {
+          openedBrowser = false;
+        }
+      }
+      return {
+        url: dashboardUrl,
+        port: dashboardServer.address().port,
+        openedBrowser,
+        note: 'Dashboard is served locally on 127.0.0.1 only and stays available while this MCP server is running.',
+      };
+    }
+
+    if (name === 'run_drop_diagnosis') {
+      const siteId = String(args.site_id || '').trim();
+      if (!siteId || !SITE_ID_RE.test(siteId)) {
+        throw new Error('site_id is required and must contain only letters, digits, dots, underscores, or hyphens.');
+      }
+      const cliArgs = [siteId];
+      if (typeof args.days === 'number' && Number.isFinite(args.days)) {
+        cliArgs.push('--days', String(Math.max(14, Math.min(180, Math.round(args.days)))));
+      }
+      if (typeof args.inspect_limit === 'number' && Number.isFinite(args.inspect_limit)) {
+        cliArgs.push('--inspect-limit', String(Math.max(0, Math.min(10, Math.round(args.inspect_limit)))));
+      }
+      const scriptPath = path.join(root, 'src/diagnose-drop.mjs');
+      const run = await runNodeScriptImpl(scriptPath, cliArgs, { cwd: root, env });
+      const report = readJson(`${siteId}-drop-diagnosis.json`, null);
+      return {
+        ok: true,
+        siteId,
+        summary: run.stdout,
+        report,
+      };
+    }
+
+    if (name === 'get_page_audit_context') {
+      const target = normUrl(args.url);
+      if (!target) throw new Error('url must be a valid http:// or https:// URL.');
+
+      const overview = readJson('overview.json', []);
+      const site = overview.find((s) => String(s.domain || '').toLowerCase().replace(/^www\./, '') === target.host) || null;
+      const matchesPage = (raw) => {
+        if (!raw) return false;
+        const parsed = normUrl(raw);
+        if (parsed) return parsed.host === target.host && parsed.pathname === target.pathname;
+        const cleaned = String(raw).split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
+        return cleaned === target.pathname;
+      };
+
+      const issues = readJson('priority-issues.json', []).filter((i) => matchesPage(i.page));
+      const questionGaps = readJson('question-gaps.json', []).filter((q) => matchesPage(q.page)).slice(0, 20);
+      const genAiSite = readJson('gsc-genai.json', []).find((g) => String(g.domain || '').toLowerCase().replace(/^www\./, '') === target.host);
+      const genAiPage = genAiSite?.topPages?.find((p) => matchesPage(p.page)) || null;
+      const ga4Site = readJson('ga4.json', []).find((g) => String(g.domain || '').toLowerCase().replace(/^www\./, '') === target.host);
+      const ga4Landing = ga4Site?.topLandingPages?.find((p) => matchesPage(p.page)) || null;
+      const claritySite = readJson('clarity.json', []).find((c) => String(c.domain || '').toLowerCase().replace(/^www\./, '') === target.host);
+      const clarityFriction = (claritySite?.insights?.frictionPages || []).filter((f) => matchesPage(f.url || f.path));
+
+      const clStats = readJson('cookieless-stats.json', null);
+      const clSite = site && Array.isArray(clStats?.sites) ? clStats.sites.find((s) => s.site_id === site.siteId) : null;
+      const cookielessLanding = clSite?.top_landing_pages?.find((p) => matchesPage(p.path)) || null;
+      const cookielessAiLanding = clSite?.ai_landing_pages?.find((p) => matchesPage(p.path)) || null;
+
+      const changelogPath = path.join(root, 'context/changelog.md');
+      const changelogText = fs.existsSync(changelogPath) ? fs.readFileSync(changelogPath, 'utf8') : '';
+      const changelog = parseRecentChangelog(changelogText, target);
+
+      return {
+        url: String(args.url).trim(),
+        site: site ? { siteId: site.siteId, domain: site.domain, siteType: site.siteType } : { domain: target.host },
+        issues,
+        questionGaps,
+        genAiPage,
+        ga4Landing,
+        clarityFriction,
+        cookieless: { landing: cookielessLanding, aiLanding: cookielessAiLanding },
+        changelog,
+      };
+    }
+
+    if (name === 'get_site_anomalies') {
+      return { overview: filterByDomain(readJson('overview.json')), issues: filterByDomain(readJson('priority-issues.json')).slice(0, 30) };
+    }
+    if (name === 'get_question_gaps') {
+      return filterByDomain(readJson('question-gaps.json')).slice(0, args.limit || 25);
+    }
+    if (name === 'get_cookieless_stats') {
+      const stats = readJson('cookieless-stats.json', {});
+      const sites = Array.isArray(stats?.sites) ? stats.sites : [];
+      return args.site_id ? sites.filter((s) => s.site_id === args.site_id) : sites;
+    }
+    if (name === 'get_top_ai_crawled_pages') {
+      return filterByDomain(readJson('overview.json')).map((s) => ({
+        domain: s.domain,
+        aiSearchBotHits7d: s.aiSearchBotHits7d,
+        aiTrainingBotHits7d: s.aiTrainingBotHits7d ?? null,
+        aiReferralVisitors7d: s.aiReferralVisitors7d,
+        topAiCrawledPages: s.topAiCrawledPages,
+      }));
+    }
+    if (name === 'get_genai_report') {
+      return filterByDomain(readJson('gsc-genai.json'));
+    }
+    if (name === 'get_bing_ai_performance') {
+      return filterByDomain(readJson('bing-ai.json'));
+    }
+    if (name === 'get_clarity_insights') {
+      return filterByDomain(readJson('clarity.json'));
+    }
+    if (name === 'get_geo_hygiene') {
+      return {
+        hygiene: filterByDomain(readJson('geo-hygiene.json')),
+        bing: filterByDomain(readJson('bing.json')),
+      };
+    }
+    if (name === 'get_channel_conversions') {
+      return filterByDomain(readJson('ga4.json'));
+    }
+    if (name === 'get_drop_diagnosis') {
+      const id = String(args.site_id || '').replace(/[^a-z0-9._-]/gi, '');
+      if (!id) throw new Error('site_id is required');
+      return readJson(`${id}-drop-diagnosis.json`);
+    }
+    throw new Error(`Unknown tool: ${name}`);
+  }
+
+  function close() {
+    if (dashboardServer) {
+      try { dashboardServer.close(); } catch { /* ignore */ }
+      dashboardServer = null;
+      dashboardUrl = null;
+    }
+  }
+
+  return { tools: TOOLS, handleTool, close };
+}
+
+if (isMainModule(import.meta.url)) {
+  try { process.loadEnvFile(path.join(DEFAULT_ROOT, '.env')); } catch { /* optional .env */ }
+  const pkg = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(DEFAULT_ROOT, 'package.json'), 'utf8')); } catch { return {}; }
+  })();
+  const server = createMcpServer({ root: DEFAULT_ROOT, env: process.env });
+  const rl = readline.createInterface({ input: process.stdin });
+
+  rl.on('line', async (line) => {
+    if (!line.trim()) return;
+    let req;
+    try { req = JSON.parse(line); } catch { return; }
+    const { id, method, params } = req;
+    if (id === undefined) return;
+    try {
+      let result;
+      if (method === 'initialize') {
+        result = {
+          protocolVersion: '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'multi-site-seo-dashboard-local', version: pkg.version || '1.4.0' },
+        };
+      } else if (method === 'tools/list') {
+        result = { tools: server.tools };
+      } else if (method === 'tools/call') {
+        const data = await server.handleTool(params?.name, params?.arguments);
+        result = { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      } else {
+        result = {};
+      }
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
+    } catch (err) {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } }) + '\n');
+    }
+  });
+
+  rl.on('close', () => server.close());
+}

@@ -161,11 +161,29 @@ The skills live in `.claude/skills/` and read the local snapshots.
 | `/funnel-audit` | GA4 channel CVR + Clarity `URL × Device` UX friction + Clarity channel behavior + cookieless tracking gaps | free |
 | `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8–20 seeds; optional competitor gap via AgentGate | free, or ~$0.05/competitor |
 
-### Optional local MCP (Claude Desktop)
+### Local MCP Server (Zero-Terminal Chat Workflow for Claude Desktop / Cursor / Claude Code)
 
-Point your MCP config to `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`.
+Add this local `stdio` MCP server once to your AI client config (for example Claude Desktop `claude_desktop_config.json`), then talk in plain language without memorizing any CLI commands:
 
-Tools: `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_bing_ai_performance`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`.
+```json
+{
+  "mcpServers": {
+    "seo-dashboard": {
+      "command": "node",
+      "args": ["/ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs"]
+    }
+  }
+}
+```
+
+Then just ask your AI:
+- *"Check my SEO dashboard setup and connect my Google Search Console & GA4."* → calls `check_setup_status` + `connect_google` (opens Google sign-in in your browser and auto-generates `sites.json`)
+- *"Refresh my SEO data and open the dashboard."* → calls `refresh_snapshots` + `open_dashboard` (opens `http://127.0.0.1:<port>/dashboard/`)
+- *"Why did my site traffic drop last week?"* / *"Audit and optimize `https://example.com/pricing`."* → calls `run_drop_diagnosis` / `get_page_audit_context` automatically
+
+Available MCP tools (16 total, all free & local):
+- **Workflow & Setup (6):** `check_setup_status`, `connect_google`, `refresh_snapshots`, `open_dashboard`, `run_drop_diagnosis`, `get_page_audit_context`
+- **Read-only Snapshot Queries (10):** `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_bing_ai_performance`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`
 
 ## Commands
 

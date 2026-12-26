@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Zero-terminal MCP workflow & friendly AI action prompts** (`src/mcp-server.mjs`, `dashboard/index.html`, `README.md`, `docs/SETUP.md`):
+  - Fixed `mcp-server.mjs` path resolution to always anchor to the repository root (`import.meta.url`) instead of `process.cwd()`, preventing empty results when launched by Claude Desktop from `/` or `$HOME`.
+  - Added 6 free local MCP workflow tools alongside the 10 existing read-only query tools: `check_setup_status`, `connect_google` (opens browser OAuth & creates `sites.json`), `refresh_snapshots`, `open_dashboard` (serves `127.0.0.1` & opens browser), `run_drop_diagnosis`, and `get_page_audit_context`.
+  - Updated Top 5 Priority Actions copy buttons on the dashboard to copy plain-language AI prompts (works in Claude Desktop MCP as well as Claude Code / Cursor) instead of raw CLI commands.
 - **Data accuracy, vanished/decay keyword detection, unified AI & GEO funnel, and cookieless full-channel breakdown** (`src/lib/google.mjs`, `src/lib/gsc-rules.mjs`, `src/lib/gsc-daily.mjs`, `src/fetch-all.mjs`, `collector/src/index.js`, `collector/src/lib.js`, `dashboard/index.html`):
   - Switched GA4 conversion rate to official `sessionKeyEventRate` (session-weighted across channels and sites) so multi-event sessions never show `>100%` CVR.
   - Aligned site-level GSC 90d totals with daily (`dimensions: ['date']`) aggregates, added calendar-accurate `7d` / `28d` WoW/MoM deltas with missing-day zero-filling, surfaced snapshot freshness and per-source error/stale-cache badges instead of masking errors as `0`.

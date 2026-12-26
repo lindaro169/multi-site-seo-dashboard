@@ -10,6 +10,8 @@ Follow the stages below in order and run `npm run doctor` after each stage.
 
 Gets you **Search Console (90d + Generative AI)**, **GA4 channel conversions**, **GEO hygiene**, and the **local dashboard**.
 
+> **Using Claude Desktop / Cursor / Claude Code via MCP?** After cloning the repo, you can skip the CLI commands below: register `node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs` in your MCP config, then tell your AI: *"Check my setup, connect Google Search Console & GA4, fetch data, and open the dashboard."* The AI will call `check_setup_status`, `connect_google`, `refresh_snapshots`, and `open_dashboard` for you automatically.
+
 - [ ] **1. Check Node.js >= 20.12.0**
   ```bash
   node -v
