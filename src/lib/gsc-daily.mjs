@@ -4,6 +4,18 @@
 const round2 = (n) => Number(Number(n || 0).toFixed(2));
 const round4 = (n) => Number(Number(n || 0).toFixed(4));
 
+function addDaysIso(isoDate, delta) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function diffDaysIso(startIso, endIso) {
+  const a = Date.parse(`${startIso}T00:00:00Z`);
+  const b = Date.parse(`${endIso}T00:00:00Z`);
+  return Math.round((b - a) / 86400_000);
+}
+
 /** 清洗并按日期升序去重单站每日序列 */
 export function normalizeDailyRows(rows = []) {
   const byDate = new Map();
@@ -21,6 +33,29 @@ export function normalizeDailyRows(rows = []) {
     byDate.set(date, { date, clicks, impressions, ctr, position });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * 按自然日截取最近 rangeDays 天（以最后一天为终点），补齐无流量缺口日（missing: true）。
+ * 避免小站或断流期用 Array.slice(-7) 实际跨越十几个自然日。
+ */
+export function sliceCalendarWindow(days = [], rangeDays = 90) {
+  const norm = normalizeDailyRows(days);
+  if (norm.length === 0) return [];
+  const win = Math.max(1, Math.round(Number(rangeDays) || 90));
+  const byDate = new Map(norm.map((d) => [d.date, d]));
+  const endDate = norm[norm.length - 1].date;
+  const earliest = norm[0].date;
+  const targetStart = addDaysIso(endDate, -(win - 1));
+  const startDate = targetStart < earliest ? earliest : targetStart;
+  const span = diffDaysIso(startDate, endDate);
+  const out = [];
+  for (let i = 0; i <= span; i++) {
+    const date = addDaysIso(startDate, i);
+    const hit = byDate.get(date);
+    out.push(hit || { date, clicks: 0, impressions: 0, ctr: 0, position: null, missing: true });
+  }
+  return out;
 }
 
 /** 计算一段每日序列的汇总指标（点击、曝光、CTR、按曝光加权平均排名） */
@@ -49,6 +84,90 @@ export function summarizeDailySeries(days = []) {
   };
 }
 
+/**
+ * 按自然日计算近 windowDays 天 vs 前 windowDays 天环比（如 7d / 28d）。
+ * 数据跨度不足 2 * windowDays 个自然日时，只返回当前期汇总，环比差值置 null 避免误导。
+ */
+export function summarizePeriodComparison(days = [], windowDays = 7) {
+  const norm = normalizeDailyRows(days);
+  const win = Math.max(1, Math.round(Number(windowDays) || 7));
+  if (norm.length === 0) {
+    return {
+      windowDays: win,
+      available: false,
+      clicks: 0,
+      prevClicks: null,
+      clickDelta: null,
+      clickDeltaPct: null,
+      impressions: 0,
+      prevImpressions: null,
+      impDelta: null,
+      impDeltaPct: null,
+      ctr: 0,
+      prevCtr: null,
+      avgPosition: null,
+      prevAvgPosition: null,
+    };
+  }
+  const byDate = new Map(norm.map((d) => [d.date, d]));
+  const endDate = norm[norm.length - 1].date;
+  const earliest = norm[0].date;
+  const curStart = addDaysIso(endDate, -(win - 1));
+  const prevEnd = addDaysIso(curStart, -1);
+  const prevStart = addDaysIso(prevEnd, -(win - 1));
+
+  const collect = (s, e) => {
+    const arr = [];
+    const span = diffDaysIso(s, e);
+    for (let i = 0; i <= span; i++) {
+      const dt = addDaysIso(s, i);
+      arr.push(byDate.get(dt) || { date: dt, clicks: 0, impressions: 0, ctr: 0, position: null, missing: true });
+    }
+    return summarizeDailySeries(arr);
+  };
+
+  const cur = collect(curStart < earliest ? earliest : curStart, endDate);
+  const hasPrev = earliest <= prevStart;
+  if (!hasPrev) {
+    return {
+      windowDays: win,
+      available: false,
+      clicks: cur.clicks,
+      prevClicks: null,
+      clickDelta: null,
+      clickDeltaPct: null,
+      impressions: cur.impressions,
+      prevImpressions: null,
+      impDelta: null,
+      impDeltaPct: null,
+      ctr: cur.ctr,
+      prevCtr: null,
+      avgPosition: cur.avgPosition,
+      prevAvgPosition: null,
+    };
+  }
+
+  const prev = collect(prevStart, prevEnd);
+  const clickDelta = cur.clicks - prev.clicks;
+  const impDelta = cur.impressions - prev.impressions;
+  return {
+    windowDays: win,
+    available: true,
+    clicks: cur.clicks,
+    prevClicks: prev.clicks,
+    clickDelta,
+    clickDeltaPct: prev.clicks > 0 ? round4(clickDelta / prev.clicks) : null,
+    impressions: cur.impressions,
+    prevImpressions: prev.impressions,
+    impDelta,
+    impDeltaPct: prev.impressions > 0 ? round4(impDelta / prev.impressions) : null,
+    ctr: cur.ctr,
+    prevCtr: prev.ctr,
+    avgPosition: cur.avgPosition,
+    prevAvgPosition: prev.avgPosition,
+  };
+}
+
 /** 从 context/changelog.md 提取落在 [startDate, endDate] 区间内的改版标记 */
 export function extractChangelogMarkers(changelogText = '', startDate = '', endDate = '') {
   if (!changelogText) return [];
@@ -67,7 +186,7 @@ export function extractChangelogMarkers(changelogText = '', startDate = '', endD
 
 /**
  * 构建 data/latest/gsc-daily.json：
- * - sites: 每站的每日序列及 90d 汇总
+ * - sites: 每站的每日序列、90d 汇总及 7d/28d 自然日环比
  * - aggregateDays: 全站按日合并后的总 clicks / impressions / ctr / 加权均排名
  * - changelog: 落在时间范围内的改版记录，用于在趋势图上画竖线标注
  */
@@ -82,6 +201,8 @@ export function buildGscDailyReport({ sitesData = [], changelogText = '', genera
       domain: entry?.domain || '',
       days,
       totals: summarizeDailySeries(days),
+      compare7d: summarizePeriodComparison(days, 7),
+      compare28d: summarizePeriodComparison(days, 28),
     });
 
     for (const d of days) {
@@ -115,6 +236,8 @@ export function buildGscDailyReport({ sitesData = [], changelogText = '', genera
     startDate: startDate || null,
     endDate: endDate || null,
     totals: summarizeDailySeries(aggregateDays),
+    compare7d: summarizePeriodComparison(aggregateDays, 7),
+    compare28d: summarizePeriodComparison(aggregateDays, 28),
     aggregateDays,
     sites,
     changelog,

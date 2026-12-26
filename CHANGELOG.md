@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Data accuracy, vanished/decay keyword detection, unified AI & GEO funnel, and cookieless full-channel breakdown** (`src/lib/google.mjs`, `src/lib/gsc-rules.mjs`, `src/lib/gsc-daily.mjs`, `src/fetch-all.mjs`, `collector/src/index.js`, `collector/src/lib.js`, `dashboard/index.html`):
+  - Switched GA4 conversion rate to official `sessionKeyEventRate` (session-weighted across channels and sites) so multi-event sessions never show `>100%` CVR.
+  - Aligned site-level GSC 90d totals with daily (`dimensions: ['date']`) aggregates, added calendar-accurate `7d` / `28d` WoW/MoM deltas with missing-day zero-filling, surfaced snapshot freshness and per-source error/stale-cache badges instead of masking errors as `0`.
+  - Fixed `decay_90d` to capture vanished queries/pages (present in previous 90d, 0 in current 90d), sorted by lost clicks descending, added dedicated Decay & Vanished table, and wired `detectDropPoint()` cliff alerts into Top 5 Priority Actions (deduplicated per page with honest clipboard copy feedback).
+  - Added Unified AI & GEO Funnel card combining Cloudflare AI crawlers (`ai_search`, `ai_training`, `topAiCrawledPages`), GSC Generative AI, optional Bing AI CSV, GA4 AI referrals + per-assistant breakdown, cookieless AI visitors/landing pages, and GEO hygiene.
+  - Extended cookieless `/api/stats` and dashboard to report full traffic channels (`sources`: search, direct, social, referral, AI incl. `kimi`, UTM), `top_referrers`, and `top_countries`.
+  - Upgraded Sites Overview with sticky Domain column, accessible sortable column headers (`commandfor`/`--sort` with click fallback), and global site filtering on Business Cockpit.
 - **Interactive GSC Performance 90-day trend chart & dashboard UX overhaul** (`src/lib/gsc-daily.mjs`, `dashboard/index.html`):
   - `npm run fetch` now pulls daily GSC Clicks / Impressions / CTR / Avg Position via `fetchGscDaily()` into `data/latest/gsc-daily.json` with `context/changelog.md` edit markers.
   - Zero-dependency SVG performance chart (`7d` / `28d` / `90d`, toggleable Clicks / Impressions / CTR / inverted Avg Position, hover crosshair tooltip).

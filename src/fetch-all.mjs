@@ -3,7 +3,8 @@ import path from 'node:path';
 import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
 import { fetchGa4Summary, fetchGscDaily, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
-import { buildGscDailyReport } from './lib/gsc-daily.mjs';
+import { buildGscDailyReport, summarizeDailySeries, summarizePeriodComparison } from './lib/gsc-daily.mjs';
+import { detectDropPoint } from './diagnose-drop.mjs';
 import { resolveGoogleToken } from './lib/google-oauth.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
 import { fetchBingStats } from './lib/bing.mjs';
@@ -143,12 +144,29 @@ async function main() {
     if (Array.isArray(gscSync.extraSearchTypes) && gscSync.extraSearchTypes.length > 0) {
       gscExtraTypesReport.push({ siteId: site.id, domain: site.domain, types: gscSync.extraSearchTypes });
     }
-    const gscCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), []);
-    const gscPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), []);
-    const gscDaily = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-daily-90d.json`), []);
+    const gscRawPath = path.join(RAW_DIR, `${site.id}-gsc-90d.json`);
+    const gscPrevPath = path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`);
+    const gscDailyPath = path.join(RAW_DIR, `${site.id}-gsc-daily-90d.json`);
+    const hasGscRaw = fs.existsSync(gscRawPath);
+    const hasGscDaily = fs.existsSync(gscDailyPath);
+    const gscCurrent = readJsonSafe(gscRawPath, []);
+    const gscPrev = readJsonSafe(gscPrevPath, []);
+    const gscDaily = readJsonSafe(gscDailyPath, []);
+    const gscFailed = String(gscSync.status || '').startsWith('error:');
+    const gscError = gscFailed ? String(gscSync.status).replace(/^error:\s*/, '') : null;
+    const gscHasAnyData = gscCurrent.length > 0 || gscDaily.length > 0 || hasGscRaw || hasGscDaily;
+    const gscDataSource = gscFailed
+      ? (gscHasAnyData ? 'stale_cache' : 'error')
+      : (gscSync.status === 'manual_files' ? (gscHasAnyData ? 'manual_files' : 'not_configured') : 'api');
+
     gscDailySites.push({ siteId: site.id, domain: site.domain, days: gscDaily });
     const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || [], { siteType });
     const corePageSet = new Set((gscAnalysis.summary.corePages || []).map((p) => p.page));
+    const dailyTotals = gscDaily.length > 0 ? summarizeDailySeries(gscDaily) : null;
+    const compare7d = gscDaily.length > 0 ? summarizePeriodComparison(gscDaily, 7) : null;
+    const compare28d = gscDaily.length > 0 ? summarizePeriodComparison(gscDaily, 28) : null;
+    const dropCheck = gscDaily.length > 0 ? detectDropPoint(gscDaily) : null;
+    const trafficDropAlert = dropCheck?.detected && dropCheck.preAvgClicks >= 2 ? dropCheck : null;
 
     const genAiCurrent = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-genai-90d.json`), null);
     const genAiPrev = readJsonSafe(path.join(RAW_DIR, `${site.id}-gsc-genai-prev90d.json`), null);
@@ -219,18 +237,31 @@ async function main() {
     writeJson(prodFile, prodMerged.items);
     writeJson(quesFile, quesMerged.items);
 
+    const gscTotalsValid = gscDataSource === 'api' || gscDataSource === 'manual_files' || gscDataSource === 'stale_cache';
     const overviewItem = {
       siteId: site.id,
       domain: site.domain,
       siteType,
       updatedAt: new Date().toISOString(),
       gscStatus: gscSync.status,
+      gscDataSource,
+      gscError,
       gscGenAiStatus: gscSync.genAiStatus,
-      avgPosition: gscAnalysis.summary.avgPosition,
-      gscClicks90d: gscAnalysis.summary.totalClicks,
-      gscImpressions90d: gscAnalysis.summary.totalImpressions,
-      gscPagesWithImpressions: gscAnalysis.summary.indexedPagesWithImpressions,
-      brandImpressionShare: gscAnalysis.summary.brandImpressionShare,
+      // 优先使用 GSC date 维度汇总（含匿名长尾词，与趋势图口径一致），无 daily 时退回 query×page 汇总
+      avgPosition: gscTotalsValid ? (dailyTotals ? dailyTotals.avgPosition : gscAnalysis.summary.avgPosition) : null,
+      gscClicks90d: gscTotalsValid ? (dailyTotals ? dailyTotals.clicks : gscAnalysis.summary.totalClicks) : null,
+      gscImpressions90d: gscTotalsValid ? (dailyTotals ? dailyTotals.impressions : gscAnalysis.summary.totalImpressions) : null,
+      gscClicks7d: compare7d ? compare7d.clicks : null,
+      gscClicksDeltaPct7d: compare7d?.available ? compare7d.clickDeltaPct : null,
+      gscImpressions7d: compare7d ? compare7d.impressions : null,
+      gscImpressionsDeltaPct7d: compare7d?.available ? compare7d.impDeltaPct : null,
+      gscClicks28d: compare28d ? compare28d.clicks : null,
+      gscClicksDeltaPct28d: compare28d?.available ? compare28d.clickDeltaPct : null,
+      gscImpressions28d: compare28d ? compare28d.impressions : null,
+      gscImpressionsDeltaPct28d: compare28d?.available ? compare28d.impDeltaPct : null,
+      trafficDropAlert,
+      gscPagesWithImpressions: gscTotalsValid ? gscAnalysis.summary.indexedPagesWithImpressions : null,
+      brandImpressionShare: gscTotalsValid ? gscAnalysis.summary.brandImpressionShare : null,
       corePagesCount: corePageSet.size,
       strikingDistanceCount: gscAnalysis.buckets.striking_distance_8_20.length,
       edge7to20ZeroClickCount: gscAnalysis.buckets.edge_7_20_zero_click.length,
@@ -241,16 +272,20 @@ async function main() {
       genAiClicks90d: genAiAnalysis.available ? genAiAnalysis.totals.clicks : null,
       genAiImpressionShare: genAiAnalysis.available ? genAiAnalysis.aiImpressionShare : null,
       extraSearchTypes: gscSync.extraSearchTypes || [],
+      cfBotsStatus: !process.env.CLOUDFLARE_API_TOKEN || !site.cfZoneId ? 'not_configured' : (bots?.error ? `error: ${bots.error}` : 'ok'),
       aiSearchBotHits7d: bots?.totals?.ai_search ?? null,
+      aiTrainingBotHits7d: bots?.totals?.ai_training ?? null,
       errors4xx5xx7d: bots?.errors4xx5xx ?? null,
       topAiCrawledPages: bots?.topAiCrawledPages ?? [],
-      ga4Sessions7d: ga4?.sessions7d ?? null,
-      ga4KeyEvents7d: ga4?.keyEvents7d ?? null,
-      ga4ConversionRate7d: ga4?.conversionRate7d ?? null,
+      ga4Status: !googleToken || !site.ga4PropertyId ? 'not_configured' : (ga4?.error ? `error: ${ga4.error}` : 'ok'),
+      ga4Sessions7d: ga4 && !ga4.error ? ga4.sessions7d : null,
+      ga4KeyEvents7d: ga4 && !ga4.error ? ga4.keyEvents7d : null,
+      ga4ConversionRate7d: ga4 && !ga4.error ? ga4.conversionRate7d : null,
       cookielessPv7d: cl?.pv ?? null,
       cookielessUv7d: cl?.uv ?? null,
       aiReferralVisitors7d: cl?.ai_visitors ?? null,
       fakeTrafficAlerts: cl?.fake_traffic_alerts ?? [],
+      bingStatus: !bingApiKey || !bingSiteUrl ? 'not_configured' : (bing?.error ? `error: ${bing.error}` : 'ok'),
       bingInIndex: bing && !bing.error ? bing.inIndex : null,
       bingInIndexDelta14d: bing && !bing.error ? bing.inIndexDelta14d : null,
       bingIndexDropAlert: Boolean(bing && !bing.error && bing.indexDropAlert),
@@ -289,7 +324,22 @@ async function main() {
     historyTrends.push(summarizeHistoryTrend(site.id, site.domain, historyRows));
 
     if (biz && !biz.error) {
-      businessCockpit.push({ ...biz, admin_url: biz.admin_url || site.adminUrl || null });
+      businessCockpit.push({ siteId: site.id, domain: site.domain, ...biz, admin_url: biz.admin_url || site.adminUrl || null });
+    }
+
+    if (trafficDropAlert) {
+      priorityIssues.push({
+        siteId: site.id,
+        domain: site.domain,
+        siteType,
+        issueType: 'traffic_drop_cliff',
+        dropDate: trafficDropAlert.dropDate,
+        windowDays: trafficDropAlert.windowDays,
+        preAvgClicks: trafficDropAlert.preAvgClicks,
+        postAvgClicks: trafficDropAlert.postAvgClicks,
+        clickDropPct: trafficDropAlert.clickDropPct,
+        message: `Clicks dropped ${Math.round(trafficDropAlert.clickDropPct * 100)}% since ${trafficDropAlert.dropDate} (${trafficDropAlert.preAvgClicks}/d → ${trafficDropAlert.postAvgClicks}/d)`,
+      });
     }
 
     for (const item of gscAnalysis.buckets.edge_7_20_zero_click.slice(0, 10)) {

@@ -9,6 +9,7 @@ const AI_SOURCES = [
   ['copilot', /(^|\.)copilot\.microsoft\.com$|^copilot$/i],
   ['deepseek', /(^|\.)chat\.deepseek\.com$|^deepseek$/i],
   ['grok', /(^|\.)grok\.com$|^grok$/i],
+  ['kimi', /(^|\.)kimi\.moonshot\.cn$|(^|\.)kimi\.ai$|^kimi$/i],
 ];
 
 const SEARCH_ENGINES = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|yandex\.[a-z.]+|baidu\.com|search\.yahoo\.com|ecosia\.org|naver\.com|so\.com|sogou\.com)$/i;
