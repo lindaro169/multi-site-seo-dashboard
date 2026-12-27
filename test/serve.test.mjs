@@ -90,7 +90,13 @@ test('dashboard：提供显式的 English / 中文 双按钮、GSC 趋势图、�
   assert.match(html, /id="actions-card"/);
   assert.match(html, /id="status-banner"/);
   assert.match(html, /id="snapshot-meta"/);
-  assert.match(html, /id="decay-card"/);
+  assert.match(html, /id="opportunities-card"/);
+  assert.match(html, /id="opp-tablist"/);
+  assert.match(html, /id="opp-search"/);
+  assert.match(html, /id="onboarding-empty"/);
+  assert.match(html, /id="kpi-cookieless"/);
+  assert.match(html, /single-site-mode/);
+  assert.match(html, /ResizeObserver/);
   assert.match(html, /id="ai-unified-card"/);
   assert.match(html, /id="overview-sort-status"/);
   assert.match(html, /command="--sort"/);

@@ -186,6 +186,7 @@ test('MCP get_site_report：一句话拿全 GSC/GA4/免Cookie/机会词，并自
     write('priority-issues.json', [
       { siteId: 'alpha', domain: 'alpha.example', issueType: 'edge_7_20_zero_click', query: 'seo tool free', impressions: 250, clicks: 0 },
       { siteId: 'alpha', domain: 'alpha.example', issueType: 'decay_90d', vanished: true, query: 'old query', prevClicks: 30, clicks: 0 },
+      { siteId: 'alpha', domain: 'alpha.example', issueType: 'striking_distance_8_20', query: 'seo checklist', impressions: 180, clicks: 5, position: 12.4 },
       { siteId: 'beta', domain: 'beta.example', issueType: 'edge_7_20_zero_click', query: 'other site', impressions: 120, clicks: 0 },
     ]);
     write('question-gaps.json', [{ domain: 'alpha.example', query: 'how to use alpha', impressions: 80 }]);
@@ -212,6 +213,8 @@ test('MCP get_site_report：一句话拿全 GSC/GA4/免Cookie/机会词，并自
     assert.equal(rep.overview.length, 1);
     assert.equal(rep.opportunities.rank7to20ZeroClick.length, 1);
     assert.equal(rep.opportunities.decayAndVanished[0].vanished, true);
+    assert.equal(rep.opportunities.strikingDistance.length, 1);
+    assert.equal(rep.opportunities.totals.strikingDistance, 1);
     assert.equal(rep.opportunities.questionGaps.length, 1);
     assert.equal(rep.ga4[0].conversionRate7d, 0.12);
     assert.equal(rep.cookieless.length, 1);

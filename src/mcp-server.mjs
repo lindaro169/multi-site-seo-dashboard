@@ -318,7 +318,8 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const matchDomain = (arr) => (Array.isArray(arr) ? arr : []).filter((x) => domainSet.has(String(x?.domain || '').toLowerCase()));
 
       const issues = matchDomain(readJson('priority-issues.json', []));
-      const questionGaps = matchDomain(readJson('question-gaps.json', [])).slice(0, 15);
+      const questionGapsAll = matchDomain(readJson('question-gaps.json', []));
+      const questionGaps = questionGapsAll.slice(0, 50);
       const ga4 = matchDomain(readJson('ga4.json', []));
       const genAi = matchDomain(readJson('gsc-genai.json', []));
       const bingAi = matchDomain(readJson('bing-ai.json', []));
@@ -408,10 +409,18 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         overview: matchedSites,
         opportunities: {
           trafficCliffDrops: issues.filter((i) => i.issueType === 'traffic_drop_cliff'),
-          decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').slice(0, 15),
-          rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15),
-          highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').slice(0, 15),
+          decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').slice(0, 50),
+          rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 50),
+          highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').slice(0, 50),
+          strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').slice(0, 50),
           questionGaps,
+          totals: {
+            decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').length,
+            rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').length,
+            highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').length,
+            strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').length,
+            questionGaps: questionGapsAll.length,
+          },
         },
         ga4,
         cookieless,

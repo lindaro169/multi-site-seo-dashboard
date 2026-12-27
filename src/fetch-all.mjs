@@ -25,6 +25,8 @@ fs.mkdirSync(HISTORY_DIR, { recursive: true });
 const args = new Set(process.argv.slice(2));
 const FORCE_CLARITY = args.has('--force-clarity');
 const SKIP_HYGIENE = args.has('--skip-hygiene');
+const ISSUE_BUCKET_LIMIT = 100;
+const QUESTION_GAPS_LIMIT = 100;
 
 function readJsonSafe(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
@@ -381,21 +383,27 @@ async function main() {
       });
     }
 
-    for (const item of gscAnalysis.buckets.edge_7_20_zero_click.slice(0, 10)) {
+    for (const item of gscAnalysis.buckets.edge_7_20_zero_click.slice(0, ISSUE_BUCKET_LIMIT)) {
       priorityIssues.push({
         siteId: site.id, domain: site.domain, siteType, issueType: 'edge_7_20_zero_click',
         isCorePage: corePageSet.has(item.page), ...item,
       });
     }
-    for (const item of gscAnalysis.buckets.high_imp_low_ctr.slice(0, 10)) {
+    for (const item of gscAnalysis.buckets.high_imp_low_ctr.slice(0, ISSUE_BUCKET_LIMIT)) {
       priorityIssues.push({
         siteId: site.id, domain: site.domain, siteType, issueType: 'high_imp_low_ctr',
         isCorePage: corePageSet.has(item.page), ...item,
       });
     }
-    for (const item of gscAnalysis.buckets.decay_90d.slice(0, 10)) {
+    for (const item of gscAnalysis.buckets.decay_90d.slice(0, ISSUE_BUCKET_LIMIT)) {
       priorityIssues.push({
         siteId: site.id, domain: site.domain, siteType, issueType: 'decay_90d',
+        isCorePage: corePageSet.has(item.page), ...item,
+      });
+    }
+    for (const item of gscAnalysis.buckets.striking_distance_8_20.slice(0, ISSUE_BUCKET_LIMIT)) {
+      priorityIssues.push({
+        siteId: site.id, domain: site.domain, siteType, issueType: 'striking_distance_8_20',
         isCorePage: corePageSet.has(item.page), ...item,
       });
     }
@@ -436,7 +444,7 @@ async function main() {
     for (const alert of cl?.fake_traffic_alerts ?? []) {
       priorityIssues.push({ siteId: site.id, domain: site.domain, siteType, issueType: `fake_traffic:${alert.type}`, ...alert });
     }
-    for (const q of gscAnalysis.questionQueries.slice(0, 25)) {
+    for (const q of gscAnalysis.questionQueries.slice(0, QUESTION_GAPS_LIMIT)) {
       questionGaps.push({ siteId: site.id, domain: site.domain, siteType, ...q });
     }
   }

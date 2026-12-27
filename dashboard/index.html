@@ -37,7 +37,7 @@
     .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .lang-btn:hover { background: var(--border-soft); color: var(--text); }
     .lang-btn[aria-pressed="true"] { background: var(--text); color: #FFFFFF; }
-    .lang-btn:focus-visible, .filter-pill:focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible {
+    .lang-btn:focus-visible, .filter-pill:focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible, .opp-tab:focus-visible, .search-input:focus-visible, .site-select:focus-visible, .link-btn:focus-visible {
       outline: 2px solid var(--text);
       outline-offset: 2px;
     }
@@ -48,13 +48,50 @@
     .filter-pill { background: var(--surface); border: 1px solid var(--border); color: #3F3F46; border-radius: 999px; padding: 5px 12px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .filter-pill:hover { background: var(--border-soft); border-color: #A1A1AA; }
     .filter-pill[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #FFFFFF; }
+    .site-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+    .search-input { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 6px 10px; min-block-size: 32px; font-size: 13px; min-width: 190px; }
+    .search-input::placeholder { color: #A1A1AA; }
+    .site-select { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 6px 10px; min-block-size: 32px; font-size: 13px; max-width: 100%; min-width: 220px; }
+
+    /* Dual-track empty onboarding */
+    .onboarding-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+    .onboarding-card h2 { margin: 0 0 6px; font-size: 17px; }
+    .onboarding-card > p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    .onboarding-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .onboarding-track { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #FAFAFA; display: flex; flex-direction: column; gap: 10px; }
+    .onboarding-track h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .onboarding-prompt { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 12px; line-height: 1.5; }
+    .onboarding-cli { background: #18181B; color: #F4F4F5; border-radius: 7px; padding: 10px 12px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; line-height: 1.6; overflow-x: auto; margin: 0; }
 
     /* KPI grid */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
     .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .kpi-val { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
-    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .kpi-val { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-word; }
+    .source-note { font-size: 12px; color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+
+    /* Single-site mode simplification */
+    .single-site-mode #overview-card { display: none; }
+    .single-site-mode .hide-domain-col thead th:first-child,
+    .single-site-mode .hide-domain-col tbody td:first-child,
+    .single-site-mode .hide-domain-col tbody th:first-child { display: none; }
+
+    /* Keyword opportunities tabs */
+    .opp-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .opp-tablist { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: 12px; scrollbar-width: thin; }
+    .opp-tab { position: relative; flex: none; background: transparent; border: 0; color: #52525B; padding: 8px 12px; min-block-size: 36px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .opp-tab:hover { color: var(--text); background: var(--border-soft); }
+    .opp-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
+    .opp-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 2.5px solid var(--text); }
+    .opp-count { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--border-soft); color: #52525B; }
+    .opp-tab[aria-selected="true"] .opp-count { background: #E4E4E7; color: var(--text); }
+    .opp-panel-inner { display: flex; flex-direction: column; gap: 10px; }
+    .opp-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .opp-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .link-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 12px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; align-self: flex-start; }
+    .link-btn:hover { background: var(--border-soft); border-color: #A1A1AA; }
+    .row-copy-btn { padding: 3px 8px; min-block-size: 26px; font-size: 11px; white-space: nowrap; }
 
     /* Cards & tables */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
@@ -130,13 +167,18 @@
     .copy-btn:hover { background: var(--border-soft); border-color: #A1A1AA; }
     .copy-btn.copy-err { border-color: #FCA5A5; color: var(--red); background: #FEF2F2; }
 
-    @media (max-width: 900px) {
+    @media (max-width: 1080px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 780px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .onboarding-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .wrap { padding: 14px 12px 36px; }
       th, td { padding: 8px 6px; font-size: 12px; }
       .kpi-val { font-size: 19px; }
+      .search-input, .site-select { min-width: 0; width: 100%; }
     }
   </style>
 </head>
@@ -159,6 +201,7 @@
 
     <main>
       <section id="site-not-found" class="site-not-found hidden" role="alert" aria-live="assertive"></section>
+      <section id="onboarding-empty" class="onboarding-card hidden" aria-live="polite"></section>
       <div id="copy-status" class="sr-only" role="status"></div>
       <div id="dashboard-content">
       <section class="kpi-grid" aria-label="Key metrics">
@@ -168,7 +211,7 @@
           <div class="kpi-sub" id="kpi-impressions">—</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label" data-i18n="kpiPos">GSC Avg Position</div>
+          <div class="kpi-label" data-i18n="kpiPos">GSC Avg Position (90d)</div>
           <div class="kpi-val" id="kpi-pos">—</div>
           <div class="kpi-sub" id="kpi-genai">—</div>
         </div>
@@ -178,11 +221,17 @@
           <div class="kpi-sub" id="kpi-ga4-sub">—</div>
         </div>
         <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpiCookieless">Cookieless PV / UV (7d UTC)</div>
+          <div class="kpi-val" id="kpi-cookieless">—</div>
+          <div class="kpi-sub" id="kpi-cookieless-sub">—</div>
+        </div>
+        <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpiIssues">Priority Opportunities</div>
           <div class="kpi-val" id="kpi-issues">—</div>
           <div class="kpi-sub" id="kpi-issues-sub">—</div>
         </div>
       </section>
+      <p class="source-note" id="source-period-note" data-i18n="sourcePeriodNote">GSC (90d, 2–3d lag), GA4 (7d), and Cookieless (7d UTC, daily-hashed UV) use different windows and counting methods — do not subtract across sources.</p>
 
       <section id="gsc-chart-card" class="card">
         <div class="card-head">
@@ -232,7 +281,7 @@
         </div>
       </section>
 
-      <section class="card">
+      <section id="overview-card" class="card">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="overview-heading" data-i18n="overviewTitle">Sites Overview</strong>
@@ -267,23 +316,38 @@
         <div id="overview-unconfigured" class="card-foot hidden"></div>
       </section>
 
-      <section id="decay-card" class="card hidden">
+      <section id="opportunities-card" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
-            <strong id="decay-heading" data-i18n="decayTitle">Traffic Decay &amp; Vanished Queries (90d vs prev 90d)</strong>
-            <span class="card-note" data-i18n="decayNote">Sorted by lost clicks · includes queries/pages that dropped to zero</span>
+            <strong id="opportunities-heading" data-i18n="opportunitiesTitle">Keyword Opportunities</strong>
+            <span class="card-note" data-i18n="opportunitiesNote">GSC impressions are your site's impressions, not total market search volume · up to 100 rows per category per site</span>
+          </div>
+          <div class="opp-controls">
+            <label for="opp-search" class="sr-only" data-i18n="oppSearchLabel">Filter queries or pages</label>
+            <input id="opp-search" class="search-input" type="search" data-i18n-placeholder="oppSearchPlaceholder" placeholder="Filter query, page, or domain..." />
           </div>
         </div>
-        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="decay-heading">
-          <table id="decay"><thead><tr>
-            <th scope="col" data-i18n="thDomain">Domain</th>
-            <th scope="col" data-i18n="thStatus">Status</th>
-            <th scope="col" data-i18n="thQuery">Query</th>
-            <th scope="col" data-i18n="thClicksDelta">Clicks (Prev → Now)</th>
-            <th scope="col" data-i18n="thImpDelta">Impressions (Prev → Now)</th>
-            <th scope="col" data-i18n="thPosDelta">Pos (Prev → Now)</th>
-            <th scope="col" data-i18n="thPage">Page</th>
-          </tr></thead><tbody></tbody></table>
+        <div id="opp-tablist" class="opp-tablist" role="tablist" aria-label="Keyword opportunity categories">
+          <button type="button" role="tab" class="opp-tab" id="opp-tab-decay" data-opp-tab="decay" aria-selected="true" tabindex="0"><span data-i18n="oppTabDecay">Decay &amp; Vanished</span><span class="opp-count" id="opp-count-decay">0</span></button>
+          <button type="button" role="tab" class="opp-tab" id="opp-tab-edge" data-opp-tab="edge" aria-selected="false" tabindex="-1"><span data-i18n="oppTabEdge">7–20 Near-0 Clk</span><span class="opp-count" id="opp-count-edge">0</span></button>
+          <button type="button" role="tab" class="opp-tab" id="opp-tab-low_ctr" data-opp-tab="low_ctr" aria-selected="false" tabindex="-1"><span data-i18n="oppTabLowCtr">High-Imp Low-CTR</span><span class="opp-count" id="opp-count-low_ctr">0</span></button>
+          <button type="button" role="tab" class="opp-tab" id="opp-tab-striking" data-opp-tab="striking" aria-selected="false" tabindex="-1"><span data-i18n="oppTabStriking">8–20 Striking</span><span class="opp-count" id="opp-count-striking">0</span></button>
+          <button type="button" role="tab" class="opp-tab" id="opp-tab-questions" data-opp-tab="questions" aria-selected="false" tabindex="-1"><span data-i18n="oppTabQuestions">Questions (FAQ)</span><span class="opp-count" id="opp-count-questions">0</span></button>
+        </div>
+        <div id="opp-panel" role="tabpanel" aria-labelledby="opp-tab-decay">
+          <div class="opp-panel-inner">
+            <div class="opp-meta">
+              <span id="opp-summary-text"></span>
+              <div id="edge-subfilter" class="seg-group hidden" role="group" aria-label="Near-zero-click filter">
+                <button type="button" class="seg-btn" data-edge-filter="all" aria-pressed="true" data-i18n="edgeFilterAll">All near-0</button>
+                <button type="button" class="seg-btn" data-edge-filter="zero" aria-pressed="false" data-i18n="edgeFilterZero">Strict 0-click</button>
+              </div>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-labelledby="opportunities-heading">
+              <table id="opportunities-table" class="hide-domain-col"><thead></thead><tbody></tbody></table>
+            </div>
+            <button type="button" id="opp-expand-btn" class="link-btn hidden"></button>
+          </div>
         </div>
       </section>
 
@@ -295,37 +359,13 @@
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ai-unified-heading">
-          <table id="ai-unified"><thead><tr>
+          <table id="ai-unified" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" id="th-ai-crawlers" data-i18n="thAiCrawlers">AI Crawlers &amp; Top Pages (7d)</th>
             <th scope="col" id="th-ai-google" data-i18n="thAiGoogle">Google AI Search (90d)</th>
             <th scope="col" id="th-ai-bing" class="hidden" data-i18n="thAiBing">Bing AI (CSV)</th>
             <th scope="col" id="th-ai-referrals" data-i18n="thAiReferrals">AI Referrals &amp; Assistants (7d)</th>
             <th scope="col" id="th-ai-hygiene" data-i18n="thHygiene">GEO Hygiene</th>
-          </tr></thead><tbody></tbody></table>
-        </div>
-      </section>
-
-      <section id="edge-card" class="card hidden">
-        <div class="card-head">
-          <div class="card-title-group">
-            <strong id="edge-heading" data-i18n="edgeTitle">High-Impression Near-Zero-Click Opportunities (Rank 7–20)</strong>
-            <span class="card-note" data-i18n="edgeNote">Clicks ≤ 1 or CTR &lt; 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully</span>
-          </div>
-          <div class="seg-group" role="group" aria-label="Near-zero-click filter">
-            <button type="button" class="seg-btn" data-edge-filter="all" aria-pressed="true" data-i18n="edgeFilterAll">All near-0</button>
-            <button type="button" class="seg-btn" data-edge-filter="zero" aria-pressed="false" data-i18n="edgeFilterZero">Strict 0-click</button>
-          </div>
-        </div>
-        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="edge-heading">
-          <table id="edge"><thead><tr>
-            <th scope="col" data-i18n="thDomain">Domain</th>
-            <th scope="col" data-i18n="thQuery">Query</th>
-            <th scope="col" data-i18n="thImpressions">Impressions</th>
-            <th scope="col" data-i18n="thClicks">Clicks</th>
-            <th scope="col" data-i18n="thCtr">CTR</th>
-            <th scope="col" data-i18n="thPos">Pos</th>
-            <th scope="col" data-i18n="thPage">Page</th>
           </tr></thead><tbody></tbody></table>
         </div>
       </section>
@@ -338,7 +378,7 @@
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ga4-heading">
-          <table id="ga4-channels"><thead><tr>
+          <table id="ga4-channels" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thChannel">Channel</th>
             <th scope="col" data-i18n="thSessions">Sessions</th>
@@ -357,7 +397,7 @@
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="genai-heading">
-          <table id="genai-sites"><thead><tr>
+          <table id="genai-sites" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thAiImp">AI Impressions</th>
             <th scope="col" data-i18n="thAiClicks">AI Clicks</th>
@@ -377,7 +417,7 @@
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="bingai-heading">
-          <table id="bingai-sites"><thead><tr>
+          <table id="bingai-sites" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thCitations">Citations</th>
             <th scope="col" data-i18n="thCitations7d">7d (vs prev 7d)</th>
@@ -390,7 +430,7 @@
         <div id="bingai-lowshare-wrap" class="sub-table hidden">
           <div class="sub-title" data-i18n="bingAiLowShareSub">Low Citation Share Queries (competitors get most AI citations)</div>
           <div class="table-wrap" tabindex="0">
-            <table id="bingai-lowshare"><thead><tr>
+            <table id="bingai-lowshare" class="hide-domain-col"><thead><tr>
               <th scope="col" data-i18n="thDomain">Domain</th>
               <th scope="col" data-i18n="thQuery">Query</th>
               <th scope="col" data-i18n="thCitations">Citations</th>
@@ -404,7 +444,7 @@
       <section id="extra-types-card" class="card hidden">
         <div class="card-head"><strong id="extra-heading" data-i18n="extraTypesTitle">GSC Extra Search Types (webMultimodal / News / Discover)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="extra-heading">
-          <table id="extra-types"><thead><tr>
+          <table id="extra-types" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thType">Search Type</th>
             <th scope="col" data-i18n="thImpressions">Impressions</th>
@@ -418,7 +458,7 @@
       <section id="clarity-card" class="card hidden">
         <div class="card-head"><strong id="clarity-heading" data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="clarity-heading">
-          <table id="clarity-friction"><thead><tr>
+          <table id="clarity-friction" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thPage">Page</th>
             <th scope="col" data-i18n="thDevice">Device</th>
@@ -430,7 +470,7 @@
         <div id="clarity-channels-wrap" class="sub-table hidden">
           <div class="sub-title" data-i18n="clarityChannelsSub">Clarity Behavior Quality by Channel</div>
           <div class="table-wrap" tabindex="0">
-            <table id="clarity-channels"><thead><tr>
+            <table id="clarity-channels" class="hide-domain-col"><thead><tr>
               <th scope="col" data-i18n="thDomain">Domain</th>
               <th scope="col" data-i18n="thChannel">Channel</th>
               <th scope="col" data-i18n="thSessions">Sessions</th>
@@ -446,7 +486,7 @@
       <section id="cookieless-card" class="card hidden">
         <div class="card-head"><strong id="cookieless-heading" data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cookieless-heading">
-          <table id="cookieless"><thead><tr>
+          <table id="cookieless" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thSite">Site</th>
             <th scope="col" data-i18n="thPvUv">PV / UV</th>
             <th scope="col" data-i18n="thChannels">Traffic Channels</th>
@@ -474,7 +514,7 @@
       <section id="hygiene-card" class="card hidden">
         <div class="card-head"><strong id="hygiene-heading" data-i18n="hygieneTitle">GEO Infrastructure Hygiene &amp; Index Coverage</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="hygiene-heading">
-          <table id="hygiene"><thead><tr>
+          <table id="hygiene" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thScore">Score</th>
             <th scope="col" data-i18n="thRobots">robots.txt AI Bots</th>
@@ -488,7 +528,7 @@
       <section id="history-card" class="card hidden">
         <div class="card-head"><strong id="history-heading" data-i18n="historyTitle">Historical Trends (Local JSONL Snapshots)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="history-heading">
-          <table id="history"><thead><tr>
+          <table id="history" class="hide-domain-col"><thead><tr>
             <th scope="col" data-i18n="thDomain">Domain</th>
             <th scope="col" data-i18n="thSnapshots">Snapshots</th>
             <th scope="col" data-i18n="thAvgPos">Avg Pos (Δ)</th>
@@ -496,20 +536,6 @@
             <th scope="col" data-i18n="thAiImp">GSC AI Imp (Δ)</th>
             <th scope="col" data-i18n="thBing">Bing Index (Δ)</th>
             <th scope="col" data-i18n="thAiVisitors">AI Visitors 7d (Δ)</th>
-          </tr></thead><tbody></tbody></table>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-head"><strong id="questions-heading" data-i18n="questionsTitle">Top Question Queries (for FAQ &amp; Schema Rewrite)</strong></div>
-        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="questions-heading">
-          <table id="questions"><thead><tr>
-            <th scope="col" data-i18n="thDomain">Domain</th>
-            <th scope="col" data-i18n="thQuery">Query</th>
-            <th scope="col" data-i18n="thType">Type</th>
-            <th scope="col" data-i18n="thImpressions">Impressions</th>
-            <th scope="col" data-i18n="thPos">Pos</th>
-            <th scope="col" data-i18n="thPage">Page</th>
           </tr></thead><tbody></tbody></table>
         </div>
       </section>
@@ -526,12 +552,47 @@
         allSites: 'All Sites ({n})',
         kpiClicks: 'GSC Clicks (90d)',
         kpiImpressionsSub: '{n} impressions',
-        kpiPos: 'GSC Avg Position',
+        kpiPos: 'GSC Avg Position (90d)',
         kpiGenAiSub: 'GSC AI: {imp} imp / {clk} clk',
         kpiGa4: 'GA4 Sessions (7d)',
         kpiGa4Sub: '{ev} key events · {cvr} CVR',
+        kpiCookieless: 'Cookieless PV / UV (7d UTC)',
+        kpiCookielessSub: 'AI referral UV: {ai}',
+        kpiCookielessEventsSub: 'AI UV: {ai} · {ev} events',
+        kpiCookielessNote: 'Daily-hashed UV sum',
         kpiIssues: 'Priority Opportunities',
-        kpiIssuesSub: '{edge} near-0-click · {low} low-CTR · {decay} decay',
+        kpiIssuesSub: '{edge} near-0 · {low} low-CTR · {decay} decay · {strike} striking',
+        sourcePeriodNote: 'GSC (90d, 2–3d lag), GA4 (7d), and Cookieless (7d UTC, daily-hashed UV sum) use different windows and counting methods — do not subtract across sources.',
+        siteSearchLabel: 'Search sites',
+        siteSearchPlaceholder: 'Search site domain...',
+        siteSelectLabel: 'Select site',
+        sitePickerCount: '{shown}/{total} sites',
+        siteNoMatch: 'No matching sites',
+        onboardingTitle: 'No local SEO snapshots yet',
+        onboardingDesc: 'Connect your data sources using either natural language (recommended) or terminal commands.',
+        onboardingAiTitle: 'Zero-terminal (Recommended · Ask your AI)',
+        onboardingAiHint: 'Requires the local MCP server in Claude Desktop / Cursor / Claude Code.',
+        onboardingAiPrompt1: 'Check my SEO dashboard setup and connect my Google Search Console & GA4.',
+        onboardingAiPrompt2: 'Refresh my SEO data and open the dashboard.',
+        onboardingCliTitle: 'Terminal (CLI)',
+        onboardingCliHint: 'Run inside the repository folder. Optional sources (GA4, Cookieless, Clarity, Bing) can be added one by one.',
+        opportunitiesTitle: 'Keyword Opportunities',
+        opportunitiesNote: 'GSC impressions are your site\'s impressions, not total market search volume · up to 100 rows per category per site',
+        oppSearchLabel: 'Filter queries or pages',
+        oppSearchPlaceholder: 'Filter query, page, or domain...',
+        oppTabDecay: 'Decay & Vanished',
+        oppTabEdge: '7–20 Near-0 Clk',
+        oppTabLowCtr: 'High-Imp Low-CTR',
+        oppTabStriking: '8–20 Striking',
+        oppTabQuestions: 'Questions (FAQ)',
+        oppSummary: 'Showing {shown} of {total} rows',
+        oppSummaryFiltered: 'Showing {shown} of {matched} matching ({total} total)',
+        oppShowAll: 'Show all {n} rows',
+        oppCollapse: 'Show top 20 rows',
+        oppEmpty: 'No rows match the current filter.',
+        thAction: 'Action',
+        rowAskAi: 'Ask AI',
+        emptyEdgeZero: 'No strict 0-click rows in this view (switch to "All near-0" to see rows with 1 click or CTR < 1%).',
         gscChartTitle: 'GSC Performance Trend',
         metricClicks: 'Clicks',
         metricImp: 'Impressions',
@@ -562,7 +623,6 @@
         viewAllSites: 'View all sites ({n})',
         edgeFilterAll: 'All near-0',
         edgeFilterZero: 'Strict 0-click',
-        emptyEdgeZero: 'No strict 0-click rows in this view (switch to "All near-0" to see rows with 1 click or CTR < 1%).',
         sourceErrorsTitle: 'Source issues detected:',
         staleCacheTag: 'Stale cache',
         errorTag: 'Error',
@@ -677,12 +737,47 @@
         allSites: '全部站点 ({n})',
         kpiClicks: 'GSC 点击数（近 90 天）',
         kpiImpressionsSub: '{n} 次曝光',
-        kpiPos: 'GSC 平均排名',
+        kpiPos: 'GSC 平均排名（近 90 天）',
         kpiGenAiSub: 'GSC AI：{imp} 曝光 / {clk} 点击',
         kpiGa4: 'GA4 会话数（近 7 天）',
         kpiGa4Sub: '{ev} 次关键事件 · {cvr} 转化率',
+        kpiCookieless: '免 Cookie PV / UV（7d UTC）',
+        kpiCookielessSub: 'AI 推荐访客：{ai}',
+        kpiCookielessEventsSub: 'AI 访客：{ai} · {ev} 次转化事件',
+        kpiCookielessNote: '按日去重访客合计',
         kpiIssues: '优先优化机会',
-        kpiIssuesSub: '{edge} 极低点击 · {low} 低点击率 · {decay} 衰减',
+        kpiIssuesSub: '{edge} 极低点击 · {low} 低点击率 · {decay} 衰减 · {strike} 冲刺',
+        sourcePeriodNote: 'GSC（近 90 天，自然延迟 2–3 天）、GA4（近 7 天）与免 Cookie（近 7 天 UTC，按日去重访客合计）统计区间与计数方式不同，不可直接相减估算流失。',
+        siteSearchLabel: '搜索站点',
+        siteSearchPlaceholder: '输入域名搜索站点...',
+        siteSelectLabel: '选择站点',
+        sitePickerCount: '{shown}/{total} 个站点',
+        siteNoMatch: '无匹配站点',
+        onboardingTitle: '暂无本地 SEO 快照数据',
+        onboardingDesc: '推荐直接对 AI 说自然语言完成接入，也可以在终端用命令行启动。',
+        onboardingAiTitle: '零终端（推荐 · 直接对 AI 说）',
+        onboardingAiHint: '需先在 Claude Desktop / Cursor / Claude Code 中配置本地 MCP 服务。',
+        onboardingAiPrompt1: '检查我的 SEO 看板配置并连接 Google Search Console 与 GA4。',
+        onboardingAiPrompt2: '帮我刷新 SEO 数据并打开看板。',
+        onboardingCliTitle: '终端命令行（CLI）',
+        onboardingCliHint: '在项目根目录执行。GA4、免 Cookie、Clarity、Bing 等数据源均可后续按需逐项接入。',
+        opportunitiesTitle: '关键词优化机会',
+        opportunitiesNote: '展示量为本站 GSC 曝光（非全网搜索量）· 每站每类最多输出前 100 条明细',
+        oppSearchLabel: '搜索关键词或页面',
+        oppSearchPlaceholder: '搜索词、页面路径或域名...',
+        oppTabDecay: '衰减与消失',
+        oppTabEdge: '7–20 极低点击',
+        oppTabLowCtr: '高展低 CTR',
+        oppTabStriking: '8–20 冲刺词',
+        oppTabQuestions: '问题词（FAQ）',
+        oppSummary: '共 {total} 条，当前显示 {shown} 条',
+        oppSummaryFiltered: '匹配 {matched} 条（共 {total} 条），当前显示 {shown} 条',
+        oppShowAll: '展开全部 {n} 条',
+        oppCollapse: '收起至前 20 条',
+        oppEmpty: '当前筛选条件下没有数据。',
+        thAction: '操作',
+        rowAskAi: '问 AI',
+        emptyEdgeZero: '当前筛选下没有严格 0 点击词（可切换“全部极低点击”查看 1 点击或 CTR < 1% 的词）。',
         gscChartTitle: 'GSC 搜索表现趋势（Performance）',
         metricClicks: '点击数',
         metricImp: '曝光量',
@@ -713,7 +808,6 @@
         viewAllSites: '查看全部站点 ({n})',
         edgeFilterAll: '全部极低点击',
         edgeFilterZero: '仅严格 0 点击',
-        emptyEdgeZero: '当前筛选下没有严格 0 点击词（可切换“全部极低点击”查看 1 点击或 CTR < 1% 的词）。',
         sourceErrorsTitle: '数据源异常提醒：',
         staleCacheTag: '旧缓存',
         errorTag: '报错',
@@ -837,14 +931,22 @@
     const initialSiteParam = normalizeSiteReq(initialSiteRaw) || 'all';
     let selectedDomain = initialSiteParam;
     let invalidSiteParam = null;
+    let siteSearchQuery = '';
+    let activeOppTab = 'decay';
+    let oppTabUserChosen = false;
+    let oppSearchQuery = '';
+    let oppShowAll = false;
     let edgeFilterMode = 'all';
     let chartRange = 90;
+    let lastChartWidth = 0;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
     let overviewSortState = { colIndex: null, direction: null };
     const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const copyTimers = new WeakMap();
     let lastCopyAnnouncement = '';
+    const SITE_PILL_LIMIT = 8;
+    const OPP_DEFAULT_LIMIT = 20;
 
     const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
@@ -998,6 +1100,10 @@
         const key = el.getAttribute('data-i18n');
         if (t[key]) el.textContent = t[key];
       });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (t[key]) el.setAttribute('placeholder', t[key]);
+      });
     }
 
     function syncSiteQueryParam(siteVal) {
@@ -1012,6 +1118,8 @@
     function selectSiteAndRender(siteVal) {
       invalidSiteParam = null;
       selectedDomain = siteVal || 'all';
+      oppTabUserChosen = false;
+      oppShowAll = false;
       syncSiteQueryParam(selectedDomain);
       render();
     }
@@ -1050,6 +1158,60 @@
       }
       bar.classList.remove('hidden');
       const t = I18N[lang];
+      if (domains.length > SITE_PILL_LIMIT) {
+        const q = siteSearchQuery.trim().toLowerCase();
+        const filteredDomains = q ? domains.filter((d) => d.toLowerCase().includes(q)) : domains;
+        const selectedVal = !invalidSiteParam ? selectedDomain : '';
+        const optionsHtml = [
+          `<option value="all"${selectedVal === 'all' ? ' selected' : ''}>${esc(t.allSites.replace('{n}', domains.length))}</option>`,
+          ...filteredDomains.map((d) => {
+            const val = d.toLowerCase();
+            return `<option value="${esc(val)}"${selectedVal === val ? ' selected' : ''}>${esc(d)}</option>`;
+          }),
+        ];
+        if (q && filteredDomains.length === 0) {
+          optionsHtml.push(`<option value="" disabled>${esc(t.siteNoMatch)}</option>`);
+        }
+        const countLabel = t.sitePickerCount.replace('{shown}', filteredDomains.length).replace('{total}', domains.length);
+        let searchEl = bar.querySelector('#site-search-input');
+        let selectEl = bar.querySelector('#site-select');
+        let countEl = bar.querySelector('#site-picker-count');
+        const labelEl = bar.querySelector('.site-bar-label');
+        if (!searchEl || !selectEl) {
+          bar.innerHTML = `<div class="site-picker">
+            <span class="site-bar-label">${esc(t.filterLabel)}</span>
+            <label for="site-search-input" class="sr-only">${esc(t.siteSearchLabel)}</label>
+            <input id="site-search-input" class="search-input" type="search" value="${esc(siteSearchQuery)}" placeholder="${esc(t.siteSearchPlaceholder)}" />
+            <label for="site-select" class="sr-only">${esc(t.siteSelectLabel)}</label>
+            <select id="site-select" class="site-select"></select>
+            <span id="site-picker-count" class="muted"></span>
+          </div>`;
+          searchEl = bar.querySelector('#site-search-input');
+          selectEl = bar.querySelector('#site-select');
+          countEl = bar.querySelector('#site-picker-count');
+          searchEl.addEventListener('input', () => {
+            siteSearchQuery = searchEl.value || '';
+            renderSiteFilter(cachedData?.ov || ov);
+          });
+          selectEl.addEventListener('change', () => {
+            const val = selectEl.value;
+            if (val) selectSiteAndRender(val);
+          });
+        } else {
+          if (labelEl) labelEl.textContent = t.filterLabel;
+          searchEl.setAttribute('placeholder', t.siteSearchPlaceholder);
+          if (searchEl.value !== siteSearchQuery) searchEl.value = siteSearchQuery;
+          const searchLabelEl = bar.querySelector('label[for="site-search-input"]');
+          if (searchLabelEl) searchLabelEl.textContent = t.siteSearchLabel;
+          const selectLabelEl = bar.querySelector('label[for="site-select"]');
+          if (selectLabelEl) selectLabelEl.textContent = t.siteSelectLabel;
+        }
+        selectEl.innerHTML = optionsHtml.join('');
+        selectEl.value = selectedVal;
+        if (countEl) countEl.textContent = countLabel;
+        return;
+      }
+
       const allBtn = `<button type="button" class="filter-pill" data-site="all" aria-pressed="${!invalidSiteParam && selectedDomain === 'all'}">${esc(t.allSites.replace('{n}', domains.length))}</button>`;
       const siteBtns = domains.map((d) => {
         const active = !invalidSiteParam && selectedDomain === d.toLowerCase();
@@ -1059,6 +1221,65 @@
       bar.querySelectorAll('.filter-pill').forEach((btn) => {
         btn.addEventListener('click', () => selectSiteAndRender(btn.dataset.site || 'all'));
       });
+    }
+
+    function bindCopyButton(btn, promptText) {
+      const t = I18N[lang];
+      const origText = btn.textContent;
+      btn.addEventListener('click', async () => {
+        clearTimeout(copyTimers.get(btn));
+        const ok = await copyTextReliable(promptText);
+        const feedback = ok ? t.copied : t.copyFailed;
+        btn.classList.toggle('copy-err', !ok);
+        btn.textContent = feedback;
+        announceCopyStatus(feedback);
+        copyTimers.set(btn, setTimeout(() => {
+          btn.classList.remove('copy-err');
+          btn.textContent = origText;
+        }, 1400));
+      });
+    }
+
+    function renderOnboardingEmpty(ov) {
+      const box = document.getElementById('onboarding-empty');
+      const content = document.getElementById('dashboard-content');
+      const isEmpty = !Array.isArray(ov) || ov.length === 0;
+      if (!isEmpty) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return false;
+      }
+      const t = I18N[lang];
+      box.innerHTML = `
+        <h2>${esc(t.onboardingTitle)}</h2>
+        <p>${esc(t.onboardingDesc)}</p>
+        <div class="onboarding-grid">
+          <div class="onboarding-track">
+            <h3>${esc(t.onboardingAiTitle)}</h3>
+            <span class="muted">${esc(t.onboardingAiHint)}</span>
+            <div class="onboarding-prompt">
+              <span>${esc(t.onboardingAiPrompt1)}</span>
+              <button type="button" class="copy-btn row-copy-btn" data-onb-copy="1">${esc(t.copyCmd)}</button>
+            </div>
+            <div class="onboarding-prompt">
+              <span>${esc(t.onboardingAiPrompt2)}</span>
+              <button type="button" class="copy-btn row-copy-btn" data-onb-copy="2">${esc(t.copyCmd)}</button>
+            </div>
+          </div>
+          <div class="onboarding-track">
+            <h3>${esc(t.onboardingCliTitle)}</h3>
+            <span class="muted">${esc(t.onboardingCliHint)}</span>
+            <pre class="onboarding-cli"><code>npm run login\nnpm run doctor\nnpm run fetch\nnpm run serve</code></pre>
+          </div>
+        </div>
+      `;
+      box.classList.remove('hidden');
+      content.classList.add('hidden');
+      const b1 = box.querySelector('[data-onb-copy="1"]');
+      const b2 = box.querySelector('[data-onb-copy="2"]');
+      if (b1) bindCopyButton(b1, t.onboardingAiPrompt1);
+      if (b2) bindCopyButton(b2, t.onboardingAiPrompt2);
+      return true;
     }
 
     function renderSiteNotFound(ov) {
@@ -1210,7 +1431,7 @@
       }
     }
 
-    function renderKpis(ovFiltered, ga4Filtered, gscDaily) {
+    function renderKpis(ovFiltered, ga4Filtered, gscDaily, cl) {
       const t = I18N[lang];
       const gscValidSites = ovFiltered.filter((x) => typeof x.gscClicks90d === 'number' || typeof x.gscImpressions90d === 'number');
       const gscAllError = ovFiltered.length > 0 && gscValidSites.length === 0 && ovFiltered.some((x) => x.gscDataSource === 'error' || isErrStr(x.gscStatus));
@@ -1244,9 +1465,22 @@
       }
       const ga4Cvr = ga4Sess > 0 ? `${((cvrW / ga4Sess) * 100).toFixed(1)}%` : '0.0%';
 
+      // 免 Cookie 汇总（与 GSC/GA4 并列展示，不跨源相减）
+      const selectedSiteIds = new Set(ovFiltered.map((s) => s.siteId));
+      const clSites = Array.isArray(cl?.sites)
+        ? (selectedDomain === 'all' ? cl.sites : cl.sites.filter((s) => selectedSiteIds.has(s.site_id)))
+        : [];
+      const clHasErr = Boolean(cl?.error);
+      const hasCl = clSites.length > 0;
+      const clPv = clSites.reduce((s, x) => s + (Number(x.pv) || 0), 0);
+      const clUv = clSites.reduce((s, x) => s + (Number(x.uv) || 0), 0);
+      const clAi = clSites.reduce((s, x) => s + (Number(x.ai_visitors) || 0), 0);
+      const clEvents = clSites.reduce((s, x) => s + (Array.isArray(x.events) ? x.events.reduce((a, e) => a + (Number(e.count) || 0), 0) : 0), 0);
+
       const edge = ovFiltered.reduce((s, x) => s + (Number(x.edge7to20ZeroClickCount) || 0), 0);
       const low = ovFiltered.reduce((s, x) => s + (Number(x.lowCtrCount) || 0), 0);
       const decay = ovFiltered.reduce((s, x) => s + (Number(x.decayCount) || 0), 0);
+      const strike = ovFiltered.reduce((s, x) => s + (Number(x.strikingDistanceCount) || 0), 0);
 
       // 7d 环比展示在点击 KPI 副标题
       let cmp7 = null;
@@ -1267,11 +1501,18 @@
       document.getElementById('kpi-ga4-sub').textContent = hasGa4
         ? t.kpiGa4Sub.replace('{ev}', fmtNum(ga4Ev)).replace('{cvr}', ga4Cvr)
         : (ga4HasErr ? t.errorTag : t.notConfigured);
+      document.getElementById('kpi-cookieless').textContent = hasCl ? `${fmtNum(clPv)} / ${fmtNum(clUv)}` : (clHasErr ? t.errorTag : 'N/A');
+      document.getElementById('kpi-cookieless-sub').textContent = hasCl
+        ? (clEvents > 0
+          ? t.kpiCookielessEventsSub.replace('{ai}', fmtNum(clAi)).replace('{ev}', fmtNum(clEvents))
+          : `${t.kpiCookielessSub.replace('{ai}', fmtNum(clAi))} · ${t.kpiCookielessNote}`)
+        : (clHasErr ? t.errorTag : t.notConfigured);
       document.getElementById('kpi-issues').textContent = fmtNum(edge + low + decay);
       document.getElementById('kpi-issues-sub').textContent = t.kpiIssuesSub
         .replace('{edge}', fmtNum(edge))
         .replace('{low}', fmtNum(low))
-        .replace('{decay}', fmtNum(decay));
+        .replace('{decay}', fmtNum(decay))
+        .replace('{strike}', fmtNum(strike));
     }
 
     function renderGscChart(gscDaily) {
@@ -1333,10 +1574,18 @@
       document.getElementById('chip-position').textContent = avgPos;
       rangeEl.textContent = `${days[0].date} → ${days[days.length - 1].date} (${days.length}d${missingCount > 0 ? ` · ${t.missingDaysNote.replace('{n}', missingCount)}` : ''})`;
 
-      // 绘制响应式原生 SVG 图表 (viewBox 1000 x 260)
-      const W = 1000, H = 260;
-      const padL = 52, padR = 56, padT = 18, padB = 34;
-      const plotW = W - padL - padR;
+      // 按容器真实宽度生成 viewBox，避免窄屏/分屏下坐标轴文字等比缩成 4px 不可读
+      const measuredW = Math.round(box.clientWidth || 0);
+      const W = Math.max(330, Math.min(1000, measuredW > 0 ? measuredW : 1000));
+      const isNarrow = W < 540;
+      const H = isNarrow ? 220 : 260;
+      const padL = isNarrow ? 38 : 52;
+      const padR = isNarrow ? 42 : 56;
+      const padT = 16;
+      const padB = 30;
+      const tickFontSize = 11;
+      lastChartWidth = W;
+      const plotW = Math.max(120, W - padL - padR);
       const plotH = H - padT - padB;
       const xAt = (i) => days.length === 1 ? padL + plotW / 2 : padL + (i / (days.length - 1)) * plotW;
 
@@ -1379,23 +1628,23 @@
         const lVal = metricDefs[leftKey].invert
           ? lScale.min + (i / 4) * (lScale.max - lScale.min)
           : lScale.max - (i / 4) * (lScale.max - lScale.min);
-        gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${metricDefs[leftKey].color}">${esc(metricDefs[leftKey].fmt(lVal))}</text>`;
+        gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="${tickFontSize}" fill="${metricDefs[leftKey].color}">${esc(metricDefs[leftKey].fmt(lVal))}</text>`;
         if (rightKey) {
           const rScale = scales[rightKey];
           const rVal = metricDefs[rightKey].invert
             ? rScale.min + (i / 4) * (rScale.max - rScale.min)
             : rScale.max - (i / 4) * (rScale.max - rScale.min);
-          gridSvg += `<text x="${W - padR + 8}" y="${y + 4}" text-anchor="start" font-size="11" fill="${metricDefs[rightKey].color}">${esc(metricDefs[rightKey].fmt(rVal))}</text>`;
+          gridSvg += `<text x="${W - padR + 8}" y="${y + 4}" text-anchor="start" font-size="${tickFontSize}" fill="${metricDefs[rightKey].color}">${esc(metricDefs[rightKey].fmt(rVal))}</text>`;
         }
       }
 
-      // X 轴日期刻度（最多 6 个）
+      // X 轴日期刻度（窄屏最多 4 个，宽屏最多 6 个）
       let xTicksSvg = '';
-      const tickCount = Math.min(6, days.length);
+      const tickCount = Math.min(isNarrow ? 4 : 6, days.length);
       for (let i = 0; i < tickCount; i++) {
         const idx = tickCount === 1 ? 0 : Math.round((i / (tickCount - 1)) * (days.length - 1));
         const x = xAt(idx);
-        xTicksSvg += `<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#71717A">${esc(days[idx].date.slice(5))}</text>`;
+        xTicksSvg += `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="${tickFontSize}" fill="#71717A">${esc(days[idx].date.slice(5))}</text>`;
       }
 
       // Changelog 竖线标注（单站仅渲染本站专属记录，避免跨站串入）
@@ -1494,6 +1743,77 @@
       });
     }
 
+    const shortPathOf = (rawUrl) => {
+      try {
+        const u = new URL(rawUrl);
+        return u.pathname || '/';
+      } catch {
+        return String(rawUrl || '').slice(0, 40);
+      }
+    };
+
+    function promptForIssue(item) {
+      const t = I18N[lang];
+      const siteId = item.siteId || item.domain || '';
+      const domain = item.domain || siteId;
+      const issueLabel = t.issueLabels[item.issueType] || item.issueType || '';
+      if (item.issueType === 'traffic_drop_cliff') {
+        const dropDetail = item.dropDate
+          ? (lang === 'zh'
+            ? `，自 ${item.dropDate} 起点击下跌 ${Math.round((item.clickDropPct || 0) * 100)}%`
+            : `, clicks dropped ${Math.round((item.clickDropPct || 0) * 100)}% since ${item.dropDate}`)
+          : '';
+        return t.promptDrop.replace('{domain}', domain).replace('{siteId}', siteId).replace('{dropDetail}', dropDetail);
+      }
+      if (item.issueType === 'decay_90d' && item.page) {
+        const state = item.vanished
+          ? (lang === 'zh' ? '已完全消失' : 'vanished')
+          : (lang === 'zh' ? '近 90 天流量大跌' : 'decayed in 90d');
+        const posPart = item.prevPosition != null
+          ? (lang === 'zh'
+            ? `，排名 ${item.prevPosition} → ${item.position ?? '无'}`
+            : `, pos ${item.prevPosition} -> ${item.position ?? 'none'}`)
+          : '';
+        return t.promptDecayPage
+          .replace('{page}', item.page)
+          .replace('{query}', item.query || shortPathOf(item.page))
+          .replace('{state}', state)
+          .replace('{prevClk}', fmtNum(item.prevClicks ?? 0))
+          .replace('{nowClk}', fmtNum(item.clicks ?? 0))
+          .replace('{prevImp}', fmtNum(item.prevImpressions ?? 0))
+          .replace('{nowImp}', fmtNum(item.impressions ?? 0))
+          .replace('{posPart}', posPart);
+      }
+      if (item.page && item.query) {
+        const ctrStr = item.ctr != null ? `${(Number(item.ctr) * 100).toFixed(1)}%` : 'N/A';
+        return t.promptAuditQuery
+          .replace('{page}', item.page)
+          .replace('{issueLabel}', issueLabel)
+          .replace('{query}', item.query)
+          .replace('{imp}', fmtNum(item.impressions ?? 0))
+          .replace('{clk}', fmtNum(item.clicks ?? 0))
+          .replace('{ctr}', ctrStr)
+          .replace('{pos}', item.position != null ? String(item.position) : 'N/A');
+      }
+      if (item.page) {
+        const detail = item.message || `${fmtNum(item.impressions ?? 0)} imp / ${fmtNum(item.clicks ?? 0)} clk`;
+        return t.promptAuditPage
+          .replace('{page}', item.page)
+          .replace('{issueLabel}', issueLabel)
+          .replace('{detail}', detail);
+      }
+      if (item.issueType === 'bing_index_drop') {
+        return t.promptBingIndex.replace('{domain}', domain).replace('{detail}', item.message || issueLabel);
+      }
+      if (item.issueType === 'bing_ai_citation_drop' || item.issueType === 'bing_ai_low_citation_share') {
+        return t.promptBingAi.replace('{domain}', domain).replace('{detail}', item.message || item.query || issueLabel);
+      }
+      if (String(item.issueType || '').startsWith('fake_traffic:')) {
+        return t.promptFakeTraffic.replace('{domain}', domain).replace('{detail}', item.message || item.issueType);
+      }
+      return t.promptPatrol.replace('{domain}', domain);
+    }
+
     function renderPriorityActions(issuesFiltered) {
       const card = document.getElementById('actions-card');
       const listEl = document.getElementById('actions-list');
@@ -1511,8 +1831,9 @@
       const scoreOf = (item) => (weight[item.issueType] || 50) + (item.isCorePage ? 10 : 0) + (item.vanished ? 5 : 0);
       const impactOf = (item) => Math.abs(item.clickDelta || 0) * 20 + Math.abs(item.impDelta || 0) + (item.impressions || item.prevImpressions || item.sessions || 0);
 
-      // 按页面（无页面则按站点+问题类型）合并去重，避免同一页面占多条 Top 5
-      const sortedRaw = [...issuesFiltered].sort((a, b) => scoreOf(b) - scoreOf(a) || impactOf(b) - impactOf(a));
+      // 按页面（无页面则按站点+问题类型）合并去重，排除单纯 8-20 冲刺词以免挤占高危/高收益动作
+      const actionCandidates = issuesFiltered.filter((i) => i.issueType !== 'striking_distance_8_20');
+      const sortedRaw = [...actionCandidates].sort((a, b) => scoreOf(b) - scoreOf(a) || impactOf(b) - impactOf(a));
       const mergedMap = new Map();
       for (const item of sortedRaw) {
         const key = item.page
@@ -1541,76 +1862,6 @@
         return;
       }
       card.classList.remove('hidden');
-
-      const shortPathOf = (rawUrl) => {
-        try {
-          const u = new URL(rawUrl);
-          return u.pathname || '/';
-        } catch {
-          return String(rawUrl || '').slice(0, 40);
-        }
-      };
-
-      const promptFor = (item) => {
-        const siteId = item.siteId || item.domain || '';
-        const domain = item.domain || siteId;
-        const issueLabel = t.issueLabels[item.issueType] || item.issueType;
-        if (item.issueType === 'traffic_drop_cliff') {
-          const dropDetail = item.dropDate
-            ? (lang === 'zh'
-              ? `，自 ${item.dropDate} 起点击下跌 ${Math.round((item.clickDropPct || 0) * 100)}%`
-              : `, clicks dropped ${Math.round((item.clickDropPct || 0) * 100)}% since ${item.dropDate}`)
-            : '';
-          return t.promptDrop.replace('{domain}', domain).replace('{siteId}', siteId).replace('{dropDetail}', dropDetail);
-        }
-        if (item.issueType === 'decay_90d' && item.page) {
-          const state = item.vanished
-            ? (lang === 'zh' ? '已完全消失' : 'vanished')
-            : (lang === 'zh' ? '近 90 天流量大跌' : 'decayed in 90d');
-          const posPart = item.prevPosition != null
-            ? (lang === 'zh'
-              ? `，排名 ${item.prevPosition} → ${item.position ?? '无'}`
-              : `, pos ${item.prevPosition} -> ${item.position ?? 'none'}`)
-            : '';
-          return t.promptDecayPage
-            .replace('{page}', item.page)
-            .replace('{query}', item.query || shortPathOf(item.page))
-            .replace('{state}', state)
-            .replace('{prevClk}', fmtNum(item.prevClicks ?? 0))
-            .replace('{nowClk}', fmtNum(item.clicks ?? 0))
-            .replace('{prevImp}', fmtNum(item.prevImpressions ?? 0))
-            .replace('{nowImp}', fmtNum(item.impressions ?? 0))
-            .replace('{posPart}', posPart);
-        }
-        if (item.page && item.query) {
-          const ctrStr = item.ctr != null ? `${(Number(item.ctr) * 100).toFixed(1)}%` : 'N/A';
-          return t.promptAuditQuery
-            .replace('{page}', item.page)
-            .replace('{issueLabel}', issueLabel)
-            .replace('{query}', item.query)
-            .replace('{imp}', fmtNum(item.impressions ?? 0))
-            .replace('{clk}', fmtNum(item.clicks ?? 0))
-            .replace('{ctr}', ctrStr)
-            .replace('{pos}', item.position != null ? String(item.position) : 'N/A');
-        }
-        if (item.page) {
-          const detail = item.message || `${fmtNum(item.impressions ?? 0)} imp / ${fmtNum(item.clicks ?? 0)} clk`;
-          return t.promptAuditPage
-            .replace('{page}', item.page)
-            .replace('{issueLabel}', issueLabel)
-            .replace('{detail}', detail);
-        }
-        if (item.issueType === 'bing_index_drop') {
-          return t.promptBingIndex.replace('{domain}', domain).replace('{detail}', item.message || issueLabel);
-        }
-        if (item.issueType === 'bing_ai_citation_drop' || item.issueType === 'bing_ai_low_citation_share') {
-          return t.promptBingAi.replace('{domain}', domain).replace('{detail}', item.message || item.query || issueLabel);
-        }
-        if (String(item.issueType || '').startsWith('fake_traffic:')) {
-          return t.promptFakeTraffic.replace('{domain}', domain).replace('{detail}', item.message || item.issueType);
-        }
-        return t.promptPatrol.replace('{domain}', domain);
-      };
 
       const labelFor = (item) => {
         if (item.issueType === 'traffic_drop_cliff') {
@@ -1643,7 +1894,7 @@
               ? `"${item.query}" · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk${item.position ? ` · pos ${item.position}` : ''}${item.page ? ` → ${item.page}` : ''}`
               : `${item.page || item.domain} · ${fmtNum(item.impressions)} imp / ${fmtNum(item.clicks)} clk`));
         const extraNote = grp.count > 1 ? ` · ${t.moreIssuesOnPage.replace('{n}', grp.count - 1)}` : '';
-        const promptText = promptFor(item);
+        const promptText = promptForIssue(item);
         const shortLabel = labelFor(item);
         return `<div class="action-item">
           <div class="action-main">
@@ -1660,20 +1911,7 @@
       }).join('');
 
       listEl.querySelectorAll('.copy-btn').forEach((btn, idx) => {
-        const promptText = promptFor(ranked[idx].primary);
-        const origText = btn.textContent;
-        btn.addEventListener('click', async () => {
-          clearTimeout(copyTimers.get(btn));
-          const ok = await copyTextReliable(promptText);
-          const feedback = ok ? t.copied : t.copyFailed;
-          btn.classList.toggle('copy-err', !ok);
-          btn.textContent = feedback;
-          announceCopyStatus(feedback);
-          copyTimers.set(btn, setTimeout(() => {
-            btn.classList.remove('copy-err');
-            btn.textContent = origText;
-          }, 1400));
-        });
+        bindCopyButton(btn, promptForIssue(ranked[idx].primary));
       });
     }
 
@@ -1750,27 +1988,167 @@
       }
     }
 
-    function renderDecayCard(issuesFiltered) {
-      const card = document.getElementById('decay-card');
+    function renderOpportunitiesCard(issuesFiltered, qsFiltered) {
+      const card = document.getElementById('opportunities-card');
       const t = I18N[lang];
-      const decayRows = issuesFiltered.filter((i) => i.issueType === 'decay_90d').slice(0, 25);
-      card.classList.toggle('hidden', decayRows.length === 0);
-      if (decayRows.length === 0) return;
+      const buckets = {
+        decay: issuesFiltered.filter((i) => i.issueType === 'decay_90d'),
+        edge: issuesFiltered.filter((i) => i.issueType === 'edge_7_20_zero_click'),
+        low_ctr: issuesFiltered.filter((i) => i.issueType === 'high_imp_low_ctr'),
+        striking: issuesFiltered.filter((i) => i.issueType === 'striking_distance_8_20'),
+        questions: (Array.isArray(qsFiltered) ? qsFiltered : []).map((q) => ({ ...q, issueType: 'question_gap' })),
+      };
+      const totalAny = Object.values(buckets).reduce((s, arr) => s + arr.length, 0);
+      card.classList.toggle('hidden', totalAny === 0);
+      if (totalAny === 0) return;
 
-      renderGroupedSiteTable('decay', decayRows, (i) => {
-        const statusPill = i.vanished
-          ? `<span class="pill pill-warn">${esc(t.vanishedTag)}</span>`
-          : `<span class="pill pill-core">${esc(t.dropTag)}</span>`;
-        const clkPrev = i.prevClicks !== null && i.prevClicks !== undefined ? fmtNum(i.prevClicks) : '—';
-        const impPrev = i.prevImpressions !== null && i.prevImpressions !== undefined ? fmtNum(i.prevImpressions) : '—';
-        const posPrev = i.prevPosition !== null && i.prevPosition !== undefined ? i.prevPosition : '—';
-        const posNow = i.position !== null && i.position !== undefined ? i.position : '—';
-        return `<td>${statusPill}</td>
-          <td>${esc(i.query)}</td>
-          <td>${esc(clkPrev)} → <strong>${esc(fmtNum(i.clicks))}</strong>${fmtDelta(i.clickDelta)}</td>
-          <td>${esc(impPrev)} → ${esc(fmtNum(i.impressions))}${fmtDelta(i.impDelta)}</td>
-          <td>${esc(posPrev)} → ${esc(posNow)}${fmtDelta(i.positionDelta, true)}</td>
-          <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`;
+      const tabOrder = ['decay', 'edge', 'low_ctr', 'striking', 'questions'];
+      for (const k of tabOrder) {
+        const countEl = document.getElementById(`opp-count-${k}`);
+        if (countEl) countEl.textContent = fmtNum(buckets[k].length);
+      }
+
+      if (!oppTabUserChosen && buckets[activeOppTab].length === 0) {
+        const firstNonEmpty = tabOrder.find((k) => buckets[k].length > 0);
+        if (firstNonEmpty) activeOppTab = firstNonEmpty;
+      }
+
+      document.querySelectorAll('.opp-tab[data-opp-tab]').forEach((tab) => {
+        const isSel = tab.dataset.oppTab === activeOppTab;
+        tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        tab.setAttribute('tabindex', isSel ? '0' : '-1');
+      });
+      const panel = document.getElementById('opp-panel');
+      if (panel) panel.setAttribute('aria-labelledby', `opp-tab-${activeOppTab}`);
+
+      const edgeSubfilter = document.getElementById('edge-subfilter');
+      if (edgeSubfilter) {
+        edgeSubfilter.classList.toggle('hidden', activeOppTab !== 'edge');
+        edgeSubfilter.querySelectorAll('[data-edge-filter]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.dataset.edgeFilter === edgeFilterMode ? 'true' : 'false');
+        });
+      }
+
+      const rawRows = buckets[activeOppTab] || [];
+      let filtered = rawRows;
+      if (activeOppTab === 'edge' && edgeFilterMode === 'zero') {
+        filtered = filtered.filter((i) => (Number(i.clicks) || 0) === 0);
+      }
+      const searchQ = oppSearchQuery.trim().toLowerCase();
+      if (searchQ) {
+        filtered = filtered.filter((i) =>
+          String(i.query || '').toLowerCase().includes(searchQ)
+          || String(i.page || '').toLowerCase().includes(searchQ)
+          || String(i.domain || '').toLowerCase().includes(searchQ)
+        );
+      }
+
+      const shownRows = oppShowAll ? filtered : filtered.slice(0, OPP_DEFAULT_LIMIT);
+      const summaryEl = document.getElementById('opp-summary-text');
+      if (summaryEl) {
+        const isSubFiltered = Boolean(searchQ) || (activeOppTab === 'edge' && edgeFilterMode === 'zero');
+        summaryEl.textContent = isSubFiltered
+          ? t.oppSummaryFiltered.replace('{shown}', fmtNum(shownRows.length)).replace('{matched}', fmtNum(filtered.length)).replace('{total}', fmtNum(rawRows.length))
+          : t.oppSummary.replace('{shown}', fmtNum(shownRows.length)).replace('{total}', fmtNum(rawRows.length));
+      }
+
+      const expandBtn = document.getElementById('opp-expand-btn');
+      if (expandBtn) {
+        if (filtered.length > OPP_DEFAULT_LIMIT) {
+          expandBtn.classList.remove('hidden');
+          expandBtn.textContent = oppShowAll
+            ? t.oppCollapse
+            : t.oppShowAll.replace('{n}', fmtNum(filtered.length));
+        } else {
+          expandBtn.classList.add('hidden');
+        }
+      }
+
+      const table = document.getElementById('opportunities-table');
+      const thead = table.querySelector('thead');
+      const isDecay = activeOppTab === 'decay';
+      const isQuestions = activeOppTab === 'questions';
+
+      if (isDecay) {
+        thead.innerHTML = `<tr>
+          <th scope="col">${esc(t.thDomain)}</th>
+          <th scope="col">${esc(t.thStatus)}</th>
+          <th scope="col">${esc(t.thQuery)}</th>
+          <th scope="col">${esc(t.thClicksDelta)}</th>
+          <th scope="col">${esc(t.thImpDelta)}</th>
+          <th scope="col">${esc(t.thPosDelta)}</th>
+          <th scope="col">${esc(t.thPage)}</th>
+          <th scope="col">${esc(t.thAction)}</th>
+        </tr>`;
+      } else if (isQuestions) {
+        thead.innerHTML = `<tr>
+          <th scope="col">${esc(t.thDomain)}</th>
+          <th scope="col">${esc(t.thQuery)}</th>
+          <th scope="col">${esc(t.thType)}</th>
+          <th scope="col">${esc(t.thImpressions)}</th>
+          <th scope="col">${esc(t.thPos)}</th>
+          <th scope="col">${esc(t.thPage)}</th>
+          <th scope="col">${esc(t.thAction)}</th>
+        </tr>`;
+      } else {
+        thead.innerHTML = `<tr>
+          <th scope="col">${esc(t.thDomain)}</th>
+          <th scope="col">${esc(t.thQuery)}</th>
+          <th scope="col">${esc(t.thImpressions)}</th>
+          <th scope="col">${esc(t.thClicks)}</th>
+          <th scope="col">${esc(t.thCtr)}</th>
+          <th scope="col">${esc(t.thPos)}</th>
+          <th scope="col">${esc(t.thPage)}</th>
+          <th scope="col">${esc(t.thAction)}</th>
+        </tr>`;
+      }
+
+      const emptyMsg = activeOppTab === 'edge' && edgeFilterMode === 'zero' && !searchQ
+        ? t.emptyEdgeZero
+        : t.oppEmpty;
+      const colSpan = isQuestions ? 7 : 8;
+
+      const prompts = [];
+      renderGroupedSiteTable('opportunities-table', shownRows, (i) => {
+        const idx = prompts.length;
+        prompts.push(promptForIssue(i));
+        const askBtn = `<button type="button" class="copy-btn row-copy-btn" data-opp-copy="${idx}" aria-label="${esc(`${t.rowAskAi}: ${i.query || i.page || i.domain}`)}">${esc(t.rowAskAi)}</button>`;
+        if (isDecay) {
+          const statusPill = i.vanished
+            ? `<span class="pill pill-warn">${esc(t.vanishedTag)}</span>`
+            : `<span class="pill pill-core">${esc(t.dropTag)}</span>`;
+          const clkPrev = i.prevClicks !== null && i.prevClicks !== undefined ? fmtNum(i.prevClicks) : '—';
+          const impPrev = i.prevImpressions !== null && i.prevImpressions !== undefined ? fmtNum(i.prevImpressions) : '—';
+          const posPrev = i.prevPosition !== null && i.prevPosition !== undefined ? i.prevPosition : '—';
+          const posNow = i.position !== null && i.position !== undefined ? i.position : '—';
+          return `<td>${statusPill}</td>
+            <td>${esc(i.query)}</td>
+            <td>${esc(clkPrev)} → <strong>${esc(fmtNum(i.clicks))}</strong>${fmtDelta(i.clickDelta)}</td>
+            <td>${esc(impPrev)} → ${esc(fmtNum(i.impressions))}${fmtDelta(i.impDelta)}</td>
+            <td>${esc(posPrev)} → ${esc(posNow)}${fmtDelta(i.positionDelta, true)}</td>
+            <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>
+            <td>${askBtn}</td>`;
+        }
+        if (isQuestions) {
+          return `<td>${esc(i.query)}</td>
+            <td>${esc(i.type)}</td>
+            <td>${esc(fmtNum(i.impressions))}</td>
+            <td>${esc(i.position)}</td>
+            <td><code>${esc(i.page)}</code></td>
+            <td>${askBtn}</td>`;
+        }
+        return `<td>${esc(i.query)}</td>
+          <td>${esc(fmtNum(i.impressions))}</td>
+          <td>${esc(fmtNum(i.clicks))}</td>
+          <td>${pct(i.ctr)}</td>
+          <td>${esc(i.position)}</td>
+          <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>
+          <td>${askBtn}</td>`;
+      }, { emptyHtml: `<tr><td colspan="${colSpan}" class="muted">${esc(emptyMsg)}</td></tr>` });
+
+      table.querySelectorAll('[data-opp-copy]').forEach((btn) => {
+        const idx = Number(btn.getAttribute('data-opp-copy'));
+        if (prompts[idx]) bindCopyButton(btn, prompts[idx]);
       });
     }
 
@@ -1875,12 +2253,21 @@
       renderSiteFilter(ov || []);
       applyStaticI18n();
       if (renderSiteNotFound(ov || [])) {
+        document.getElementById('onboarding-empty').classList.add('hidden');
+        document.getElementById('snapshot-meta').classList.add('hidden');
+        document.getElementById('status-banner').classList.add('hidden');
+        return;
+      }
+      if (renderOnboardingEmpty(ov || [])) {
+        document.getElementById('site-bar').classList.add('hidden');
         document.getElementById('snapshot-meta').classList.add('hidden');
         document.getElementById('status-banner').classList.add('hidden');
         return;
       }
 
       const ovF = bySite(ov);
+      const isSingleSite = ovF.length === 1;
+      document.getElementById('dashboard-content').classList.toggle('single-site-mode', isSingleSite);
       const issuesF = bySite(issues);
       const qsF = bySite(qs);
       const ga4F = bySite(ga4);
@@ -1892,7 +2279,7 @@
       const bingAiF = bySite(bingAi);
 
       renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl);
-      renderKpis(ovF, ga4F, gscDaily);
+      renderKpis(ovF, ga4F, gscDaily, cl);
       renderGscChart(gscDaily);
       renderPriorityActions(issuesF);
 
@@ -1993,7 +2380,7 @@
         applyOverviewSort(overviewSortState.colIndex, overviewSortState.direction, { announce: false });
       }
 
-      renderDecayCard(issuesF);
+      renderOpportunitiesCard(issuesF, qsF);
       renderAiUnifiedCard({ ovF, ga4F, genAiF, bingAiF, cl, hygieneF });
 
       const hiddenOptional = [];
@@ -2007,28 +2394,6 @@
         footEl.textContent = t.unconfiguredFoot.replace('{list}', hiddenOptional.join(', '));
       } else {
         footEl.classList.add('hidden');
-      }
-
-      // Edge 7-20（支持切换全部极低点击 / 仅严格 0 点击）
-      const edgeAllItems = issuesF.filter((i) => i.issueType === 'edge_7_20_zero_click');
-      const edgeItems = (edgeFilterMode === 'zero'
-        ? edgeAllItems.filter((i) => (Number(i.clicks) || 0) === 0)
-        : edgeAllItems
-      ).slice(0, 15);
-      document.querySelectorAll('[data-edge-filter]').forEach((btn) => {
-        btn.setAttribute('aria-pressed', btn.dataset.edgeFilter === edgeFilterMode ? 'true' : 'false');
-      });
-      document.getElementById('edge-card').classList.toggle('hidden', edgeAllItems.length === 0);
-      if (edgeAllItems.length > 0) {
-        renderGroupedSiteTable('edge', edgeItems, (i) =>
-          `<td>${esc(i.query)}</td>
-           <td>${esc(fmtNum(i.impressions))}</td>
-           <td>${esc(fmtNum(i.clicks))}</td>
-           <td>${pct(i.ctr)}</td>
-           <td>${esc(i.position)}</td>
-           <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`,
-          { emptyHtml: `<tr><td colspan="7" class="muted">${esc(t.emptyEdgeZero)}</td></tr>` },
-        );
       }
 
       // GA4 grouped by site, sorted by sessions desc
@@ -2269,11 +2634,79 @@
         }).join('');
       }
 
-      // Questions
-      renderGroupedSiteTable('questions', qsF.slice(0, 20), (q) =>
-        `<td>${esc(q.query)}</td><td>${esc(q.type)}</td><td>${esc(fmtNum(q.impressions))}</td><td>${esc(q.position)}</td><td><code>${esc(q.page)}</code></td>`,
-        { emptyHtml: `<tr><td colspan="6">${t.emptyQuestions}</td></tr>` }
-      );
+    }
+
+    // 统一关键词机会 Tab 切换与键盘导航（ArrowLeft/ArrowRight/Home/End）
+    const oppTablist = document.getElementById('opp-tablist');
+    if (oppTablist) {
+      const oppTabs = [...oppTablist.querySelectorAll('.opp-tab[data-opp-tab]')];
+      const activateOppTab = (tab, { focus = false } = {}) => {
+        if (!tab) return;
+        activeOppTab = tab.dataset.oppTab || 'decay';
+        oppTabUserChosen = true;
+        oppShowAll = false;
+        tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        render();
+        if (focus) tab.focus();
+      };
+      oppTabs.forEach((tab) => {
+        tab.addEventListener('click', () => activateOppTab(tab));
+      });
+      oppTablist.addEventListener('keydown', (e) => {
+        const curIdx = oppTabs.indexOf(document.activeElement);
+        if (curIdx === -1) return;
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % oppTabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + oppTabs.length) % oppTabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = oppTabs.length - 1;
+        if (nextIdx !== -1) {
+          e.preventDefault();
+          activateOppTab(oppTabs[nextIdx], { focus: true });
+        }
+      });
+    }
+
+    const oppSearchEl = document.getElementById('opp-search');
+    if (oppSearchEl) {
+      oppSearchEl.addEventListener('input', () => {
+        oppSearchQuery = oppSearchEl.value || '';
+        oppShowAll = false;
+        if (cachedData) {
+          const issuesF = bySite(cachedData.issues);
+          const qsF = bySite(cachedData.qs);
+          renderOpportunitiesCard(issuesF, qsF);
+        }
+      });
+    }
+
+    const oppExpandBtn = document.getElementById('opp-expand-btn');
+    if (oppExpandBtn) {
+      oppExpandBtn.addEventListener('click', () => {
+        oppShowAll = !oppShowAll;
+        if (cachedData) {
+          renderOpportunitiesCard(bySite(cachedData.issues), bySite(cachedData.qs));
+        }
+      });
+    }
+
+    // 趋势图容器尺寸变化时重绘 viewBox，确保桌面与窄屏坐标轴文字均保持真实 11px
+    if (typeof ResizeObserver === 'function') {
+      let chartResizeTimer = null;
+      const chartBoxEl = document.getElementById('gsc-chart-box');
+      if (chartBoxEl) {
+        const ro = new ResizeObserver((entries) => {
+          const nextW = Math.round(entries[0]?.contentRect?.width || 0);
+          if (!nextW || !cachedData?.gscDaily) return;
+          const clampedW = Math.max(330, Math.min(1000, nextW));
+          if (Math.abs(clampedW - lastChartWidth) < 24) return;
+          clearTimeout(chartResizeTimer);
+          chartResizeTimer = setTimeout(() => {
+            if (cachedData?.gscDaily && !invalidSiteParam) renderGscChart(cachedData.gscDaily);
+          }, 80);
+        });
+        ro.observe(chartBoxEl);
+      }
     }
 
     document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
