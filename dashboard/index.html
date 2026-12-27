@@ -369,8 +369,12 @@
       <section id="ga4-card" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
-            <strong id="ga4-heading" data-i18n="ga4Title">GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)</strong>
+            <strong id="ga4-heading" data-i18n="ga4Title">GA4 Channel Conversion (SEO vs AI vs Social vs Direct)</strong>
             <span class="card-note" data-i18n="ga4Note">Hover channel pill for attribution definition</span>
+          </div>
+          <div class="seg-group" role="group" aria-labelledby="ga4-heading">
+            <button type="button" class="seg-btn" data-ga4-range="7" aria-pressed="false">7d</button>
+            <button type="button" class="seg-btn" data-ga4-range="28" aria-pressed="true">28d</button>
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ga4-heading">
@@ -691,7 +695,7 @@
         moreClarityPrompt: 'Help me connect Microsoft Clarity to my SEO dashboard: show me where to get each project token and which file to put it in (I will paste it myself), then refresh the data.',
         edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
         edgeNote: 'Clicks ≤ 1 or CTR < 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully',
-        ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
+        ga4Title: 'GA4 Channel Conversion (SEO vs AI vs Social vs Direct)',
         ga4Note: 'Hover channel badge for attribution definition',
         genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
         genAiNote: 'scope=generativeAi · page-level clicks, impressions & AI share',
@@ -740,7 +744,8 @@
         emptyQuestions: 'No question queries yet.',
         emptyClarityFriction: 'No major UX friction pages detected in the last 3 days.',
         ga4SiteSummary: '{s} sess · {e} key events',
-        ga4NoTraffic: 'No sessions (7d)',
+        ga4NoTraffic: 'No sessions ({n}d)',
+        ga4NeedRefresh: 'Refresh data to see 28 days',
         groupCount: '{n} items',
         collectorErr: 'Collector error: ',
         clean: '● clean',
@@ -895,7 +900,7 @@
         moreClarityPrompt: '帮我给 SEO 看板接入 Microsoft Clarity：告诉我去哪里拿各项目的 token、填到哪个文件（token 我自己填），然后刷新数据。',
         edgeTitle: '高曝光极低点击机会页（排名 7–20）',
         edgeNote: '口径：点击 ≤ 1 或 CTR < 1%（展示量为本站 GSC 曝光，非全网搜索量）· 标注核心页的页面已有稳定点击，修改时请谨慎',
-        ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
+        ga4Title: 'GA4 渠道转化对比（SEO vs AI vs 社媒 vs 直接）',
         ga4Note: '鼠标悬停在渠道标签上可查看口径说明',
         genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
         genAiNote: 'scope=generativeAi · 页面级 AI 曝光、点击与占比',
@@ -944,7 +949,8 @@
         emptyQuestions: '暂无问题词数据。',
         emptyClarityFriction: '近 3 天未发现明显 UX 摩擦异常页。',
         ga4SiteSummary: '共 {s} 会话 · {e} 关键事件',
-        ga4NoTraffic: '近 7 天暂无会话',
+        ga4NoTraffic: '近 {n} 天暂无会话',
+        ga4NeedRefresh: '刷新数据后可看 28 天',
         groupCount: '{n} 条',
         collectorErr: '收数服务错误：',
         clean: '● 正常',
@@ -991,6 +997,7 @@
     let oppShowAll = false;
     let edgeFilterMode = 'all';
     let chartRange = 90;
+    let ga4Range = 28;
     let lastChartWidth = 0;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
@@ -2447,26 +2454,44 @@
       footEl.querySelectorAll('.copy-btn').forEach((btn, i) => bindCopyButton(btn, moreSources[i].prompt));
 
       // GA4 grouped by site, sorted by sessions desc
+      document.querySelectorAll('.seg-btn[data-ga4-range]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(Number(btn.dataset.ga4Range) === ga4Range));
+      });
+      // 旧快照没有 last28d：提示刷新，不拿 7 天数字冒充
+      const ga4Period = (site) => (ga4Range === 28 ? site.last28d : {
+        sessions: site.sessions7d,
+        engagementRate: site.engagementRate7d,
+        keyEvents: site.keyEvents7d,
+        conversionRate: site.conversionRate7d,
+        channels: site.channels,
+      });
       const ga4Sites = ga4F
         .filter((site) => site && !site.error && site.domain)
-        .sort((a, b) => (b.sessions7d || 0) - (a.sessions7d || 0) || String(a.domain).localeCompare(String(b.domain)));
+        .sort((a, b) => (ga4Period(b)?.sessions || 0) - (ga4Period(a)?.sessions || 0) || String(a.domain).localeCompare(String(b.domain)));
       document.getElementById('ga4-card').classList.toggle('hidden', ga4Sites.length === 0);
       if (ga4Sites.length > 0) {
         const ga4Table = document.getElementById('ga4-channels');
         ga4Table.querySelectorAll('tbody').forEach((el) => el.remove());
         const groupsHtml = ga4Sites.map((site) => {
-          const chs = Array.isArray(site.channels) ? site.channels : [];
+          const period = ga4Period(site);
+          if (!period) {
+            return `<tbody class="site-group"><tr>
+              <td><code>${esc(site.domain)}</code></td>
+              <td colspan="5"><span class="muted">${esc(t.ga4NeedRefresh)}</span></td>
+            </tr></tbody>`;
+          }
+          const chs = Array.isArray(period.channels) ? period.channels : [];
           const summary = t.ga4SiteSummary
-            .replace('{s}', esc(fmtNum(site.sessions7d ?? 0)))
-            .replace('{e}', esc(fmtNum(site.keyEvents7d ?? 0)));
+            .replace('{s}', esc(fmtNum(period.sessions ?? 0)))
+            .replace('{e}', esc(fmtNum(period.keyEvents ?? 0)));
           if (chs.length === 0) {
             return `<tbody class="site-group"><tr>
               <td><code>${esc(site.domain)}</code></td>
-              <td><span class="muted">${esc(t.ga4NoTraffic)}</span></td>
-              <td>${esc(site.sessions7d ?? 0)}</td>
-              <td>${pct(site.engagementRate7d ?? 0)}</td>
-              <td>${esc(site.keyEvents7d ?? 0)}</td>
-              <td><strong>${pct(site.conversionRate7d ?? 0)}</strong></td>
+              <td><span class="muted">${esc(t.ga4NoTraffic.replace('{n}', ga4Range))}</span></td>
+              <td>${esc(period.sessions ?? 0)}</td>
+              <td>${pct(period.engagementRate ?? 0)}</td>
+              <td>${esc(period.keyEvents ?? 0)}</td>
+              <td><strong>${pct(period.conversionRate ?? 0)}</strong></td>
             </tr></tbody>`;
           }
           const rows = chs.map((ch, idx) =>
@@ -2827,6 +2852,13 @@
     document.querySelectorAll('.seg-btn[data-range]').forEach((btn) => {
       btn.addEventListener('click', () => {
         chartRange = Number(btn.dataset.range) || 90;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-ga4-range]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ga4Range = Number(btn.dataset.ga4Range);
         render();
       });
     });

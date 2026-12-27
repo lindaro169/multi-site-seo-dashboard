@@ -127,6 +127,8 @@ test('GA4：汇总指标、前 10 着陆页以及按渠道拆分的转化率（�
   const seo = r.channels.find((c) => c.channel === 'organic_search');
   assert.equal(ai.conversionRate, 0.25);
   assert.equal(seo.conversionRate, 0.1);
+  assert.equal(r.last28d.sessions, 120);
+  assert.equal(r.last28d.channels.length, r.channels.length);
 });
 
 test('GA4：单会话多次关键事件时使用官方 sessionKeyEventRate，不算出 >100% 转化率', async () => {
