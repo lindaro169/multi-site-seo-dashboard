@@ -293,6 +293,13 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
     }
 
     if (name === 'refresh_snapshots') {
+      if (!fs.existsSync(path.join(root, 'sites.json'))) {
+        return {
+          ok: false,
+          reason: 'no_sites',
+          nextAction: 'Call connect_google to sign in with Google (read-only Search Console & GA4) and auto-generate sites.json, then call refresh_snapshots again.',
+        };
+      }
       const cliArgs = [];
       if (args.force_clarity) cliArgs.push('--force-clarity');
       if (args.skip_hygiene) cliArgs.push('--skip-hygiene');

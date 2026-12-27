@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Without `sites.json`, `npm run fetch` and MCP `refresh_snapshots` now ask you to connect Google instead of producing an `example.com` snapshot.
+- The dashboard explains what each unconfigured source adds, with a copyable AI prompt; `doctor` now lists Clarity when it is not configured.
+
 ### Added
 - **Zero-terminal MCP workflow & friendly AI action prompts** (`src/mcp-server.mjs`, `dashboard/index.html`, `README.md`, `docs/SETUP.md`):
   - Fixed `mcp-server.mjs` path resolution to always anchor to the repository root (`import.meta.url`) instead of `process.cwd()`, preventing empty results when launched by Claude Desktop from `/` or `$HOME`.
