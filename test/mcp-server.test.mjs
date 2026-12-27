@@ -110,6 +110,7 @@ test('MCP refresh_snapshots & run_drop_diagnosis：在仓库根目录执行脚�
   const root = makeTempRepo();
   try {
     const calls = [];
+    fs.writeFileSync(path.join(root, 'sites.json'), '[]');
     const mcp = createMcpServer({
       root,
       deps: {
@@ -367,6 +368,20 @@ test('MCP log_optimization & review_optimizations：通过 MCP 记录优化并�
     assert.equal(reviewed.reviewedCount, 1);
     assert.equal(reviewed.results[0].delta.clickDelta, 13);
     assert.equal(fs.existsSync(path.join(root, 'data/latest/optimizations.json')), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP refresh_snapshots：没有 sites.json 时提示连接 Google，不拉示例数据', async () => {
+  const root = makeTempRepo();
+  try {
+    let ran = false;
+    const mcp = createMcpServer({ root, deps: { runNodeScript: async () => { ran = true; return { stdout: '', stderr: '' }; } } });
+    const res = await mcp.handleTool('refresh_snapshots', {});
+    assert.equal(res.ok, false);
+    assert.match(res.nextAction, /connect_google/);
+    assert.equal(ran, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -100,7 +100,7 @@ npm run fetch                      # writes data/latest/*.json and data/history/
 npm run serve                      # open the URL it prints (port 4321, or the next free one)
 ```
 
-With nothing configured, `npm run fetch` still runs; add data sources one by one. For a staged **first-run checklist and troubleshooting guide**, see [docs/SETUP.md](docs/SETUP.md).
+`npm run fetch` needs a `sites.json` (created by `npm run login`); every data source is optional, so add them one by one. For a staged **first-run checklist and troubleshooting guide**, see [docs/SETUP.md](docs/SETUP.md).
 
 ### Search Console (incl. Generative AI) and GA4 (recommended)
 

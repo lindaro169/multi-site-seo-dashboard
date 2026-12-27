@@ -127,8 +127,12 @@ async function syncGsc(site, token) {
 }
 
 async function main() {
-  const sitesPath = fs.existsSync('sites.json') ? 'sites.json' : 'sites.example.json';
-  const sites = readJsonSafe(sitesPath, []);
+  // 不回退到示例配置：example.com 的空数据看起来像拉取成功
+  if (!fs.existsSync('sites.json')) {
+    console.error('sites.json not found. Run `npm run login` to connect Google, or copy sites.example.json to sites.json to use manual exports.');
+    process.exit(1);
+  }
+  const sites = readJsonSafe('sites.json', []);
   const today = new Date().toISOString().slice(0, 10);
 
   const overview = [];

@@ -97,6 +97,7 @@
     .card-title-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
     .card-note { color: var(--muted); font-size: 12px; }
     .card-foot { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .more-source { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
     .table-wrap { overflow-x: auto; max-inline-size: 100%; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -681,7 +682,13 @@
         },
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
-        unconfiguredFoot: 'Optional sources hidden (all N/A): {list} · Run `npm run doctor` for setup checklist',
+        moreSourcesTitle: 'Want to see more data?',
+        moreBing: 'Bing index coverage, clicks and page-drop alerts',
+        moreBingPrompt: 'Help me connect Bing Webmaster to my SEO dashboard: show me where to get the API key and which file to put it in (I will paste the key myself), then refresh the data.',
+        moreBots: 'Which AI and search crawlers visit your pages (Cloudflare sites)',
+        moreBotsPrompt: 'Help me connect the Cloudflare AI crawler monitor to my SEO dashboard: show me how to create a read-only token and where to put it (I will paste it myself), add the zone IDs, then refresh the data.',
+        moreClarity: 'Rage clicks, dead clicks and script errors (Microsoft Clarity)',
+        moreClarityPrompt: 'Help me connect Microsoft Clarity to my SEO dashboard: show me where to get each project token and which file to put it in (I will paste it myself), then refresh the data.',
         edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
         edgeNote: 'Clicks ≤ 1 or CTR < 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully',
         ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
@@ -879,7 +886,13 @@
         },
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
-        unconfiguredFoot: '已自动隐藏未配置的可选列：{list} · 运行 `npm run doctor` 查看接入清单',
+        moreSourcesTitle: '想多看这些数据？',
+        moreBing: 'Bing 收录页数、点击和掉页告警',
+        moreBingPrompt: '帮我给 SEO 看板接入 Bing Webmaster：告诉我去哪里拿 API key、填到哪个文件（key 我自己填），然后刷新数据。',
+        moreBots: '哪些 AI 和搜索爬虫在抓你的页面（限 Cloudflare 站点）',
+        moreBotsPrompt: '帮我给 SEO 看板接入 Cloudflare AI 爬虫监控：告诉我怎么创建只读 token、填到哪里（token 我自己填），补上各站 Zone ID，然后刷新数据。',
+        moreClarity: '暴躁点击、无效点击和脚本错误（Microsoft Clarity）',
+        moreClarityPrompt: '帮我给 SEO 看板接入 Microsoft Clarity：告诉我去哪里拿各项目的 token、填到哪个文件（token 我自己填），然后刷新数据。',
         edgeTitle: '高曝光极低点击机会页（排名 7–20）',
         edgeNote: '口径：点击 ≤ 1 或 CTR < 1%（展示量为本站 GSC 曝光，非全网搜索量）· 标注核心页的页面已有稳定点击，修改时请谨慎',
         ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
@@ -2422,18 +2435,16 @@
       renderOpportunitiesCard(issuesF, qsF);
       renderAiUnifiedCard({ ovF, ga4F, genAiF, bingAiF, cl, hygieneF });
 
-      const hiddenOptional = [];
-      if (!hasBingCol) hiddenOptional.push(t.thBing);
-      if (!hasHygieneCol) hiddenOptional.push(t.thHygiene);
-      if (!hasBotsCol) hiddenOptional.push(t.thBots);
-      if (!hasClarityCol) hiddenOptional.push(t.thClarity);
+      const moreSources = [
+        !hasBingCol && { name: t.thBing, desc: t.moreBing, prompt: t.moreBingPrompt },
+        !hasBotsCol && { name: t.thBots, desc: t.moreBots, prompt: t.moreBotsPrompt },
+        !hasClarityCol && { name: t.thClarity, desc: t.moreClarity, prompt: t.moreClarityPrompt },
+      ].filter(Boolean);
       const footEl = document.getElementById('overview-unconfigured');
-      if (ovF.length > 0 && hiddenOptional.length > 0) {
-        footEl.classList.remove('hidden');
-        footEl.textContent = t.unconfiguredFoot.replace('{list}', hiddenOptional.join(', '));
-      } else {
-        footEl.classList.add('hidden');
-      }
+      footEl.classList.toggle('hidden', ovF.length === 0 || moreSources.length === 0);
+      footEl.innerHTML = `<strong>${esc(t.moreSourcesTitle)}</strong>` + moreSources.map((m) =>
+        `<div class="more-source"><span>${esc(m.name)}: ${esc(m.desc)}</span><button type="button" class="copy-btn row-copy-btn" aria-label="${esc(`${t.copyCmd}: ${m.name}`)}">${esc(t.copyCmd)}</button></div>`).join('');
+      footEl.querySelectorAll('.copy-btn').forEach((btn, i) => bindCopyButton(btn, moreSources[i].prompt));
 
       // GA4 grouped by site, sorted by sessions desc
       const ga4Sites = ga4F

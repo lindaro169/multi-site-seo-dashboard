@@ -96,7 +96,7 @@ export async function runDoctor({
       'config',
       'warn',
       'sites.json',
-      'sites.json not found (`npm run fetch` will fall back to sites.example.json)',
+      'sites.json not found (`npm run fetch` needs it)',
       'Run `npm run login` to auto-generate sites.json from Search Console + GA4, or copy sites.example.json to sites.json.',
     ));
   } else {
@@ -507,6 +507,16 @@ export async function runDoctor({
       'skip',
       'Bing Webmaster API',
       'Not configured (optional; set BING_WEBMASTER_API_KEY in .env to enable)',
+    ));
+  }
+
+  if (!checks.some((c) => c.id.endsWith('.clarity'))) {
+    checks.push(item(
+      'clarity.config',
+      'sites',
+      'skip',
+      'Microsoft Clarity',
+      'Not configured (optional; set clarityTokenEnv in sites.json and the token in .env to see UX friction)',
     ));
   }
 
