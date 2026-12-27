@@ -1,13 +1,16 @@
 // Astro + @astrojs/cloudflare 站：放到 src/pages/s/t.ts（逻辑与 Pages 版相同）
 // wrangler.jsonc 的 vars 加 SITE_ID、SITE_DOMAIN、COLLECTOR_URL；Secret 加 COLLECTOR_INGEST_SECRET
-// 可选：services 绑定 { "binding": "COLLECTOR", "service": "seo-dashboard-collector" }
+// @astrojs/cloudflare 15 起改用 cloudflare.config.ts：env 里写 SITE_ID: bindings.text('...') 等，密钥写 COLLECTOR_INGEST_SECRET: bindings.secret()
+// 可选：services 绑定 { "binding": "COLLECTOR", "service": "seo-dashboard-collector" }（仅限收数 Worker 在同一个 Cloudflare 账号）
+// 变量从 cloudflare:workers 读取：Astro 6 起 locals.runtime.env 已移除，这种写法新旧版本都能用
 import type { APIRoute } from 'astro';
+import { env as workerEnv } from 'cloudflare:workers';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = (locals as any).runtime.env;
-  const cf = (locals as any).runtime.cf ?? (request as any).cf;
+export const POST: APIRoute = async ({ request }) => {
+  const env = workerEnv as any;
+  const cf = (request as any).cf;
   const host = new URL(request.url).hostname.replace(/^www\./, '');
   if (!env.SITE_DOMAIN || host !== env.SITE_DOMAIN) return Response.json({ disabled: true });
   const init: RequestInit = {

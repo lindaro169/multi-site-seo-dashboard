@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- The Astro `/s/t` snippet now reads variables from `cloudflare:workers`, so it works on Astro 6+ where `locals.runtime.env` was removed.
+
 ### Changed
 - GA4 channel comparison can switch between 7 and 28 days (default 28).
 - Without `sites.json`, `npm run fetch` and MCP `refresh_snapshots` now ask you to connect Google instead of producing an `example.com` snapshot.
