@@ -36,29 +36,6 @@ export function normalizeDailyRows(rows = []) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/**
- * 按自然日截取最近 rangeDays 天（以最后一天为终点），补齐无流量缺口日（missing: true）。
- * 避免小站或断流期用 Array.slice(-7) 实际跨越十几个自然日。
- */
-export function sliceCalendarWindow(days = [], rangeDays = 90) {
-  const norm = normalizeDailyRows(days);
-  if (norm.length === 0) return [];
-  const win = Math.max(1, Math.round(Number(rangeDays) || 90));
-  const byDate = new Map(norm.map((d) => [d.date, d]));
-  const endDate = norm[norm.length - 1].date;
-  const earliest = norm[0].date;
-  const targetStart = addDaysIso(endDate, -(win - 1));
-  const startDate = targetStart < earliest ? earliest : targetStart;
-  const span = diffDaysIso(startDate, endDate);
-  const out = [];
-  for (let i = 0; i <= span; i++) {
-    const date = addDaysIso(startDate, i);
-    const hit = byDate.get(date);
-    out.push(hit || { date, clicks: 0, impressions: 0, ctr: 0, position: null, missing: true });
-  }
-  return out;
-}
-
 /** 计算一段每日序列的汇总指标（点击、曝光、CTR、按曝光加权平均排名） */
 export function summarizeDailySeries(days = []) {
   const list = Array.isArray(days) ? days : [];
