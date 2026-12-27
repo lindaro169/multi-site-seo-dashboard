@@ -118,3 +118,56 @@ test('GSC URL Inspection API、每日趋势与扩展 searchType（webMultimodal�
   });
   assert.deepEqual(daily.map((d) => d.date), ['2026-11-01', '2026-11-02']);
 });
+
+test('correlateDropCauses：URL Inspection 全部 403/失败时不可误判为通过索引检查', () => {
+  const res = correlateDropCauses({
+    dropInfo: { dropDate: '2026-11-16', clickDropPct: 0.55, impDropPct: 0.5 },
+    topLosingPages: [{ page: 'https://example.com/a', prePosition: 4, postPosition: 14, posDelta: 10 }],
+    inspections: [
+      { url: 'https://example.com/a', error: 'HTTP 403 Forbidden: User does not have sufficient permission' },
+      { url: 'https://example.com/b', error: 'HTTP 403 Forbidden: User does not have sufficient permission' },
+    ],
+    changelogEntries: [],
+  });
+  assert.deepEqual(res.inspectionSummary, { total: 2, checked: 0, passed: 0, issues: 0, failed: 2 });
+  const failCause = res.likelyCauses.find((c) => c.type === 'index_inspection_failed');
+  assert.ok(failCause, 'should report index_inspection_failed');
+  assert.equal(failCause.severity, 'high');
+  assert.equal(failCause.failedUrls.length, 2);
+  const rankCause = res.likelyCauses.find((c) => c.type === 'ranking_loss');
+  assert.ok(rankCause);
+  assert.doesNotMatch(rankCause.summary, /despite passing index inspection/i);
+  assert.match(rankCause.summary, /unverified/i);
+
+  // 未执行索引检查且无其他明显原因时，也不得宣称 "No indexing failures"
+  const noInspectRes = correlateDropCauses({
+    dropInfo: { dropDate: '2026-11-16', clickDropPct: 0.25, impDropPct: 0.25 },
+    topLosingPages: [{ page: 'https://example.com/a', posDelta: 1 }],
+    inspections: [],
+    changelogEntries: [],
+  });
+  assert.equal(noInspectRes.likelyCauses[0].type, 'seasonal_or_demand_shift');
+  assert.doesNotMatch(noInspectRes.likelyCauses[0].summary, /No indexing failures/i);
+  assert.match(noInspectRes.likelyCauses[0].summary, /not run/i);
+});
+
+test('findRecentChangelogEntries：多站模式下严格按站点隔离，避免 B 站改版串入 A 站', () => {
+  const changelog = [
+    '- [2026-11-10] [https://alpha.example/pricing] Rewrote pricing table',
+    '- [2026-11-11] [https://beta.example/pricing] Changed beta hero CTA',
+    '- [2026-11-12] [beta.example] Updated sitemap',
+    '- [2026-11-13] [site:alpha] Fixed canonical tags',
+    '- [2026-11-14] [all] Updated Cloudflare WAF rule',
+    '- [2026-11-15] Unscoped note without domain',
+  ].join('\n');
+  const knownSites = [
+    { id: 'alpha', domain: 'alpha.example' },
+    { id: 'beta', domain: 'beta.example' },
+  ];
+  const alphaEntries = findRecentChangelogEntries(changelog, '2026-11-16', {
+    domain: 'alpha.example',
+    siteId: 'alpha',
+    knownSites,
+  });
+  assert.deepEqual(alphaEntries.map((e) => e.date), ['2026-11-10', '2026-11-13', '2026-11-14']);
+});

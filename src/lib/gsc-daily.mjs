@@ -1,5 +1,6 @@
 // 汇总各站 GSC 近 90 天每日趋势（Clicks / Impressions / CTR / Avg Position），
 // 生成给本地看板原生 SVG 趋势图使用的 data/latest/gsc-daily.json，并提取同期 changelog 改版标记。
+import { entryMatchesSite, parseChangelogEntries } from './changelog.mjs';
 
 const round2 = (n) => Number(Number(n || 0).toFixed(2));
 const round4 = (n) => Number(Number(n || 0).toFixed(4));
@@ -168,41 +169,65 @@ export function summarizePeriodComparison(days = [], windowDays = 7) {
   };
 }
 
-/** 从 context/changelog.md 提取落在 [startDate, endDate] 区间内的改版标记 */
-export function extractChangelogMarkers(changelogText = '', startDate = '', endDate = '') {
+/** 从 context/changelog.md 提取落在 [startDate, endDate] 区间内的改版标记（支持按站点过滤） */
+export function extractChangelogMarkers(
+  changelogText = '',
+  startDate = '',
+  endDate = '',
+  { domain = '', siteId = '', knownSites = [], allowUnscoped = false } = {},
+) {
   if (!changelogText) return [];
+  const parsed = parseChangelogEntries(changelogText, { knownSites });
+  const hasSiteFilter = Boolean(domain || siteId);
   const markers = [];
-  for (const rawLine of String(changelogText).split(/\r?\n/)) {
-    const m = rawLine.match(/\[(\d{4}-\d{2}-\d{2})\]\s*(.*)/);
-    if (!m) continue;
-    const [, date, summary] = m;
-    if (startDate && date < startDate) continue;
-    if (endDate && date > endDate) continue;
-    const text = summary.trim();
-    if (text) markers.push({ date, summary: text.slice(0, 140) });
+  for (const item of parsed) {
+    if (startDate && item.date < startDate) continue;
+    if (endDate && item.date > endDate) continue;
+    if (hasSiteFilter && !entryMatchesSite(item, { domain, siteId, allowUnscoped })) continue;
+    markers.push({ date: item.date, summary: item.summary.slice(0, 140) });
   }
   return markers.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
  * 构建 data/latest/gsc-daily.json：
- * - sites: 每站的每日序列、90d 汇总及 7d/28d 自然日环比
+ * - sites: 每站的每日序列、实际数据起止日、90d 汇总、7d/28d 自然日环比及本站专属 changelog 标记
  * - aggregateDays: 全站按日合并后的总 clicks / impressions / ctr / 加权均排名
- * - changelog: 落在时间范围内的改版记录，用于在趋势图上画竖线标注
+ * - changelog: 落在时间范围内的改版记录，用于在全站趋势图上画竖线标注
  */
 export function buildGscDailyReport({ sitesData = [], changelogText = '', generatedAt = new Date().toISOString() } = {}) {
   const sites = [];
   const aggMap = new Map();
+  const knownSites = (Array.isArray(sitesData) ? sitesData : []).map((s) => ({
+    siteId: s?.siteId || '',
+    domain: s?.domain || '',
+  }));
+  const allowUnscopedPerSite = knownSites.length <= 1;
 
   for (const entry of Array.isArray(sitesData) ? sitesData : []) {
     const days = normalizeDailyRows(entry?.days);
+    const siteStartDate = days[0]?.date || null;
+    const siteEndDate = days[days.length - 1]?.date || null;
+    const siteChangelog = siteStartDate && siteEndDate
+      ? extractChangelogMarkers(changelogText, siteStartDate, siteEndDate, {
+        domain: entry?.domain || '',
+        siteId: entry?.siteId || '',
+        knownSites,
+        allowUnscoped: allowUnscopedPerSite,
+      })
+      : [];
     sites.push({
       siteId: entry?.siteId || '',
       domain: entry?.domain || '',
+      ...(entry?.dataSource ? { dataSource: entry.dataSource } : {}),
+      ...(entry?.error ? { error: entry.error } : {}),
+      startDate: siteStartDate,
+      endDate: siteEndDate,
       days,
       totals: summarizeDailySeries(days),
       compare7d: summarizePeriodComparison(days, 7),
       compare28d: summarizePeriodComparison(days, 28),
+      changelog: siteChangelog,
     });
 
     for (const d of days) {
@@ -229,7 +254,7 @@ export function buildGscDailyReport({ sitesData = [], changelogText = '', genera
 
   const startDate = aggregateDays[0]?.date || '';
   const endDate = aggregateDays[aggregateDays.length - 1]?.date || '';
-  const changelog = startDate && endDate ? extractChangelogMarkers(changelogText, startDate, endDate) : [];
+  const changelog = startDate && endDate ? extractChangelogMarkers(changelogText, startDate, endDate, { knownSites }) : [];
 
   return {
     generatedAt,

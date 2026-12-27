@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainModule } from './lib/cli.mjs';
+import { entryMatchesSite, parseChangelogEntries } from './lib/changelog.mjs';
 import { fetchGscDaily, fetchGscRows, inspectGscUrl } from './lib/google.mjs';
 import { resolveGoogleToken } from './lib/google-oauth.mjs';
 
@@ -143,18 +144,26 @@ export function rankLosers(preRows = [], postRows = [], { keyField = 'page', lim
     .slice(0, limit);
 }
 
-/** 从 context/changelog.md 提取拐点前 lookbackDays 天内的改动记录 */
-export function findRecentChangelogEntries(changelogText = '', dropDate, { lookbackDays = 14 } = {}) {
+/** 从 context/changelog.md 提取拐点前 lookbackDays 天内的改动记录（支持按站点隔离） */
+export function findRecentChangelogEntries(
+  changelogText = '',
+  dropDate,
+  { lookbackDays = 14, domain = '', siteId = '', knownSites = [], allowUnscoped = undefined } = {},
+) {
   if (!dropDate || !changelogText) return [];
   const start = addDays(dropDate, -lookbackDays);
+  const parsed = parseChangelogEntries(changelogText, { knownSites });
+  const hasSiteFilter = Boolean(domain || siteId);
+  const fallbackUnscoped = allowUnscoped !== undefined
+    ? Boolean(allowUnscoped)
+    : (!Array.isArray(knownSites) || knownSites.length <= 1);
   const entries = [];
-  for (const rawLine of String(changelogText).split(/\r?\n/)) {
-    const m = rawLine.match(/\[(\d{4}-\d{2}-\d{2})\]\s*(.*)/);
-    if (!m) continue;
-    const [, date, summary] = m;
-    if (date >= start && date <= dropDate) {
-      entries.push({ date, summary: summary.trim() });
+  for (const item of parsed) {
+    if (item.date < start || item.date > dropDate) continue;
+    if (hasSiteFilter && !entryMatchesSite(item, { domain, siteId, allowUnscoped: fallbackUnscoped })) {
+      continue;
     }
+    entries.push({ date: item.date, summary: item.summary });
   }
   return entries;
 }
@@ -164,14 +173,25 @@ export function correlateDropCauses({ dropInfo = {}, topLosingPages = [], inspec
   const causes = [];
   const nextSteps = [];
 
-  const indexingIssues = inspections.filter((i) =>
-    !i.error && (i.verdict !== 'PASS' || i.robotsTxtState === 'DISALLOWED' || (i.pageFetchState && i.pageFetchState !== 'SUCCESSFUL') || i.canonicalMismatch)
+  const inspectionErrors = inspections.filter((i) => Boolean(i?.error));
+  const validInspections = inspections.filter((i) => i && !i.error);
+  const indexingIssues = validInspections.filter((i) =>
+    i.verdict !== 'PASS' || i.robotsTxtState === 'DISALLOWED' || (i.pageFetchState && i.pageFetchState !== 'SUCCESSFUL') || i.canonicalMismatch
   );
+  const indexFullyVerified = validInspections.length > 0 && inspectionErrors.length === 0;
+  const inspectionSummary = {
+    total: inspections.length,
+    checked: validInspections.length,
+    passed: validInspections.length - indexingIssues.length,
+    issues: indexingIssues.length,
+    failed: inspectionErrors.length,
+  };
+
   if (indexingIssues.length > 0) {
     causes.push({
       type: 'indexing_or_technical',
       severity: 'high',
-      summary: `${indexingIssues.length}/${inspections.length} inspected top losing page(s) have indexing, fetch, robots, or canonical issues.`,
+      summary: `${indexingIssues.length}/${validInspections.length} inspected top losing page(s) have indexing, fetch, robots, or canonical issues.`,
       affectedUrls: indexingIssues.map((i) => ({
         url: i.url,
         verdict: i.verdict,
@@ -183,6 +203,17 @@ export function correlateDropCauses({ dropInfo = {}, topLosingPages = [], inspec
       })),
     });
     nextSteps.push('Fix robots.txt / noindex / HTTP status / canonical mismatch on affected losing pages, then re-request indexing via `npm run indexnow`.');
+  }
+
+  if (inspectionErrors.length > 0) {
+    const sampleErr = String(inspectionErrors[0].error || 'unknown error').slice(0, 120);
+    causes.push({
+      type: 'index_inspection_failed',
+      severity: validInspections.length === 0 ? 'high' : 'medium',
+      summary: `${inspectionErrors.length}/${inspections.length} URL Inspection check(s) failed (${sampleErr}); indexing status is unverified and cannot be ruled out.`,
+      failedUrls: inspectionErrors.map((i) => ({ url: i.url, error: i.error })),
+    });
+    nextSteps.push('Verify Search Console property permissions for URL Inspection (check HTTP 403 / siteUrl match) or inspect top losing URLs manually in Search Console before ruling out indexing failures.');
   }
 
   if (changelogEntries.length > 0) {
@@ -215,10 +246,13 @@ export function correlateDropCauses({ dropInfo = {}, topLosingPages = [], inspec
 
   const positionDrops = topLosingPages.filter((p) => typeof p.posDelta === 'number' && p.posDelta >= 3);
   if (positionDrops.length > 0 && indexingIssues.length === 0) {
+    const indexNote = indexFullyVerified
+      ? 'despite passing index inspection (likely algorithm update or stronger competitors)'
+      : 'with index status unverified (verify indexing first, then check algorithm updates or stronger competitors)';
     causes.push({
       type: 'ranking_loss',
       severity: 'high',
-      summary: `${positionDrops.length} top losing page(s) lost ≥3 average positions despite passing index inspection (likely algorithm update or stronger competitors).`,
+      summary: `${positionDrops.length} top losing page(s) lost ≥3 average positions ${indexNote}.`,
       pages: positionDrops.slice(0, 5).map((p) => ({ page: p.page, prePosition: p.prePosition, postPosition: p.postPosition, posDelta: p.posDelta })),
     });
     nextSteps.push('Compare top losing pages against current top-3 SERP competitors (or run `npm run competitor-gap`) and refresh outdated sections/dates.');
@@ -228,11 +262,13 @@ export function correlateDropCauses({ dropInfo = {}, topLosingPages = [], inspec
     causes.push({
       type: 'seasonal_or_demand_shift',
       severity: 'low',
-      summary: 'No indexing failures, recent changelog edits, or sharp ranking collapse detected; check seasonality or broader search demand changes.',
+      summary: indexFullyVerified
+        ? 'No indexing failures, recent changelog edits, or sharp ranking collapse detected; check seasonality or broader search demand changes.'
+        : 'Index inspection was not run; no recent changelog edits or sharp ranking collapse detected. Verify indexing status and check seasonality or broader search demand changes.',
     });
   }
 
-  return { likelyCauses: causes, nextSteps };
+  return { inspectionSummary, likelyCauses: causes, nextSteps };
 }
 
 function parseCli(argv) {
@@ -309,7 +345,11 @@ async function main() {
   }
 
   const changelogText = fs.existsSync('context/changelog.md') ? fs.readFileSync('context/changelog.md', 'utf8') : '';
-  const changelogEntries = findRecentChangelogEntries(changelogText, dropInfo.dropDate);
+  const changelogEntries = findRecentChangelogEntries(changelogText, dropInfo.dropDate, {
+    domain: site.domain,
+    siteId: site.id,
+    knownSites: sites,
+  });
   const genAiAll = readJsonSafe(path.resolve('data/latest/gsc-genai.json'), []);
   const genAiSite = Array.isArray(genAiAll) ? genAiAll.find((g) => g.siteId === site.id) : null;
 

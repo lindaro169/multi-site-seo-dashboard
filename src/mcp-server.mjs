@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './lib/cli.mjs';
+import { entryMatchesPage, entryMatchesSite, normalizeBareHost, normalizePageUrl, parseChangelogEntries } from './lib/changelog.mjs';
 import { runDoctor } from './lib/doctor.mjs';
 import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
 import { startServer } from './serve.mjs';
@@ -163,40 +164,33 @@ function defaultOpenUrl(url) {
   child.unref();
 }
 
-function normUrl(raw = '') {
-  try {
-    const u = new URL(String(raw).trim());
-    const pathname = u.pathname.replace(/\/+$/, '') || '/';
-    return {
-      host: u.hostname.toLowerCase().replace(/^www\./, ''),
-      pathname: pathname.toLowerCase(),
-      full: `${u.origin.toLowerCase()}${pathname.toLowerCase()}`,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function parseRecentChangelog(changelogText = '', targetNorm = null, now = new Date()) {
+function parseRecentChangelog(changelogText = '', targetNorm = null, now = new Date(), { siteId = '', knownSites = [] } = {}) {
   if (!changelogText) return { matchingEntries: [], recent14dEntries: [], inObservationWindow: false };
   const cutoff = new Date(now.getTime() - 14 * 86400_000).toISOString().slice(0, 10);
+  const parsed = parseChangelogEntries(changelogText, { knownSites });
+  const allowUnscoped = !Array.isArray(knownSites) || knownSites.length <= 1;
   const matchingEntries = [];
   const recent14dEntries = [];
-  for (const line of String(changelogText).split(/\r?\n/)) {
-    const m = line.match(/\[(\d{4}-\d{2}-\d{2})\]\s*(.*)/);
-    if (!m) continue;
-    const [, date, summary] = m;
-    const entry = { date, summary: summary.trim() };
-    if (date >= cutoff) recent14dEntries.push(entry);
-    if (targetNorm) {
-      const lower = summary.toLowerCase();
-      if (lower.includes(targetNorm.full) || (targetNorm.pathname !== '/' && lower.includes(targetNorm.pathname))) {
-        matchingEntries.push(entry);
+  for (const item of parsed) {
+    const entry = { date: item.date, summary: item.summary };
+    if (item.date >= cutoff) {
+      if (!targetNorm || entryMatchesSite(item, { domain: targetNorm.host, siteId, allowUnscoped })) {
+        recent14dEntries.push(entry);
       }
+    }
+    if (targetNorm && entryMatchesPage(item, targetNorm, { siteId, allowUnscoped })) {
+      matchingEntries.push(entry);
     }
   }
   const inObservationWindow = matchingEntries.some((e) => e.date >= cutoff);
   return { matchingEntries, recent14dEntries, inObservationWindow };
+}
+
+function isoDateAgeDays(isoDate, nowMs = Date.now()) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const todayUtc = new Date(nowMs).toISOString().slice(0, 10);
+  const diff = Math.round((Date.parse(`${todayUtc}T00:00:00Z`) - Date.parse(`${isoDate}T00:00:00Z`)) / 86400_000);
+  return Math.max(0, diff);
 }
 
 export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps = {} } = {}) {
@@ -340,9 +334,58 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         ? { error: clStats.error }
         : (Array.isArray(clStats?.sites) ? clStats.sites.filter((s) => siteIdSet.has(String(s.site_id || ''))) : []);
 
-      const timestamps = matchedSites.map((s) => Date.parse(s.updatedAt || '')).filter(Number.isFinite);
+      const timestamps = matchedSites.map((s) => Date.parse(s.fetchedAt || s.updatedAt || '')).filter(Number.isFinite);
       const latestMs = timestamps.length ? Math.max(...timestamps) : null;
+      const snapshotGeneratedAt = latestMs ? new Date(latestMs).toISOString() : null;
       const snapshotAgeHours = latestMs ? Number(((Date.now() - latestMs) / 3600_000).toFixed(1)) : null;
+
+      const gscDailyAll = readJson('gsc-daily.json', null);
+      const dailyByDomain = new Map(
+        (Array.isArray(gscDailyAll?.sites) ? gscDailyAll.sites : [])
+          .map((s) => [String(s?.domain || '').toLowerCase(), s]),
+      );
+      const staleReasons = [];
+      if (snapshotAgeHours !== null && snapshotAgeHours > 72) {
+        staleReasons.push('snapshot_age_over_72h');
+      }
+      const gscEndDates = [];
+      let gscMaxLagDays = null;
+      for (const s of matchedSites) {
+        const dKey = String(s.domain || '').toLowerCase();
+        const dailySite = dailyByDomain.get(dKey) || null;
+        const dailyDays = Array.isArray(dailySite?.days) ? dailySite.days : [];
+        const endDate = s.gscDailyEndDate
+          || dailySite?.endDate
+          || (dailyDays.length > 0 ? dailyDays[dailyDays.length - 1]?.date : null)
+          || null;
+        if (s.gscDataSource === 'stale_cache') {
+          staleReasons.push(`gsc_stale_cache:${s.domain}`);
+        }
+        if (s.gscDailyDataSource === 'stale_cache' || dailySite?.dataSource === 'stale_cache') {
+          staleReasons.push(`gsc_daily_stale_cache:${s.domain}`);
+        }
+        if (endDate) {
+          gscEndDates.push(endDate);
+          const lag = isoDateAgeDays(endDate);
+          if (lag !== null) {
+            gscMaxLagDays = gscMaxLagDays === null ? lag : Math.max(gscMaxLagDays, lag);
+            if (lag > 6) {
+              staleReasons.push(`gsc_daily_lag_${lag}d:${s.domain}`);
+            }
+          }
+        } else if (s.gscDataStale) {
+          staleReasons.push(`gsc_data_stale:${s.domain}`);
+        }
+      }
+      gscEndDates.sort();
+      const dataFreshness = {
+        snapshotGeneratedAt,
+        snapshotAgeHours,
+        gscLatestDate: gscEndDates.length ? gscEndDates[gscEndDates.length - 1] : null,
+        gscOldestDate: gscEndDates.length ? gscEndDates[0] : null,
+        gscMaxLagDays,
+        staleReasons,
+      };
 
       let dashboard = null;
       if (args.open_dashboard !== false) {
@@ -356,9 +399,11 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       return {
         found: true,
         scope: matchedSites.length === 1 ? matchedSites[0].domain : `all (${matchedSites.length} sites)`,
-        snapshotUpdatedAt: latestMs ? new Date(latestMs).toISOString() : null,
+        snapshotUpdatedAt: snapshotGeneratedAt,
+        snapshotGeneratedAt,
         snapshotAgeHours,
-        stale: snapshotAgeHours !== null && snapshotAgeHours > 72,
+        dataFreshness,
+        stale: staleReasons.length > 0,
         dashboard,
         overview: matchedSites,
         opportunities: {
@@ -434,21 +479,21 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
     }
 
     if (name === 'get_page_audit_context') {
-      const target = normUrl(args.url);
+      const target = normalizePageUrl(args.url);
       if (!target) throw new Error('url must be a valid http:// or https:// URL.');
 
       const overview = readJson('overview.json', []);
       const site = overview.find((s) => String(s.domain || '').toLowerCase().replace(/^www\./, '') === target.host) || null;
       const matchesPage = (raw) => {
         if (!raw) return false;
-        const parsed = normUrl(raw);
+        const parsed = normalizePageUrl(raw);
         if (parsed) return parsed.host === target.host && parsed.pathname === target.pathname;
         const cleaned = String(raw).split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
         return cleaned === target.pathname;
       };
 
-      const issues = readJson('priority-issues.json', []).filter((i) => matchesPage(i.page));
-      const questionGaps = readJson('question-gaps.json', []).filter((q) => matchesPage(q.page)).slice(0, 20);
+      const issues = readJson('priority-issues.json', []).filter((i) => (!i?.domain || normalizeBareHost(i.domain) === target.host) && matchesPage(i.page));
+      const questionGaps = readJson('question-gaps.json', []).filter((q) => (!q?.domain || normalizeBareHost(q.domain) === target.host) && matchesPage(q.page)).slice(0, 20);
       const genAiSite = readJson('gsc-genai.json', []).find((g) => String(g.domain || '').toLowerCase().replace(/^www\./, '') === target.host);
       const genAiPage = genAiSite?.topPages?.find((p) => matchesPage(p.page)) || null;
       const ga4Site = readJson('ga4.json', []).find((g) => String(g.domain || '').toLowerCase().replace(/^www\./, '') === target.host);
@@ -463,7 +508,10 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
 
       const changelogPath = path.join(root, 'context/changelog.md');
       const changelogText = fs.existsSync(changelogPath) ? fs.readFileSync(changelogPath, 'utf8') : '';
-      const changelog = parseRecentChangelog(changelogText, target);
+      const changelog = parseRecentChangelog(changelogText, target, new Date(), {
+        siteId: site?.siteId || '',
+        knownSites: overview,
+      });
 
       return {
         url: String(args.url).trim(),

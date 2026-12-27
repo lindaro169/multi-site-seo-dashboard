@@ -28,6 +28,10 @@
     .status-banner { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 12px; line-height: 1.5; }
     .status-banner.warn { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
     .status-banner strong { display: inline-block; margin-right: 6px; }
+    .site-not-found { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+    .site-not-found h2 { margin: 0 0 8px; font-size: 16px; color: #78350F; }
+    .site-not-found p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+    .site-not-found-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
     .lang-switch { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
     .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -154,6 +158,9 @@
     <div id="status-banner" class="status-banner hidden" role="alert"></div>
 
     <main>
+      <section id="site-not-found" class="site-not-found hidden" role="alert" aria-live="assertive"></section>
+      <div id="copy-status" class="sr-only" role="status"></div>
+      <div id="dashboard-content">
       <section class="kpi-grid" aria-label="Key metrics">
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpiClicks">GSC Clicks (90d)</div>
@@ -303,7 +310,11 @@
         <div class="card-head">
           <div class="card-title-group">
             <strong id="edge-heading" data-i18n="edgeTitle">High-Impression Near-Zero-Click Opportunities (Rank 7–20)</strong>
-            <span class="card-note" data-i18n="edgeNote">Pages marked Core already bring steady clicks — edit carefully</span>
+            <span class="card-note" data-i18n="edgeNote">Clicks ≤ 1 or CTR &lt; 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully</span>
+          </div>
+          <div class="seg-group" role="group" aria-label="Near-zero-click filter">
+            <button type="button" class="seg-btn" data-edge-filter="all" aria-pressed="true" data-i18n="edgeFilterAll">All near-0</button>
+            <button type="button" class="seg-btn" data-edge-filter="zero" aria-pressed="false" data-i18n="edgeFilterZero">Strict 0-click</button>
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="edge-heading">
@@ -502,6 +513,7 @@
           </tr></thead><tbody></tbody></table>
         </div>
       </section>
+      </div>
     </main>
   </div>
 
@@ -519,7 +531,7 @@
         kpiGa4: 'GA4 Sessions (7d)',
         kpiGa4Sub: '{ev} key events · {cvr} CVR',
         kpiIssues: 'Priority Opportunities',
-        kpiIssuesSub: '{edge} zero-click · {low} low-CTR · {decay} decay',
+        kpiIssuesSub: '{edge} near-0-click · {low} low-CTR · {decay} decay',
         gscChartTitle: 'GSC Performance Trend',
         metricClicks: 'Clicks',
         metricImp: 'Impressions',
@@ -532,11 +544,25 @@
         copyCmd: 'Ask AI',
         copied: 'Copied ✓',
         copyFailed: 'Copy failed',
-        promptDrop: 'Diagnose the traffic drop on {domain} (site_id: {siteId}) using run_drop_diagnosis and explain the top losing pages and root causes.',
-        promptAudit: 'Audit and optimize {page} using get_page_audit_context (propose Title/Meta, H2, FAQ, and CRO fixes).',
+        promptDrop: 'Diagnose the site-wide traffic cliff drop on {domain} (site_id: {siteId}{dropDetail}) using run_drop_diagnosis and explain the top losing pages and root causes.',
+        promptDecayPage: 'Audit {page} using get_page_audit_context. Target query "{query}" ({state}: clicks {prevClk} -> {nowClk}, impressions {prevImp} -> {nowImp}{posPart}). Distinguish evidence from hypotheses and propose verifiable Title/Meta, H2, and content fixes.',
+        promptAuditQuery: 'Audit {page} using get_page_audit_context for {issueLabel}. Target query "{query}" has {imp} GSC impressions, {clk} clicks, {ctr} CTR, avg pos {pos}. Propose concrete Title/Meta, H2, FAQ, or intent-match fixes and how to verify after release.',
+        promptAuditPage: 'Audit {page} using get_page_audit_context for {issueLabel} ({detail}). Propose concrete fixes and verification checks.',
+        promptBingIndex: 'Investigate the Bing index drop on {domain} ({detail}) using get_geo_hygiene and list technical or indexing fixes.',
+        promptBingAi: 'Review Bing AI citation changes on {domain} ({detail}) using get_bing_ai_performance and suggest content improvements.',
+        promptFakeTraffic: 'Inspect suspicious/fake traffic alerts on {domain} ({detail}) using get_cookieless_stats and suggest filtering or verification steps.',
         promptPatrol: 'Run a weekly SEO & GEO anomaly check for {domain} using get_site_anomalies and list the highest-impact fixes.',
-        snapshotAt: 'Snapshot: {time}',
+        snapshotAt: 'Generated: {time}',
+        gscDataThrough: 'GSC data through: {date}',
         snapshotStale: 'Snapshot is {n}d old · run npm run fetch',
+        gscDataStaleLag: 'GSC data ends {date} ({n}d behind) · refresh or check fetch errors',
+        gscDataStaleCache: 'Using stale GSC cache · refresh failed',
+        siteNotFoundTitle: 'Requested site not found',
+        siteNotFoundBody: 'Site "{site}" was not found in local snapshots. Showing all sites automatically is disabled to avoid misreading totals. Choose a site below or view all sites.',
+        viewAllSites: 'View all sites ({n})',
+        edgeFilterAll: 'All near-0',
+        edgeFilterZero: 'Strict 0-click',
+        emptyEdgeZero: 'No strict 0-click rows in this view (switch to "All near-0" to see rows with 1 click or CTR < 1%).',
         sourceErrorsTitle: 'Source issues detected:',
         staleCacheTag: 'Stale cache',
         errorTag: 'Error',
@@ -572,18 +598,19 @@
         issueLabels: {
           traffic_drop_cliff: 'Traffic Cliff Drop',
           decay_90d: '90d Traffic Decay',
-          edge_7_20_zero_click: 'Rank 7–20 Zero-Click',
+          edge_7_20_zero_click: 'Rank 7–20 Near-0 Click',
           high_imp_low_ctr: 'High Imp / Low CTR',
           genai_high_imp_low_ctr: 'GSC AI Low CTR',
           bing_index_drop: 'Bing Index Drop',
           bing_ai_citation_drop: 'Bing AI Drop',
+          bing_ai_low_citation_share: 'Bing AI Low Share',
           clarity_ux_friction: 'Clarity UX Friction',
         },
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
         unconfiguredFoot: 'Optional sources hidden (all N/A): {list} · Run `npm run doctor` for setup checklist',
         edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
-        edgeNote: 'Pages marked Core already bring steady clicks — edit carefully',
+        edgeNote: 'Clicks ≤ 1 or CTR < 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully',
         ga4Title: 'GA4 Channel Conversion (7 days · SEO vs AI vs Social vs Direct)',
         ga4Note: 'Hover channel badge for attribution definition',
         genAiTitle: 'GSC Generative AI Performance (AI Overviews / AI Mode)',
@@ -603,7 +630,7 @@
         questionsTitle: 'Top Question Queries (for FAQ & Schema Rewrite)',
         thSite: 'Site', thType: 'Type', thRevenue: 'Today Revenue', thCost: 'Upstream Cost', thOrders: 'Orders/Leads', thFailed: 'Failed 24h', thAdmin: 'Admin',
         thDomain: 'Domain', thGsc90d: 'GSC 90d (Clk / Imp)', thGa4: 'GA4 7d (Sess / Ev)',
-        thAvgPos: 'Avg Pos', thEdge0: '7–20 0-Click', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay',
+        thAvgPos: 'Avg Pos', thEdge0: '7–20 Near-0 Clk', thSeeds: '8–20 Seeds', thLowCtr: 'Low CTR', thDecay: '90d Decay',
         thGenAi: 'GSC AI (90d)', thBing: 'Bing Index', thHygiene: 'GEO Hygiene', thBots: '7d AI Bots', thClarity: 'Clarity UX',
         thQuery: 'Query', thImpressions: 'Impressions', thClicks: 'Clicks', thCtr: 'CTR', thPos: 'Pos', thPage: 'Page',
         thChannel: 'Channel', thSessions: 'Sessions', thEngage: 'Engagement', thEvents: 'Key Events', thCvr: 'CVR',
@@ -655,7 +682,7 @@
         kpiGa4: 'GA4 会话数（近 7 天）',
         kpiGa4Sub: '{ev} 次关键事件 · {cvr} 转化率',
         kpiIssues: '优先优化机会',
-        kpiIssuesSub: '{edge} 零点击 · {low} 低点击率 · {decay} 衰减',
+        kpiIssuesSub: '{edge} 极低点击 · {low} 低点击率 · {decay} 衰减',
         gscChartTitle: 'GSC 搜索表现趋势（Performance）',
         metricClicks: '点击数',
         metricImp: '曝光量',
@@ -668,11 +695,25 @@
         copyCmd: '复制给 AI',
         copied: '已复制 ✓',
         copyFailed: '复制失败',
-        promptDrop: '帮我排查 {domain}（site_id: {siteId}）的流量下跌原因，调用 run_drop_diagnosis 找出跌得最惨的页面和根因。',
-        promptAudit: '帮我诊断并优化页面 {page}，调用 get_page_audit_context 给出标题、H2、FAQ 和转化改写建议。',
+        promptDrop: '帮我排查 {domain}（site_id: {siteId}{dropDetail}）的整站流量断崖下跌原因，调用 run_drop_diagnosis 找出跌得最惨的页面和根因。',
+        promptDecayPage: '请调用 get_page_audit_context 核查页面 {page}。目标词“{query}”{state}（点击 {prevClk} → {nowClk}，GSC 曝光 {prevImp} → {nowImp}{posPart}）。请先区分证据与推测，给出标题、H2、内容与转化改写建议及复查方法。',
+        promptAuditQuery: '请调用 get_page_audit_context 核查页面 {page}（问题：{issueLabel}）。目标词“{query}”近 90 天 GSC 曝光 {imp}、点击 {clk}、CTR {ctr}、均排名 {pos}。请结合页面现状给出可验证的标题/描述、H2、FAQ 或内容意图优化方案。',
+        promptAuditPage: '请调用 get_page_audit_context 诊断页面 {page}（问题：{issueLabel}，详情：{detail}），给出具体修改建议与复查标准。',
+        promptBingIndex: '请调用 get_geo_hygiene 排查 {domain} 的 Bing 收录下跌（{detail}），列出技术或收录修复建议。',
+        promptBingAi: '请调用 get_bing_ai_performance 分析 {domain} 的 Bing AI 引用变化（{detail}），给出内容优化建议。',
+        promptFakeTraffic: '请调用 get_cookieless_stats 核查 {domain} 的异常/假流量告警（{detail}），给出排查与过滤建议。',
         promptPatrol: '帮我巡检 {domain} 的最新 SEO 与 GEO 异常，调用 get_site_anomalies 按优先级列出最该先修的问题。',
-        snapshotAt: '数据快照：{time}',
-        snapshotStale: '快照已过 {n} 天 · 建议运行 npm run fetch',
+        snapshotAt: '生成时间：{time}',
+        gscDataThrough: 'GSC 数据截至：{date}',
+        snapshotStale: '快照已生成 {n} 天 · 建议刷新数据',
+        gscDataStaleLag: 'GSC 数据仅截至 {date}（落后 {n} 天）· 请刷新或检查采集报错',
+        gscDataStaleCache: '当前使用 GSC 旧缓存 · 本次采集失败',
+        siteNotFoundTitle: '未找到请求的站点',
+        siteNotFoundBody: '本地快照中不存在站点“{site}”。为避免把全站汇总误看成单站数据，页面已暂停展示汇总。请从下方选择有效站点，或主动切换查看全部站点。',
+        viewAllSites: '查看全部站点 ({n})',
+        edgeFilterAll: '全部极低点击',
+        edgeFilterZero: '仅严格 0 点击',
+        emptyEdgeZero: '当前筛选下没有严格 0 点击词（可切换“全部极低点击”查看 1 点击或 CTR < 1% 的词）。',
         sourceErrorsTitle: '数据源异常提醒：',
         staleCacheTag: '旧缓存',
         errorTag: '报错',
@@ -708,18 +749,19 @@
         issueLabels: {
           traffic_drop_cliff: '近期断崖下跌',
           decay_90d: '90 天流量衰减',
-          edge_7_20_zero_click: '排名 7–20 零点击',
+          edge_7_20_zero_click: '排名 7–20 极低点击',
           high_imp_low_ctr: '高曝光低点击率',
           genai_high_imp_low_ctr: 'GSC AI 低点击率',
           bing_index_drop: 'Bing 收录下跌',
           bing_ai_citation_drop: 'Bing AI 引用下跌',
+          bing_ai_low_citation_share: 'Bing AI 引用份额偏低',
           clarity_ux_friction: 'Clarity 体验摩擦',
         },
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
         unconfiguredFoot: '已自动隐藏未配置的可选列：{list} · 运行 `npm run doctor` 查看接入清单',
         edgeTitle: '高曝光极低点击机会页（排名 7–20）',
-        edgeNote: '标注核心页的页面已有稳定点击，修改时请谨慎',
+        edgeNote: '口径：点击 ≤ 1 或 CTR < 1%（展示量为本站 GSC 曝光，非全网搜索量）· 标注核心页的页面已有稳定点击，修改时请谨慎',
         ga4Title: 'GA4 渠道转化对比（近 7 天 · SEO vs AI vs 社媒 vs 直接）',
         ga4Note: '鼠标悬停在渠道标签上可查看口径说明',
         genAiTitle: 'GSC Generative AI 表现（AI Overviews / AI Mode）',
@@ -739,7 +781,7 @@
         questionsTitle: '高频问题词（用于 FAQ 与 Schema 改写）',
         thSite: '站点', thType: '类型', thRevenue: '今日营收', thCost: '上游成本', thOrders: '订单 / 线索', thFailed: '24h 失败', thAdmin: '后台',
         thDomain: '域名', thGsc90d: 'GSC 90d（点击/曝光）', thGa4: 'GA4 7d（会话/转化）',
-        thAvgPos: '均排名', thEdge0: '7–20 零点击', thSeeds: '8–20 机会词', thLowCtr: '高展低点', thDecay: '90 天衰减',
+        thAvgPos: '均排名', thEdge0: '7–20 极低点击', thSeeds: '8–20 机会词', thLowCtr: '高展低点', thDecay: '90 天衰减',
         thGenAi: 'GSC AI (90d)', thBing: 'Bing 收录', thHygiene: 'GEO 体检', thBots: '7d AI 爬虫', thClarity: 'Clarity 体验',
         thQuery: '搜索词', thImpressions: '展示量', thClicks: '点击', thCtr: '点击率', thPos: '排名', thPage: '着陆页',
         thChannel: '渠道', thSessions: '会话数', thEngage: '互动率', thEvents: '关键事件', thCvr: '转化率',
@@ -783,20 +825,26 @@
 
     let lang = localStorage.getItem('dashboard_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
     if (lang !== 'zh' && lang !== 'en') lang = 'en';
-    const initialSiteParam = (() => {
+    const initialSiteRaw = (() => {
       try {
         const raw = new URLSearchParams(location.search).get('site');
-        return raw ? raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') : 'all';
+        return raw ? raw.trim() : '';
       } catch {
-        return 'all';
+        return '';
       }
     })();
-    let selectedDomain = initialSiteParam || 'all';
+    const normalizeSiteReq = (raw) => String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    const initialSiteParam = normalizeSiteReq(initialSiteRaw) || 'all';
+    let selectedDomain = initialSiteParam;
+    let invalidSiteParam = null;
+    let edgeFilterMode = 'all';
     let chartRange = 90;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
     let overviewSortState = { colIndex: null, direction: null };
     const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+    const copyTimers = new WeakMap();
+    let lastCopyAnnouncement = '';
 
     const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '');
@@ -876,20 +924,31 @@
           return true;
         } catch { /* fall through to execCommand fallback */ }
       }
+      const previousFocus = document.activeElement;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+      document.body.append(ta);
+      ta.select();
       try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand('copy');
-        ta.remove();
-        return Boolean(ok);
+        return Boolean(document.execCommand('copy'));
       } catch {
         return false;
+      } finally {
+        ta.remove();
+        previousFocus?.focus?.({ preventScroll: true });
       }
+    }
+
+    function announceCopyStatus(message) {
+      const liveEl = document.getElementById('copy-status');
+      if (!liveEl) return;
+      let next = message;
+      if (next === lastCopyAnnouncement) next += '\u00A0';
+      lastCopyAnnouncement = next;
+      liveEl.textContent = '';
+      requestAnimationFrame(() => { liveEl.textContent = next; });
     }
 
     function formatSiteType(raw) {
@@ -924,7 +983,13 @@
     function applyStaticI18n() {
       const t = I18N[lang];
       document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      document.title = t.title;
+      if (invalidSiteParam) {
+        document.title = `${t.siteNotFoundTitle} | ${t.title}`;
+      } else if (selectedDomain && selectedDomain !== 'all') {
+        document.title = `${selectedDomain} | ${t.title}`;
+      } else {
+        document.title = t.title;
+      }
       document.getElementById('subtitle').innerHTML = t.subtitle;
       document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.lang === lang ? 'true' : 'false');
@@ -944,52 +1009,143 @@
       } catch { /* ignore */ }
     }
 
+    function selectSiteAndRender(siteVal) {
+      invalidSiteParam = null;
+      selectedDomain = siteVal || 'all';
+      syncSiteQueryParam(selectedDomain);
+      render();
+    }
+
     function renderSiteFilter(ov) {
       const bar = document.getElementById('site-bar');
-      const domains = [...new Set((ov || []).map((s) => s.domain).filter(Boolean))];
-      if (domains.length <= 1) {
+      const list = Array.isArray(ov) ? ov.filter((s) => s && s.domain) : [];
+      const domains = [...new Set(list.map((s) => s.domain))];
+
+      invalidSiteParam = null;
+      if (selectedDomain !== 'all' && list.length > 0) {
+        const bareSel = selectedDomain.replace(/^www\./, '');
+        const matched = list.find((s) => {
+          const dom = String(s.domain || '').toLowerCase();
+          const bareDom = dom.replace(/^www\./, '');
+          const id = String(s.siteId || '').toLowerCase();
+          return dom === selectedDomain || bareDom === bareSel || id === selectedDomain;
+        });
+        if (matched) {
+          selectedDomain = String(matched.domain).toLowerCase();
+        } else {
+          invalidSiteParam = initialSiteRaw || selectedDomain;
+        }
+      }
+
+      if (domains.length <= 1 && !invalidSiteParam) {
         bar.classList.add('hidden');
-        selectedDomain = 'all';
+        if (domains.length === 1 && selectedDomain !== 'all') {
+          selectedDomain = domains[0].toLowerCase();
+        }
         return;
       }
-      if (selectedDomain !== 'all') {
-        const bareSel = selectedDomain.replace(/^www\./, '');
-        const exact = domains.find((d) => d.toLowerCase() === selectedDomain);
-        const loose = exact || domains.find((d) => d.toLowerCase().replace(/^www\./, '') === bareSel);
-        selectedDomain = loose ? loose.toLowerCase() : 'all';
+      if (domains.length === 0) {
+        bar.classList.add('hidden');
+        return;
       }
       bar.classList.remove('hidden');
       const t = I18N[lang];
-      const allBtn = `<button type="button" class="filter-pill" data-site="all" aria-pressed="${selectedDomain === 'all'}">${esc(t.allSites.replace('{n}', domains.length))}</button>`;
+      const allBtn = `<button type="button" class="filter-pill" data-site="all" aria-pressed="${!invalidSiteParam && selectedDomain === 'all'}">${esc(t.allSites.replace('{n}', domains.length))}</button>`;
       const siteBtns = domains.map((d) => {
-        const active = selectedDomain === d.toLowerCase();
+        const active = !invalidSiteParam && selectedDomain === d.toLowerCase();
         return `<button type="button" class="filter-pill" data-site="${esc(d.toLowerCase())}" aria-pressed="${active}">${esc(d)}</button>`;
       }).join('');
       bar.innerHTML = `<span class="site-bar-label">${esc(t.filterLabel)}</span>${allBtn}${siteBtns}`;
       bar.querySelectorAll('.filter-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          selectedDomain = btn.dataset.site || 'all';
-          syncSiteQueryParam(selectedDomain);
-          render();
-        });
+        btn.addEventListener('click', () => selectSiteAndRender(btn.dataset.site || 'all'));
       });
+    }
+
+    function renderSiteNotFound(ov) {
+      const box = document.getElementById('site-not-found');
+      const content = document.getElementById('dashboard-content');
+      if (!invalidSiteParam) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        content.classList.remove('hidden');
+        return false;
+      }
+      const t = I18N[lang];
+      const domains = [...new Set((ov || []).map((s) => s.domain).filter(Boolean))];
+      const siteBtns = domains.map((d) =>
+        `<button type="button" class="filter-pill" data-pick-site="${esc(d.toLowerCase())}">${esc(d)}</button>`
+      ).join('');
+      const allBtn = domains.length > 0
+        ? `<button type="button" class="filter-pill" data-pick-site="all">${esc(t.viewAllSites.replace('{n}', domains.length))}</button>`
+        : '';
+      box.innerHTML = `
+        <h2>${esc(t.siteNotFoundTitle)}</h2>
+        <p>${esc(t.siteNotFoundBody.replace('{site}', invalidSiteParam))}</p>
+        <div class="site-not-found-actions">${siteBtns}${allBtn}</div>
+      `;
+      box.classList.remove('hidden');
+      content.classList.add('hidden');
+      box.querySelectorAll('[data-pick-site]').forEach((btn) => {
+        btn.addEventListener('click', () => selectSiteAndRender(btn.dataset.pickSite || 'all'));
+      });
+      return true;
     }
 
     function renderFreshnessAndStatus(ovFiltered, ga4Filtered, gscDaily, cl) {
       const t = I18N[lang];
       const metaEl = document.getElementById('snapshot-meta');
       const timestamps = [
-        ...(ovFiltered || []).map((s) => s.updatedAt).filter(Boolean),
+        ...(ovFiltered || []).map((s) => s.fetchedAt || s.updatedAt).filter(Boolean),
         gscDaily?.generatedAt,
       ].filter(Boolean).map((ts) => Date.parse(ts)).filter((ms) => Number.isFinite(ms));
 
-      if (timestamps.length > 0) {
-        const latestMs = Math.max(...timestamps);
-        const dt = new Date(latestMs);
-        const formatted = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
-        const ageDays = Math.floor((Date.now() - latestMs) / 86400_000);
-        const stalePill = ageDays > 3 ? `<span class="pill pill-core">${esc(t.snapshotStale.replace('{n}', ageDays))}</span>` : '';
-        metaEl.innerHTML = `<span>${esc(t.snapshotAt.replace('{time}', formatted))}</span>${stalePill}`;
+      // 区分“快照生成时间”与“GSC 实际数据截至日”，避免采集失败读旧缓存被当成最新数据
+      const dailyByDomain = new Map(
+        (Array.isArray(gscDaily?.sites) ? gscDaily.sites : [])
+          .map((s) => [String(s?.domain || '').toLowerCase(), s]),
+      );
+      const endDates = [];
+      let hasStaleCache = false;
+      for (const s of (ovFiltered || [])) {
+        const dailySite = dailyByDomain.get(String(s.domain || '').toLowerCase()) || null;
+        const days = Array.isArray(dailySite?.days) ? dailySite.days : [];
+        const endDate = s.gscDailyEndDate || dailySite?.endDate || (days.length ? days[days.length - 1]?.date : null);
+        if (endDate) endDates.push(endDate);
+        if (s.gscDataSource === 'stale_cache' || s.gscDailyDataSource === 'stale_cache' || dailySite?.dataSource === 'stale_cache') {
+          hasStaleCache = true;
+        }
+      }
+      endDates.sort();
+      const oldestGscEndDate = endDates.length ? endDates[0] : null;
+      const latestGscEndDate = endDates.length ? endDates[endDates.length - 1] : null;
+      const todayUtc = new Date().toISOString().slice(0, 10);
+      const gscLagDays = oldestGscEndDate ? Math.max(0, diffIsoDays(oldestGscEndDate, todayUtc)) : null;
+
+      if (timestamps.length > 0 || latestGscEndDate) {
+        const parts = [];
+        if (timestamps.length > 0) {
+          const latestMs = Math.max(...timestamps);
+          const dt = new Date(latestMs);
+          const formatted = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          const ageDays = Math.floor((Date.now() - latestMs) / 86400_000);
+          parts.push(`<span>${esc(t.snapshotAt.replace('{time}', formatted))}</span>`);
+          if (ageDays > 3) {
+            parts.push(`<span class="pill pill-core">${esc(t.snapshotStale.replace('{n}', ageDays))}</span>`);
+          }
+        }
+        if (latestGscEndDate) {
+          const dateLabel = oldestGscEndDate && oldestGscEndDate !== latestGscEndDate
+            ? `${oldestGscEndDate} ~ ${latestGscEndDate}`
+            : latestGscEndDate;
+          parts.push(`<span>· ${esc(t.gscDataThrough.replace('{date}', dateLabel))}</span>`);
+        }
+        if (hasStaleCache) {
+          parts.push(`<span class="pill pill-warn">${esc(t.gscDataStaleCache)}</span>`);
+        }
+        if (gscLagDays !== null && gscLagDays > 6) {
+          parts.push(`<span class="pill pill-warn">${esc(t.gscDataStaleLag.replace('{date}', oldestGscEndDate).replace('{n}', gscLagDays))}</span>`);
+        }
+        metaEl.innerHTML = parts.join(' ');
         metaEl.classList.remove('hidden');
       } else {
         metaEl.classList.add('hidden');
@@ -1005,6 +1161,14 @@
           } else {
             hasHardError = true;
             problems.push(`${s.domain} GSC (${msg})`);
+          }
+        } else if (s.gscDailyDataSource === 'stale_cache' || s.gscDailyDataSource === 'error' || isErrStr(s.gscDailyStatus)) {
+          const msg = s.gscDailyError || String(s.gscDailyStatus || '').replace(/^error:\s*/i, '');
+          if (s.gscDailyDataSource === 'stale_cache') {
+            problems.push(`${s.domain} GSC Daily (${t.staleCacheTag}: ${msg})`);
+          } else {
+            hasHardError = true;
+            problems.push(`${s.domain} GSC Daily (${msg})`);
           }
         }
         if (isErrStr(s.ga4Status)) {
@@ -1116,14 +1280,17 @@
       const rangeEl = document.getElementById('gsc-chart-range');
       let rawDays = [];
       let periodCmp = null;
+      let changelogMarkers = [];
       if (gscDaily) {
         if (selectedDomain === 'all') {
           rawDays = Array.isArray(gscDaily.aggregateDays) ? gscDaily.aggregateDays : [];
           periodCmp = chartRange === 7 ? gscDaily.compare7d : (chartRange === 28 ? gscDaily.compare28d : null);
+          changelogMarkers = Array.isArray(gscDaily.changelog) ? gscDaily.changelog : [];
         } else {
           const site = (gscDaily.sites || []).find((s) => String(s.domain || '').toLowerCase() === selectedDomain);
           rawDays = Array.isArray(site?.days) ? site.days : [];
           periodCmp = chartRange === 7 ? site?.compare7d : (chartRange === 28 ? site?.compare28d : null);
+          changelogMarkers = Array.isArray(site?.changelog) ? site.changelog : [];
         }
       }
 
@@ -1231,15 +1398,18 @@
         xTicksSvg += `<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#71717A">${esc(days[idx].date.slice(5))}</text>`;
       }
 
-      // Changelog 竖线标注
+      // Changelog 竖线标注（单站仅渲染本站专属记录，避免跨站串入）
       const dateIndex = new Map(days.map((d, i) => [d.date, i]));
       const changelogByDate = new Map();
       let changelogSvg = '';
-      for (const m of (gscDaily?.changelog || [])) {
+      for (const m of changelogMarkers) {
         if (!dateIndex.has(m.date)) continue;
-        changelogByDate.set(m.date, m.summary);
-        const x = xAt(dateIndex.get(m.date));
-        changelogSvg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#D97706" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.7" />`;
+        const prevNote = changelogByDate.get(m.date);
+        changelogByDate.set(m.date, prevNote ? `${prevNote}; ${m.summary}` : m.summary);
+        if (!prevNote) {
+          const x = xAt(dateIndex.get(m.date));
+          changelogSvg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#D97706" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.7" />`;
+        }
       }
 
       // 折线与浅面积填充
@@ -1372,24 +1542,90 @@
       }
       card.classList.remove('hidden');
 
+      const shortPathOf = (rawUrl) => {
+        try {
+          const u = new URL(rawUrl);
+          return u.pathname || '/';
+        } catch {
+          return String(rawUrl || '').slice(0, 40);
+        }
+      };
+
       const promptFor = (item) => {
         const siteId = item.siteId || item.domain || '';
         const domain = item.domain || siteId;
-        if (item.issueType === 'traffic_drop_cliff' || item.issueType === 'decay_90d') {
-          return t.promptDrop.replace('{domain}', domain).replace('{siteId}', siteId);
+        const issueLabel = t.issueLabels[item.issueType] || item.issueType;
+        if (item.issueType === 'traffic_drop_cliff') {
+          const dropDetail = item.dropDate
+            ? (lang === 'zh'
+              ? `，自 ${item.dropDate} 起点击下跌 ${Math.round((item.clickDropPct || 0) * 100)}%`
+              : `, clicks dropped ${Math.round((item.clickDropPct || 0) * 100)}% since ${item.dropDate}`)
+            : '';
+          return t.promptDrop.replace('{domain}', domain).replace('{siteId}', siteId).replace('{dropDetail}', dropDetail);
+        }
+        if (item.issueType === 'decay_90d' && item.page) {
+          const state = item.vanished
+            ? (lang === 'zh' ? '已完全消失' : 'vanished')
+            : (lang === 'zh' ? '近 90 天流量大跌' : 'decayed in 90d');
+          const posPart = item.prevPosition != null
+            ? (lang === 'zh'
+              ? `，排名 ${item.prevPosition} → ${item.position ?? '无'}`
+              : `, pos ${item.prevPosition} -> ${item.position ?? 'none'}`)
+            : '';
+          return t.promptDecayPage
+            .replace('{page}', item.page)
+            .replace('{query}', item.query || shortPathOf(item.page))
+            .replace('{state}', state)
+            .replace('{prevClk}', fmtNum(item.prevClicks ?? 0))
+            .replace('{nowClk}', fmtNum(item.clicks ?? 0))
+            .replace('{prevImp}', fmtNum(item.prevImpressions ?? 0))
+            .replace('{nowImp}', fmtNum(item.impressions ?? 0))
+            .replace('{posPart}', posPart);
+        }
+        if (item.page && item.query) {
+          const ctrStr = item.ctr != null ? `${(Number(item.ctr) * 100).toFixed(1)}%` : 'N/A';
+          return t.promptAuditQuery
+            .replace('{page}', item.page)
+            .replace('{issueLabel}', issueLabel)
+            .replace('{query}', item.query)
+            .replace('{imp}', fmtNum(item.impressions ?? 0))
+            .replace('{clk}', fmtNum(item.clicks ?? 0))
+            .replace('{ctr}', ctrStr)
+            .replace('{pos}', item.position != null ? String(item.position) : 'N/A');
         }
         if (item.page) {
-          return t.promptAudit.replace('{page}', item.page);
+          const detail = item.message || `${fmtNum(item.impressions ?? 0)} imp / ${fmtNum(item.clicks ?? 0)} clk`;
+          return t.promptAuditPage
+            .replace('{page}', item.page)
+            .replace('{issueLabel}', issueLabel)
+            .replace('{detail}', detail);
+        }
+        if (item.issueType === 'bing_index_drop') {
+          return t.promptBingIndex.replace('{domain}', domain).replace('{detail}', item.message || issueLabel);
+        }
+        if (item.issueType === 'bing_ai_citation_drop' || item.issueType === 'bing_ai_low_citation_share') {
+          return t.promptBingAi.replace('{domain}', domain).replace('{detail}', item.message || item.query || issueLabel);
+        }
+        if (String(item.issueType || '').startsWith('fake_traffic:')) {
+          return t.promptFakeTraffic.replace('{domain}', domain).replace('{detail}', item.message || item.issueType);
         }
         return t.promptPatrol.replace('{domain}', domain);
       };
-      const labelFor = (item) => (
-        item.issueType === 'traffic_drop_cliff' || item.issueType === 'decay_90d'
-          ? (lang === 'zh' ? `排查 ${item.domain} 下跌原因` : `Diagnose ${item.domain} drop`)
-          : (item.page
-            ? (lang === 'zh' ? `诊断优化此页面` : `Audit this page`)
-            : (lang === 'zh' ? `巡检 ${item.domain} 异常` : `Patrol ${item.domain}`))
-      );
+
+      const labelFor = (item) => {
+        if (item.issueType === 'traffic_drop_cliff') {
+          return lang === 'zh' ? `排查 ${item.domain} 整站下跌` : `Diagnose ${item.domain} cliff`;
+        }
+        if (item.issueType === 'decay_90d' && item.page) {
+          const p = shortPathOf(item.page);
+          return lang === 'zh' ? `排查 ${p} 衰减` : `Audit ${p} decay`;
+        }
+        if (item.page) {
+          const p = shortPathOf(item.page);
+          return lang === 'zh' ? `优化 ${p}` : `Audit ${p}`;
+        }
+        return lang === 'zh' ? `巡检 ${item.domain}` : `Inspect ${item.domain}`;
+      };
 
       listEl.innerHTML = ranked.map((grp, idx) => {
         const item = grp.primary;
@@ -1425,15 +1661,18 @@
 
       listEl.querySelectorAll('.copy-btn').forEach((btn, idx) => {
         const promptText = promptFor(ranked[idx].primary);
+        const origText = btn.textContent;
         btn.addEventListener('click', async () => {
-          const orig = btn.innerHTML;
+          clearTimeout(copyTimers.get(btn));
           const ok = await copyTextReliable(promptText);
+          const feedback = ok ? t.copied : t.copyFailed;
           btn.classList.toggle('copy-err', !ok);
-          btn.textContent = ok ? t.copied : t.copyFailed;
-          setTimeout(() => {
+          btn.textContent = feedback;
+          announceCopyStatus(feedback);
+          copyTimers.set(btn, setTimeout(() => {
             btn.classList.remove('copy-err');
-            btn.innerHTML = orig;
-          }, 1400);
+            btn.textContent = origText;
+          }, 1400));
         });
       });
     }
@@ -1626,12 +1865,20 @@
     }
 
     function render() {
-      applyStaticI18n();
-      if (!cachedData) return;
+      if (!cachedData) {
+        applyStaticI18n();
+        return;
+      }
       const t = I18N[lang];
       const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi } = cachedData;
 
       renderSiteFilter(ov || []);
+      applyStaticI18n();
+      if (renderSiteNotFound(ov || [])) {
+        document.getElementById('snapshot-meta').classList.add('hidden');
+        document.getElementById('status-banner').classList.add('hidden');
+        return;
+      }
 
       const ovF = bySite(ov);
       const issuesF = bySite(issues);
@@ -1762,17 +2009,25 @@
         footEl.classList.add('hidden');
       }
 
-      // Edge 7-20
-      const edgeItems = issuesF.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 15);
-      document.getElementById('edge-card').classList.toggle('hidden', edgeItems.length === 0);
-      if (edgeItems.length > 0) {
+      // Edge 7-20（支持切换全部极低点击 / 仅严格 0 点击）
+      const edgeAllItems = issuesF.filter((i) => i.issueType === 'edge_7_20_zero_click');
+      const edgeItems = (edgeFilterMode === 'zero'
+        ? edgeAllItems.filter((i) => (Number(i.clicks) || 0) === 0)
+        : edgeAllItems
+      ).slice(0, 15);
+      document.querySelectorAll('[data-edge-filter]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.edgeFilter === edgeFilterMode ? 'true' : 'false');
+      });
+      document.getElementById('edge-card').classList.toggle('hidden', edgeAllItems.length === 0);
+      if (edgeAllItems.length > 0) {
         renderGroupedSiteTable('edge', edgeItems, (i) =>
           `<td>${esc(i.query)}</td>
            <td>${esc(fmtNum(i.impressions))}</td>
            <td>${esc(fmtNum(i.clicks))}</td>
            <td>${pct(i.ctr)}</td>
            <td>${esc(i.position)}</td>
-           <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`
+           <td><code>${esc(i.page)}</code>${i.isCorePage ? ` <span class="pill pill-core">${esc(t.coreTag)}</span>` : ''}</td>`,
+          { emptyHtml: `<tr><td colspan="7" class="muted">${esc(t.emptyEdgeZero)}</td></tr>` },
         );
       }
 
@@ -2034,6 +2289,13 @@
     document.querySelectorAll('.seg-btn[data-range]').forEach((btn) => {
       btn.addEventListener('click', () => {
         chartRange = Number(btn.dataset.range) || 90;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-edge-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        edgeFilterMode = btn.dataset.edgeFilter === 'zero' ? 'zero' : 'all';
         render();
       });
     });

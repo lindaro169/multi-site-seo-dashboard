@@ -104,3 +104,49 @@ test('summarizePeriodComparison：按自然日精确计算 7d 环比，跨度不
   assert.equal(cmp28.available, false);
   assert.equal(cmp28.clickDeltaPct, null);
 });
+
+test('buildGscDailyReport：各站点独立隔离 changelog 并记录实际数据起止日', () => {
+  const report = buildGscDailyReport({
+    sitesData: [
+      {
+        siteId: 'alpha',
+        domain: 'alpha.example',
+        dataSource: 'api',
+        days: [
+          { date: '2026-12-01', clicks: 10, impressions: 100, position: 8 },
+          { date: '2026-12-05', clicks: 12, impressions: 120, position: 7.5 },
+        ],
+      },
+      {
+        siteId: 'beta',
+        domain: 'beta.example',
+        dataSource: 'stale_cache',
+        days: [
+          { date: '2026-12-01', clicks: 5, impressions: 50, position: 15 },
+          { date: '2026-12-03', clicks: 6, impressions: 60, position: 14 },
+        ],
+      },
+    ],
+    changelogText: [
+      '- [2026-12-02] [https://alpha.example/pricing] Alpha pricing update',
+      '- [2026-12-02] [https://beta.example/pricing] Beta pricing update',
+      '- [2026-12-03] [all] Global analytics deploy',
+      '- [2026-12-03] Unscoped generic note',
+    ].join('\n'),
+  });
+
+  const alpha = report.sites.find((s) => s.siteId === 'alpha');
+  const beta = report.sites.find((s) => s.siteId === 'beta');
+  assert.equal(alpha.startDate, '2026-12-01');
+  assert.equal(alpha.endDate, '2026-12-05');
+  assert.equal(beta.endDate, '2026-12-03');
+  assert.equal(beta.dataSource, 'stale_cache');
+  // alpha 只含自己的改版和 [all]，不含 beta 与未标站点的条目
+  assert.equal(alpha.changelog.length, 2);
+  assert.ok(alpha.changelog.every((c) => !c.summary.includes('beta.example')));
+  // beta 只含自己的改版和 [all]，不含 alpha
+  assert.equal(beta.changelog.length, 2);
+  assert.ok(beta.changelog.every((c) => !c.summary.includes('alpha.example')));
+  // 全站汇总视图保留全部 4 条
+  assert.equal(report.changelog.length, 4);
+});

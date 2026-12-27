@@ -3,7 +3,7 @@ import path from 'node:path';
 import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
 import { fetchGa4Summary, fetchGscDaily, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
-import { buildGscDailyReport, summarizeDailySeries, summarizePeriodComparison } from './lib/gsc-daily.mjs';
+import { buildGscDailyReport, normalizeDailyRows, summarizeDailySeries, summarizePeriodComparison } from './lib/gsc-daily.mjs';
 import { detectDropPoint } from './diagnose-drop.mjs';
 import { resolveGoogleToken } from './lib/google-oauth.mjs';
 import { fetchClarityMultiDim } from './lib/clarity.mjs';
@@ -51,18 +51,27 @@ async function fetchCookielessStats() {
 
 /** 有服务账号就自动拉 GSC（含 scope=generativeAi）写进 data/raw；没有就沿用手动放进去的文件 */
 async function syncGsc(site, token) {
-  if (!token || !site.gscSiteUrl) return { status: 'manual_files', genAiStatus: 'manual_files' };
+  if (!token || !site.gscSiteUrl) {
+    return { status: 'manual_files', dailyStatus: 'manual_files', dailyError: null, genAiStatus: 'manual_files' };
+  }
   const w = gscWindows();
+  let dailyError = null;
   const [current, previous, daily] = await Promise.all([
     fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }),
     fetchGscRows({ token, siteUrl: site.gscSiteUrl, startDate: w.previous[0], endDate: w.previous[1] }),
-    fetchGscDaily({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }).catch(() => null),
+    fetchGscDaily({ token, siteUrl: site.gscSiteUrl, startDate: w.current[0], endDate: w.current[1] }).catch((err) => {
+      dailyError = errMsg(err);
+      return null;
+    }),
   ]);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-90d.json`), current);
   writeJson(path.join(RAW_DIR, `${site.id}-gsc-prev90d.json`), previous);
   if (Array.isArray(daily)) {
     writeJson(path.join(RAW_DIR, `${site.id}-gsc-daily-90d.json`), daily);
   }
+  const dailyStatus = dailyError
+    ? `error: ${dailyError}`
+    : (Array.isArray(daily) ? `api:${daily.length}_days` : 'unavailable');
 
   let genAiStatus = 'unavailable';
   try {
@@ -111,7 +120,7 @@ async function syncGsc(site, token) {
     }
   }
 
-  return { status: `api:${current.length}_rows`, genAiStatus, extraSearchTypes };
+  return { status: `api:${current.length}_rows`, dailyStatus, dailyError, genAiStatus, extraSearchTypes };
 }
 
 async function main() {
@@ -140,7 +149,10 @@ async function main() {
 
   for (const site of sites) {
     const siteType = normalizeSiteType(site.type);
-    const gscSync = await syncGsc(site, googleToken).catch((e) => ({ status: `error: ${errMsg(e)}`, genAiStatus: 'error', extraSearchTypes: [] }));
+    const gscSync = await syncGsc(site, googleToken).catch((e) => {
+      const msg = errMsg(e);
+      return { status: `error: ${msg}`, dailyStatus: `error: ${msg}`, dailyError: msg, genAiStatus: 'error', extraSearchTypes: [] };
+    });
     if (Array.isArray(gscSync.extraSearchTypes) && gscSync.extraSearchTypes.length > 0) {
       gscExtraTypesReport.push({ siteId: site.id, domain: site.domain, types: gscSync.extraSearchTypes });
     }
@@ -151,15 +163,34 @@ async function main() {
     const hasGscDaily = fs.existsSync(gscDailyPath);
     const gscCurrent = readJsonSafe(gscRawPath, []);
     const gscPrev = readJsonSafe(gscPrevPath, []);
-    const gscDaily = readJsonSafe(gscDailyPath, []);
+    const gscDaily = normalizeDailyRows(readJsonSafe(gscDailyPath, []));
     const gscFailed = String(gscSync.status || '').startsWith('error:');
     const gscError = gscFailed ? String(gscSync.status).replace(/^error:\s*/, '') : null;
+    const gscDailyFailed = gscFailed || Boolean(gscSync.dailyError) || String(gscSync.dailyStatus || '').startsWith('error:');
+    const gscDailyError = gscSync.dailyError || gscError || null;
     const gscHasAnyData = gscCurrent.length > 0 || gscDaily.length > 0 || hasGscRaw || hasGscDaily;
     const gscDataSource = gscFailed
       ? (gscHasAnyData ? 'stale_cache' : 'error')
       : (gscSync.status === 'manual_files' ? (gscHasAnyData ? 'manual_files' : 'not_configured') : 'api');
+    const gscDailyDataSource = gscDailyFailed
+      ? (gscDaily.length > 0 ? 'stale_cache' : 'error')
+      : (gscSync.status === 'manual_files' ? (gscDaily.length > 0 ? 'manual_files' : 'not_configured') : 'api');
+    const gscDailyEndDate = gscDaily.length > 0 ? gscDaily[gscDaily.length - 1].date : null;
+    const gscDailyAgeDays = gscDailyEndDate
+      ? Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${gscDailyEndDate}T00:00:00Z`)) / 86400_000))
+      : null;
+    // GSC 正常延迟约 2-3 天；超过 6 天或退回旧缓存即明确标为数据过期
+    const gscDataStale = gscDataSource === 'stale_cache'
+      || gscDailyDataSource === 'stale_cache'
+      || (gscDailyAgeDays !== null && gscDailyAgeDays > 6);
 
-    gscDailySites.push({ siteId: site.id, domain: site.domain, days: gscDaily });
+    gscDailySites.push({
+      siteId: site.id,
+      domain: site.domain,
+      days: gscDaily,
+      dataSource: gscDailyDataSource,
+      error: gscDailyError,
+    });
     const gscAnalysis = classifyOpportunities(gscCurrent, gscPrev, site.brandTerms || [], { siteType });
     const corePageSet = new Set((gscAnalysis.summary.corePages || []).map((p) => p.page));
     const dailyTotals = gscDaily.length > 0 ? summarizeDailySeries(gscDaily) : null;
@@ -238,14 +269,22 @@ async function main() {
     writeJson(quesFile, quesMerged.items);
 
     const gscTotalsValid = gscDataSource === 'api' || gscDataSource === 'manual_files' || gscDataSource === 'stale_cache';
+    const generatedAt = new Date().toISOString();
     const overviewItem = {
       siteId: site.id,
       domain: site.domain,
       siteType,
-      updatedAt: new Date().toISOString(),
+      updatedAt: generatedAt,
+      fetchedAt: generatedAt,
       gscStatus: gscSync.status,
       gscDataSource,
       gscError,
+      gscDailyStatus: gscSync.dailyStatus || (gscFailed ? gscSync.status : 'manual_files'),
+      gscDailyDataSource,
+      gscDailyError,
+      gscDailyEndDate,
+      gscDailyAgeDays,
+      gscDataStale,
       gscGenAiStatus: gscSync.genAiStatus,
       // 优先使用 GSC date 维度汇总（含匿名长尾词，与趋势图口径一致），无 daily 时退回 query×page 汇总
       avgPosition: gscTotalsValid ? (dailyTotals ? dailyTotals.avgPosition : gscAnalysis.summary.avgPosition) : null,

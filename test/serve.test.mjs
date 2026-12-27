@@ -100,4 +100,10 @@ test('dashboard：提供显式的 English / 中文 双按钮、GSC 趋势图、�
   assert.match(html, /URLSearchParams\(location\.search\)\.get\('site'\)/);
   assert.match(html, /gsc-daily\.json/);
   assert.match(html, /直接访问/);
+  assert.match(html, /id="site-not-found"/);
+  assert.match(html, /id="copy-status"/);
+  assert.match(html, /data-edge-filter="zero"/);
+  assert.match(html, /promptDecayPage/);
+  assert.match(html, /gscDataThrough/);
+  assert.match(html, /7–20 极低点击/);
 });

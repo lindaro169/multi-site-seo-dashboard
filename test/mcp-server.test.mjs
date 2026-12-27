@@ -264,3 +264,69 @@ test('MCP get_page_audit_context：按 URL 打包异常、问句缺口、AI、GA
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('MCP get_site_report：区分生成时间与 GSC 实际数据截至日，旧缓存或数据滞后时返回 stale=true', async () => {
+  const root = makeTempRepo();
+  const mcp = createMcpServer({ root });
+  try {
+    const write = (f, d) => fs.writeFileSync(path.join(root, 'data/latest', f), JSON.stringify(d));
+    const nowIso = new Date().toISOString();
+    const oldDate = new Date(Date.now() - 18 * 86400_000).toISOString().slice(0, 10);
+    const freshDate = new Date(Date.now() - 3 * 86400_000).toISOString().slice(0, 10);
+
+    write('overview.json', [
+      { siteId: 'stale-site', domain: 'stale.example', gscClicks90d: 100, gscDataSource: 'stale_cache', gscDailyEndDate: oldDate, updatedAt: nowIso },
+      { siteId: 'fresh-site', domain: 'fresh.example', gscClicks90d: 200, gscDataSource: 'api', gscDailyEndDate: freshDate, updatedAt: nowIso },
+    ]);
+    write('gsc-daily.json', {
+      generatedAt: nowIso,
+      sites: [
+        { siteId: 'stale-site', domain: 'stale.example', endDate: oldDate, dataSource: 'stale_cache', days: [{ date: oldDate, clicks: 5, impressions: 50 }] },
+        { siteId: 'fresh-site', domain: 'fresh.example', endDate: freshDate, dataSource: 'api', days: [{ date: freshDate, clicks: 15, impressions: 150 }] },
+      ],
+    });
+
+    const staleRep = await mcp.handleTool('get_site_report', { domain: 'stale.example', open_dashboard: false });
+    assert.equal(staleRep.stale, true);
+    assert.equal(staleRep.dataFreshness.gscLatestDate, oldDate);
+    assert.ok(staleRep.dataFreshness.staleReasons.some((r) => r.includes('gsc_stale_cache')));
+    assert.ok(staleRep.dataFreshness.staleReasons.some((r) => r.includes('gsc_daily_lag_')));
+
+    const freshRep = await mcp.handleTool('get_site_report', { domain: 'fresh.example', open_dashboard: false });
+    assert.equal(freshRep.stale, false);
+    assert.equal(freshRep.dataFreshness.gscLatestDate, freshDate);
+    assert.deepEqual(freshRep.dataFreshness.staleReasons, []);
+  } finally {
+    mcp.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP get_page_audit_context：多站同名路径 /pricing 的改版记录互不串站', async () => {
+  const root = makeTempRepo();
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const write = (f, d) => fs.writeFileSync(path.join(root, 'data/latest', f), JSON.stringify(d));
+    write('overview.json', [
+      { siteId: 'alpha', domain: 'alpha.example', siteType: 'saas' },
+      { siteId: 'beta', domain: 'beta.example', siteType: 'saas' },
+    ]);
+    fs.writeFileSync(
+      path.join(root, 'context/changelog.md'),
+      [
+        `- [${today}] [https://alpha.example/pricing] Alpha pricing update`,
+        `- [${today}] [https://beta.example/pricing] Beta pricing update`,
+        `- [${today}] [beta.example] Beta homepage tweak`,
+      ].join('\n') + '\n',
+    );
+
+    const mcp = createMcpServer({ root });
+    const ctx = await mcp.handleTool('get_page_audit_context', { url: 'https://alpha.example/pricing' });
+    assert.equal(ctx.changelog.matchingEntries.length, 1);
+    assert.match(ctx.changelog.matchingEntries[0].summary, /Alpha pricing/);
+    assert.equal(ctx.changelog.recent14dEntries.length, 1);
+    assert.doesNotMatch(JSON.stringify(ctx.changelog), /beta\.example|Beta/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
