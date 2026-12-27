@@ -2,9 +2,75 @@
 
 [![CI](https://github.com/lindaro169/multi-site-seo-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/lindaro169/multi-site-seo-dashboard/actions/workflows/ci.yml)
 
-Local-first multi-site SEO & GEO workbench for people who run several small sites (`b2b`, `b2c`, `content`, `tool`, `saas`) and work with AI coding agents (Claude Code, Codex, Cursor, Windsurf).
+**English** | [简体中文](README.zh-CN.md)
+
+Local-first multi-site SEO & GEO workbench for people who run several small sites (`b2b`, `b2c`, `content`, `tool`, `saas`) and work with AI coding agents (Claude Code, Codex, Antigravity, WorkBuddy, Cursor, Windsurf).
 
 Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. There is no hosted dashboard and no account. The optional cookieless analytics collector runs in your own Cloudflare account on the free plan.
+
+## Use it in your AI assistant
+
+Works with Claude Code, Codex, Antigravity, WorkBuddy, Cursor, Claude Desktop and other clients that support local (`stdio`) MCP servers. You need [Node.js](https://nodejs.org) 20.12 or later; there is nothing to `npm install`.
+
+### 1. Install
+
+**Let the AI do it** (clients that can run commands, such as Claude Code, Codex and Antigravity). Send this:
+
+> Install https://github.com/lindaro169/multi-site-seo-dashboard for me: check my Node.js version, clone it, and add `src/mcp-server.mjs` to your MCP servers.
+
+**Or do it yourself:**
+
+```bash
+git clone https://github.com/lindaro169/multi-site-seo-dashboard.git
+```
+
+Then register the server, replacing `/ABS/PATH/TO` with the folder you cloned into. On Windows write the path with forward slashes (`C:/Users/you/multi-site-seo-dashboard/src/mcp-server.mjs`). `~` below means your home folder (`%USERPROFILE%` on Windows). The `claude`, `codex` and `agy` commands need that client's command-line tool; without it, edit the config file instead.
+
+| Client | How to add it |
+|---|---|
+| Claude Code | `claude mcp add --scope user seo-dashboard -- node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs` |
+| Codex | `codex mcp add seo-dashboard -- node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`, or add the TOML below to `~/.codex/config.toml` |
+| Antigravity | `agy mcp add seo-dashboard node /ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs`, or add the JSON below to `~/.gemini/config/mcp_config.json` |
+| WorkBuddy | Add the JSON below to `~/.workbuddy/mcp.json`, or use its custom connector / MCP settings screen (menu names differ between versions) |
+| Claude Desktop, Cursor, others | Add the JSON below to the client's MCP config file (`claude_desktop_config.json`, `~/.cursor/mcp.json`, …) |
+
+```json
+{
+  "mcpServers": {
+    "seo-dashboard": {
+      "command": "node",
+      "args": ["/ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs"]
+    }
+  }
+}
+```
+
+Codex uses TOML instead:
+
+```toml
+[mcp_servers.seo-dashboard]
+command = "node"
+args = ["/ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs"]
+```
+
+If the file already lists other servers, add only the `seo-dashboard` entry inside `mcpServers`. Restart the client afterwards. If it reports that `node` cannot be found, use the full path printed by `which node` (Windows: `where node`) as `command`.
+
+### 2. Connect your data
+
+> Check my SEO dashboard setup, connect my Google Search Console and GA4, fetch data, and open the dashboard.
+
+A Google sign-in page opens in your browser. Access is read-only; keep **both** permission boxes ticked. Your sites are picked up from Search Console and written to `sites.json`.
+
+### 3. Ask in plain language
+
+| You say | MCP tool used |
+|---|---|
+| "Show me all data and optimization opportunities for `example.com`." | `get_site_report` (also opens the dashboard filtered to that site) |
+| "Refresh my SEO data." | `refresh_snapshots` |
+| "Why did my traffic drop last week?" | `run_drop_diagnosis` |
+| "Audit `https://example.com/pricing`." | `get_page_audit_context` |
+| "Record the change we just made to that page." | `log_optimization` |
+| "Did my earlier changes work?" | `review_optimizations` (compares 28 days before and after) |
 
 ## What it does
 
@@ -21,9 +87,9 @@ Everything runs on your machine and writes plain JSON/JSONL/Markdown snapshots. 
 
 Each source is optional. Anything not configured shows as `N/A`.
 
-## Quick start
+## Command-line quick start
 
-Requires Node.js 20.12 or later (tested in CI on Linux, Windows, and macOS with Node 20.12, 22, and 24).
+Prefer the terminal? Requires Node.js 20.12 or later (tested in CI on Linux, Windows, and macOS with Node 20.12, 22, and 24).
 
 ```bash
 git clone https://github.com/lindaro169/multi-site-seo-dashboard.git && cd multi-site-seo-dashboard
@@ -161,25 +227,7 @@ The skills live in `.claude/skills/` and read the local snapshots.
 | `/funnel-audit` | GA4 channel CVR + Clarity `URL × Device` UX friction + Clarity channel behavior + cookieless tracking gaps | free |
 | `/keyword-expand <siteId> [competitors]` | Long-tail expansion from rank 8–20 seeds; optional competitor gap via AgentGate | free, or ~$0.05/competitor |
 
-### Local MCP Server (Zero-Terminal Chat Workflow for Claude Desktop / Cursor / Claude Code)
-
-Add this local `stdio` MCP server once to your AI client config (for example Claude Desktop `claude_desktop_config.json`), then talk in plain language without memorizing any CLI commands:
-
-```json
-{
-  "mcpServers": {
-    "seo-dashboard": {
-      "command": "node",
-      "args": ["/ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs"]
-    }
-  }
-}
-```
-
-Then just ask your AI:
-- *"Check my SEO dashboard setup and connect my Google Search Console & GA4."* → calls `check_setup_status` + `connect_google` (opens Google sign-in in your browser and auto-generates `sites.json`)
-- *"Show me all data and optimization opportunities for `example.com`."* → calls **`get_site_report`** (returns GSC, GA4, cookieless channels, zero-click & vanished keywords, and AI funnel in one shot **and** automatically opens the dashboard pre-filtered to `http://127.0.0.1:<port>/dashboard/?site=example.com`)
-- *"Refresh my SEO data."* / *"Why did my site traffic drop last week?"* / *"Audit `https://example.com/pricing`."* → calls `refresh_snapshots` / `run_drop_diagnosis` / `get_page_audit_context` automatically
+## MCP tools
 
 Available MCP tools (19 total, all free & local):
 - **Workflow, Reports & Tracking (9):** `get_site_report`, `check_setup_status`, `connect_google`, `refresh_snapshots`, `open_dashboard`, `run_drop_diagnosis`, `get_page_audit_context`, `log_optimization`, `review_optimizations`
