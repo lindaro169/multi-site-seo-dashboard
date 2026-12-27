@@ -14,9 +14,9 @@ function makeTempRepo() {
   return root;
 }
 
-test('MCP TOOLS：暴露 17 个工具，包含 7 个零终端引导/一站全览工具与 10 个只读查询工具', () => {
+test('MCP TOOLS：暴露 19 个工具，包含 9 个零终端引导/报告/优化复查工具与 10 个只读查询工具', () => {
   const names = new Set(TOOLS.map((t) => t.name));
-  assert.equal(TOOLS.length, 17);
+  assert.equal(TOOLS.length, 19);
   for (const required of [
     'get_site_report',
     'check_setup_status',
@@ -25,6 +25,8 @@ test('MCP TOOLS：暴露 17 个工具，包含 7 个零终端引导/一站全览
     'open_dashboard',
     'run_drop_diagnosis',
     'get_page_audit_context',
+    'log_optimization',
+    'review_optimizations',
     'get_site_anomalies',
     'get_cookieless_stats',
   ]) {
@@ -329,6 +331,42 @@ test('MCP get_page_audit_context：多站同名路径 /pricing 的改版记录�
     assert.match(ctx.changelog.matchingEntries[0].summary, /Alpha pricing/);
     assert.equal(ctx.changelog.recent14dEntries.length, 1);
     assert.doesNotMatch(JSON.stringify(ctx.changelog), /beta\.example|Beta/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP log_optimization & review_optimizations：通过 MCP 记录优化并复查生成只读快照', async () => {
+  const root = makeTempRepo();
+  try {
+    fs.writeFileSync(path.join(root, 'sites.json'), JSON.stringify([
+      { id: 'alpha', domain: 'alpha.example', gscSiteUrl: 'sc-domain:alpha.example' },
+    ]));
+    const mcp = createMcpServer({
+      root,
+      deps: {
+        resolveGoogleToken: async () => 'tok',
+        fetchGscRows: async ({ startDate }) => (
+          startDate <= '2026-11-01'
+            ? [{ page: 'https://alpha.example/pricing', query: 'api pricing', clicks: 5, impressions: 500, position: 9.0 }]
+            : [{ page: 'https://alpha.example/pricing', query: 'api pricing', clicks: 18, impressions: 700, position: 6.5 }]
+        ),
+      },
+    });
+    const logged = await mcp.handleTool('log_optimization', {
+      url: 'https://alpha.example/pricing',
+      query: 'api pricing',
+      action: 'Updated H1 and pricing table',
+      date: '2026-11-01',
+    });
+    assert.equal(logged.ok, true);
+    assert.equal(logged.entry.baseline.clicks, 5);
+    assert.equal(logged.entry.status, 'ready_for_review');
+
+    const reviewed = await mcp.handleTool('review_optimizations', { id: logged.entry.id });
+    assert.equal(reviewed.reviewedCount, 1);
+    assert.equal(reviewed.results[0].delta.clickDelta, 13);
+    assert.equal(fs.existsSync(path.join(root, 'data/latest/optimizations.json')), true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

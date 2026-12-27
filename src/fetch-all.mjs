@@ -11,6 +11,7 @@ import { fetchBingStats } from './lib/bing.mjs';
 import { analyzeBingAiPerformance, loadBingAiExports } from './lib/bing-ai.mjs';
 import { checkGeoHygiene } from './lib/geo-hygiene.mjs';
 import { recordSiteSnapshot, summarizeHistoryTrend } from './lib/history.mjs';
+import { optimizationsFilePath, syncOptimizationsSnapshot } from './lib/optimizations.mjs';
 
 try { process.loadEnvFile('.env'); } catch { /* 没有 .env 就只用已有的环境变量 */ }
 
@@ -465,6 +466,9 @@ async function main() {
   writeJson(path.join(DATA_DIR, 'geo-hygiene.json'), geoHygieneReport);
   writeJson(path.join(DATA_DIR, 'history-trends.json'), historyTrends);
   writeJson(path.join(DATA_DIR, 'gsc-extra-types.json'), gscExtraTypesReport);
+  if (fs.existsSync(optimizationsFilePath(process.cwd()))) {
+    syncOptimizationsSnapshot(process.cwd(), { today });
+  }
 
   const na = (v) => v ?? 'N/A';
   const digest = [

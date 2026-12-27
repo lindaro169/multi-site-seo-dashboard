@@ -97,6 +97,8 @@ test('dashboard：提供显式的 English / 中文 双按钮、GSC 趋势图、�
   assert.match(html, /id="kpi-cookieless"/);
   assert.match(html, /single-site-mode/);
   assert.match(html, /ResizeObserver/);
+  assert.match(html, /id="optimizations-card"/);
+  assert.match(html, /optimizations\.json/);
   assert.match(html, /id="ai-unified-card"/);
   assert.match(html, /id="overview-sort-status"/);
   assert.match(html, /command="--sort"/);

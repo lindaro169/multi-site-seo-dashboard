@@ -181,8 +181,8 @@ Then just ask your AI:
 - *"Show me all data and optimization opportunities for `example.com`."* → calls **`get_site_report`** (returns GSC, GA4, cookieless channels, zero-click & vanished keywords, and AI funnel in one shot **and** automatically opens the dashboard pre-filtered to `http://127.0.0.1:<port>/dashboard/?site=example.com`)
 - *"Refresh my SEO data."* / *"Why did my site traffic drop last week?"* / *"Audit `https://example.com/pricing`."* → calls `refresh_snapshots` / `run_drop_diagnosis` / `get_page_audit_context` automatically
 
-Available MCP tools (17 total, all free & local):
-- **Workflow & One-Shot Reports (7):** `get_site_report`, `check_setup_status`, `connect_google`, `refresh_snapshots`, `open_dashboard`, `run_drop_diagnosis`, `get_page_audit_context`
+Available MCP tools (19 total, all free & local):
+- **Workflow, Reports & Tracking (9):** `get_site_report`, `check_setup_status`, `connect_google`, `refresh_snapshots`, `open_dashboard`, `run_drop_diagnosis`, `get_page_audit_context`, `log_optimization`, `review_optimizations`
 - **Read-only Snapshot Queries (10):** `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_bing_ai_performance`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`
 
 ## Commands

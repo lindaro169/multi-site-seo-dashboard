@@ -539,6 +539,25 @@
           </tr></thead><tbody></tbody></table>
         </div>
       </section>
+
+      <section id="optimizations-card" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="optimizations-heading" data-i18n="optimizationsTitle">Optimization Reviews (Isolated 28d Before vs After)</strong>
+            <span class="card-note" data-i18n="optimizationsNote">Read-only view from context/optimizations.jsonl · log &amp; review via MCP tools</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="optimizations-heading">
+          <table id="optimizations" class="hide-domain-col"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thStatus">Status</th>
+            <th scope="col" data-i18n="thOptPageQuery">Page &amp; Query</th>
+            <th scope="col" data-i18n="thOptAction">Change Made</th>
+            <th scope="col" data-i18n="thOptBeforeAfter">Before → After (Clicks / Imp / CTR / Pos)</th>
+            <th scope="col" data-i18n="thOptNotes">Confounders / Next Step</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
       </div>
     </main>
   </div>
@@ -687,6 +706,20 @@
         cookielessTitle: 'Cookieless Analytics (7 days)',
         hygieneTitle: 'GEO Infrastructure Hygiene & Index Coverage',
         historyTitle: 'Historical Trends (Local JSONL Snapshots)',
+        optimizationsTitle: 'Optimization Reviews (Isolated 28d Before vs After)',
+        optimizationsNote: 'Read-only view from context/optimizations.jsonl · log & review via MCP tools',
+        thOptPageQuery: 'Page & Query',
+        thOptAction: 'Change Made',
+        thOptBeforeAfter: 'Before → After (Clicks / Imp / CTR / Pos)',
+        thOptNotes: 'Confounders / Next Step',
+        optStatusObserving: 'Observing · {n}d left',
+        optStatusReady: 'Ready for review',
+        optStatusReviewed: 'Reviewed',
+        optBaselinePending: 'Baseline will be backfilled on review',
+        optReviewPrompt: 'Run review_optimizations for id "{id}" ({page}) and explain the isolated 28-day before/after result and any confounders.',
+        optReviewBtn: 'Review with AI',
+        optReadyDate: 'Ready around {date}',
+        optNoConfounders: 'No major confounders detected',
         questionsTitle: 'Top Question Queries (for FAQ & Schema Rewrite)',
         thSite: 'Site', thType: 'Type', thRevenue: 'Today Revenue', thCost: 'Upstream Cost', thOrders: 'Orders/Leads', thFailed: 'Failed 24h', thAdmin: 'Admin',
         thDomain: 'Domain', thGsc90d: 'GSC 90d (Clk / Imp)', thGa4: 'GA4 7d (Sess / Ev)',
@@ -872,6 +905,20 @@
         cookielessTitle: '免 Cookie 访客统计（近 7 天）',
         hygieneTitle: 'GEO 基建体检与索引覆盖率',
         historyTitle: '历史趋势（本地 JSONL 快照）',
+        optimizationsTitle: '优化效果复查（独立 28 天前后窗口对比）',
+        optimizationsNote: '只读展示 context/optimizations.jsonl · 通过 MCP 工具记录与复查',
+        thOptPageQuery: '页面与目标词',
+        thOptAction: '修改内容',
+        thOptBeforeAfter: '改前 → 改后（点击 / 曝光 / CTR / 排名）',
+        thOptNotes: '干扰因素 / 下一步',
+        optStatusObserving: '观察中 · 剩 {n} 天',
+        optStatusReady: '可复查',
+        optStatusReviewed: '已复查',
+        optBaselinePending: '复查时自动补拉基线',
+        optReviewPrompt: '请调用 review_optimizations 复查优化记录 {id}（页面 {page}），解释独立 28 天前后对比结果与干扰因素。',
+        optReviewBtn: '复制复查指令',
+        optReadyDate: '预计 {date} 数据就绪',
+        optNoConfounders: '未发现明显干扰因素',
         questionsTitle: '高频问题词（用于 FAQ 与 Schema 改写）',
         thSite: '站点', thType: '类型', thRevenue: '今日营收', thCost: '上游成本', thOrders: '订单 / 线索', thFailed: '24h 失败', thAdmin: '后台',
         thDomain: '域名', thGsc90d: 'GSC 90d（点击/曝光）', thGa4: 'GA4 7d（会话/转化）',
@@ -2248,7 +2295,7 @@
         return;
       }
       const t = I18N[lang];
-      const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations } = cachedData;
 
       renderSiteFilter(ov || []);
       applyStaticI18n();
@@ -2634,6 +2681,61 @@
         }).join('');
       }
 
+      // Optimization Reviews (read-only from data/latest/optimizations.json)
+      const optAll = Array.isArray(optimizations?.items) ? optimizations.items : [];
+      const optF = bySite(optAll);
+      document.getElementById('optimizations-card').classList.toggle('hidden', optF.length === 0);
+      if (optF.length > 0) {
+        const optPrompts = [];
+        document.querySelector('#optimizations tbody').innerHTML = optF.map((o) => {
+          const statusHtml = o.status === 'reviewed'
+            ? `<span class="pill pill-ok">${esc(t.optStatusReviewed)}</span>`
+            : (o.status === 'ready_for_review'
+              ? `<span class="pill pill-info">${esc(t.optStatusReady)}</span>`
+              : `<span class="pill pill-core">${esc(t.optStatusObserving.replace('{n}', o.daysUntilReady ?? '—'))}</span>`);
+          const pageQueryHtml = `<div><code>${esc(o.page)}</code></div>${o.query ? `<div class="muted">${esc(o.query)}</div>` : ''}<div class="muted">${esc(o.date)} · ${esc(o.changeType || 'content')}</div>`;
+          const b = o.baseline;
+          const p = o.review?.post;
+          const d = o.review?.delta;
+          let metricsHtml = `<span class="muted">${esc(t.optBaselinePending)}</span>`;
+          if (b && p) {
+            const clkDelta = d?.clickDelta != null ? fmtDelta(d.clickDelta) : '';
+            const impDelta = d?.impDelta != null ? fmtDelta(d.impDelta) : '';
+            const posDelta = d?.positionGain != null ? fmtDelta(-d.positionGain, true) : '';
+            metricsHtml = `<div><strong>${esc(fmtNum(b.clicks))} → ${esc(fmtNum(p.clicks))}</strong> clk${clkDelta}</div>
+              <div class="muted">${esc(fmtNum(b.impressions))} → ${esc(fmtNum(p.impressions))} imp${impDelta} · ${pct(b.ctr)} → ${pct(p.ctr)}</div>
+              <div class="muted">pos ${esc(b.position ?? '—')} → ${esc(p.position ?? '—')}${posDelta}</div>`;
+          } else if (b) {
+            metricsHtml = `<div>${esc(fmtNum(b.clicks))} clk · ${esc(fmtNum(b.impressions))} imp</div><div class="muted">CTR ${pct(b.ctr)} · pos ${esc(b.position ?? '—')} (${esc(o.preWindow?.[0] || '')} → ${esc(o.preWindow?.[1] || '')})</div>`;
+          }
+          let notesHtml = '';
+          if (o.status === 'reviewed') {
+            const conf = Array.isArray(d?.confounders) ? d.confounders : [];
+            notesHtml = conf.length > 0
+              ? conf.map((c) => `<div class="muted">⚠ ${esc(c.message)}</div>`).join('')
+              : `<span class="ok">${esc(t.optNoConfounders)}</span>`;
+          } else if (o.status === 'ready_for_review') {
+            const idx = optPrompts.length;
+            optPrompts.push(t.optReviewPrompt.replace('{id}', o.id).replace('{page}', o.page));
+            notesHtml = `<button type="button" class="copy-btn row-copy-btn" data-opt-copy="${idx}">${esc(t.optReviewBtn)}</button>`;
+          } else {
+            notesHtml = `<span class="muted">${esc(t.optReadyDate.replace('{date}', o.dataReadyDate || '—'))}</span>`;
+          }
+          return `<tr>
+            <td><code>${esc(o.domain)}</code></td>
+            <td>${statusHtml}</td>
+            <td>${pageQueryHtml}</td>
+            <td>${esc(o.action)}</td>
+            <td>${metricsHtml}</td>
+            <td>${notesHtml}</td>
+          </tr>`;
+        }).join('');
+        document.querySelectorAll('[data-opt-copy]').forEach((btn) => {
+          const idx = Number(btn.getAttribute('data-opt-copy'));
+          if (optPrompts[idx]) bindCopyButton(btn, optPrompts[idx]);
+        });
+      }
+
     }
 
     // 统一关键词机会 Tab 切换与键盘导航（ArrowLeft/ArrowRight/Home/End）
@@ -2749,12 +2851,12 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
         'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-daily.json', 'gsc-extra-types.json',
-        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing-ai.json',
+        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing-ai.json', 'optimizations.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi };
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations };
       render();
     }
     load();

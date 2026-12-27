@@ -5,6 +5,7 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './lib/cli.mjs';
 import { entryMatchesPage, entryMatchesSite, normalizeBareHost, normalizePageUrl, parseChangelogEntries } from './lib/changelog.mjs';
+import { recordOptimization, reviewOptimizations } from './lib/optimizations.mjs';
 import { runDoctor } from './lib/doctor.mjs';
 import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
 import { startServer } from './serve.mjs';
@@ -136,6 +137,35 @@ export const TOOLS = [
     name: 'get_drop_diagnosis',
     description: 'Return the latest saved traffic-drop diagnosis report (drop cliff date, top losing pages/queries, URL Inspection index verdicts, changelog & AI cannibalization correlation) for a site.',
     inputSchema: { type: 'object', properties: { site_id: { type: 'string' } }, required: ['site_id'] },
+  },
+  {
+    name: 'log_optimization',
+    description: 'Log a completed SEO/GEO page optimization into context/optimizations.jsonl, freeze an isolated 28-day pre-change GSC baseline (when Google API auth is available), and refresh data/latest/optimizations.json for dashboard display.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Full optimized page URL (https://...).' },
+        action: { type: 'string', description: 'What was changed (e.g. "Rewrote Title and added comparison table").' },
+        query: { type: 'string', description: 'Optional target search query to track (leave empty to track whole page).' },
+        date: { type: 'string', description: 'Optional change date in YYYY-MM-DD (defaults to today UTC).' },
+        change_type: { type: 'string', description: 'Optional tag such as title_meta, content_title, faq_schema, internal_links, or cro.' },
+        window_days: { type: 'number', description: 'Isolated before/after window length in days (default 28, range 7-90).' },
+        fetch_baseline: { type: 'boolean', description: 'Fetch isolated pre-change GSC baseline immediately when auth exists. Default true.' },
+      },
+      required: ['url', 'action'],
+    },
+  },
+  {
+    name: 'review_optimizations',
+    description: 'Review due (or specified) entries in context/optimizations.jsonl by fetching non-overlapping 28-day pre/post GSC windows, computing clicks/impressions/CTR/position deltas, and detecting confounders (site-wide shifts, other changelog edits, low sample). Updates data/latest/optimizations.json.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Optional specific optimization entry id (e.g. opt-20261227-a1b2c3).' },
+        site_id: { type: 'string', description: 'Optional site_id or domain filter.' },
+        only_due: { type: 'boolean', description: 'Only review entries whose 28-day post window (+3d GSC lag) is complete. Default true.' },
+      },
+    },
   },
 ];
 
@@ -577,6 +607,19 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const id = String(args.site_id || '').replace(/[^a-z0-9._-]/gi, '');
       if (!id) throw new Error('site_id is required');
       return readJson(`${id}-drop-diagnosis.json`);
+    }
+    if (name === 'log_optimization') {
+      return recordOptimization({ root, env, input: args, deps });
+    }
+    if (name === 'review_optimizations') {
+      return reviewOptimizations({
+        root,
+        env,
+        id: args.id || '',
+        siteId: args.site_id || '',
+        onlyDue: args.only_due !== false,
+        deps,
+      });
     }
     throw new Error(`Unknown tool: ${name}`);
   }
