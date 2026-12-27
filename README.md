@@ -202,7 +202,7 @@ The collector Worker can live in **any Cloudflare account** (even a separate fre
 **Option A — First-party `/s/t` proxy (recommended for Cloudflare / Vercel / Next.js, resists ad blockers):**
 1. Copy the `/s/t` forwarder into your site:
    - Cloudflare Pages: `snippets/pages-functions/functions/s/t.js` → `functions/s/t.js`
-   - Astro on Cloudflare Workers: `snippets/astro-workers/src/pages/s/t.ts` → `src/pages/s/t.ts`
+   - Astro 5+ on Cloudflare Workers: `snippets/astro-workers/src/pages/s/t.ts` → `src/pages/s/t.ts`
    - Next.js App Router (Vercel / Node): `snippets/vercel-nextjs/app/s/t/route.ts` → `app/s/t/route.ts`
    - Generic Vercel Serverless: `snippets/vercel-api/api/s/t.js` → `api/s/t.js`
 2. Set the site's variables: `SITE_ID` (same as `id` in `sites.json`), `SITE_DOMAIN` (e.g. `example.com`), `COLLECTOR_URL` (the Worker URL), and `COLLECTOR_INGEST_SECRET` (same value as the collector's `INGEST_SECRET`). If the site and collector share the same Cloudflare account, you can optionally use a Service Binding named `COLLECTOR`.
