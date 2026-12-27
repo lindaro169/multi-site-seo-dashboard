@@ -137,3 +137,31 @@ test('Vercel Serverless /api/s/t.js：转发 X-Forwarded-For、x-vercel-ip-count
   assert.equal(calls[0].init.headers['X-Client-Country'], 'GB');
   assert.equal(calls[0].init.headers['X-Ingest-Secret'], 'vsec');
 });
+
+// Astro 版是 TypeScript 且依赖 cloudflare:workers：去掉仅有的几处类型标注、换成假的 env 后真正执行
+async function loadAstroRoute(fakeEnv) {
+  globalThis.__astroSnippetEnv = fakeEnv;
+  const src = fs.readFileSync(new URL('../snippets/astro-workers/src/pages/s/t.ts', import.meta.url), 'utf8')
+    .replace("import type { APIRoute } from 'astro';", '')
+    .replace("import { env as workerEnv } from 'cloudflare:workers';", 'const workerEnv = globalThis.__astroSnippetEnv;')
+    .replace(/ as any\b/g, '')
+    .replace(/: (APIRoute|RequestInit)\b/g, '');
+  return import(`data:text/javascript,${encodeURIComponent(src)}`);
+}
+
+test('Astro 版 /s/t：不读已移除的 locals.runtime，正常转发访问', async () => {
+  const calls = [];
+  const COLLECTOR = { fetch: async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 204 }); } };
+  const { POST, prerender } = await loadAstroRoute({ ...env, COLLECTOR });
+  // Astro 6 起读取 locals.runtime.env 会直接抛错
+  const locals = { runtime: { get env() { throw new Error('removed in Astro v6'); }, get cf() { throw new Error('removed in Astro v6'); } } };
+  const res = await POST({ request: req('https://www.example.com/s/t'), locals });
+  assert.equal(prerender, false);
+  assert.equal(res.status, 204);
+  assert.equal(calls.length, 1);
+  const h = calls[0].init.headers;
+  assert.equal(h['X-Ingest-Secret'], 'sec');
+  assert.equal(h['X-Site-Id'], 'main-site');
+  assert.equal(h['X-Client-IP'], '1.2.3.4');
+  assert.equal(h['X-Client-ASN'], '14061');
+});
