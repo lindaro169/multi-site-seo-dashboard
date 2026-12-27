@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Astro `/s/t` snippet now reads variables from `cloudflare:workers`, so it works on Astro 6+ where `locals.runtime.env` was removed.
 
 ### Changed
+- Keyword Opportunities now groups queries by page: one row and one "Ask AI" button per page, expandable to its queries, plus a button that hands the top 5 pages to AI in one prompt.
 - GA4 channel comparison can switch between 7 and 28 days (default 28).
 - Without `sites.json`, `npm run fetch` and MCP `refresh_snapshots` now ask you to connect Google instead of producing an `example.com` snapshot.
 - The dashboard explains what each unconfigured source adds, with a copyable AI prompt; `doctor` now lists Clarity when it is not configured.
