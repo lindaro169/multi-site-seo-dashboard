@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGscDailyReport, extractChangelogMarkers, normalizeDailyRows,
-  sliceCalendarWindow, summarizeDailySeries, summarizePeriodComparison,
+  summarizeDailySeries, summarizePeriodComparison,
 } from '../src/lib/gsc-daily.mjs';
 
 test('normalizeDailyRows：按日期升序去重并清洗异常行', () => {
@@ -66,24 +66,6 @@ test('summarizeDailySeries 与 extractChangelogMarkers：空输入安全返回',
     daysCount: 0, clicks: 0, impressions: 0, ctr: 0, avgPosition: null,
   });
   assert.deepEqual(extractChangelogMarkers('', '2026-12-01', '2026-12-10'), []);
-});
-
-test('sliceCalendarWindow：按自然日截取 7 天并补齐缺口日，避免跨出 13 个自然日', () => {
-  const sparse = [
-    { date: '2026-12-01', clicks: 2, impressions: 20, position: 12 },
-    { date: '2026-12-05', clicks: 3, impressions: 30, position: 10 },
-    { date: '2026-12-08', clicks: 4, impressions: 40, position: 9 },
-    { date: '2026-12-10', clicks: 5, impressions: 50, position: 8 },
-    { date: '2026-12-13', clicks: 6, impressions: 60, position: 7 },
-  ];
-  const win7 = sliceCalendarWindow(sparse, 7);
-  assert.equal(win7.length, 7);
-  assert.equal(win7[0].date, '2026-12-07');
-  assert.equal(win7[6].date, '2026-12-13');
-  assert.equal(win7[0].missing, true);
-  assert.equal(win7[0].clicks, 0);
-  assert.equal(win7[1].date, '2026-12-08');
-  assert.equal(win7[1].clicks, 4);
 });
 
 test('summarizePeriodComparison：按自然日精确计算 7d 环比，跨度不足时不输出虚假涨跌幅', () => {

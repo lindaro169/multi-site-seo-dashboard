@@ -15,9 +15,6 @@ export const HIGH_INTENT_REGEX_BY_TYPE = {
   general: /\b(price|pricing|cost|buy|best|review|vs|versus|alternative|free|guide|quote|supplier|tool)\b/i,
 };
 
-/** 保留旧导出以兼容现有引用 */
-export const HIGH_INTENT_SPEC_REGEX = HIGH_INTENT_REGEX_BY_TYPE.b2b;
-
 export function normalizeSiteType(type) {
   const t = String(type || '').trim().toLowerCase();
   return SITE_TYPES.includes(t) ? t : 'general';

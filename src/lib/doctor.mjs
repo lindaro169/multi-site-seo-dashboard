@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isNodeVersionAtLeast } from './cli.mjs';
-import { SCOPES, loadTokens, resolveGoogleToken, tokenFilePath } from './google-oauth.mjs';
+import { SCOPES, resolveGoogleToken, tokenFilePath } from './google-oauth.mjs';
 import { fetchJson, loadServiceAccount } from './google.mjs';
 import { fetchCloudflareBots } from './cloudflare-bots.mjs';
 import { fetchBingStats } from './bing.mjs';
