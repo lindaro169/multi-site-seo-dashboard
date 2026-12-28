@@ -1,4 +1,4 @@
-// npm run serve：在本机打开看板。只监听 127.0.0.1，只开放看板页和 data/latest/，
+// npm run serve：在本机打开看板。只监听 127.0.0.1，只开放看板页、看板用到的 site-brief.mjs 和 data/latest/，
 // 项目目录里的 .env、service-account.json、sites.json 等一律不可访问。
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,8 +8,8 @@ import { isMainModule } from './lib/cli.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4321;
-const TYPES = { '.html': 'text/html', '.json': 'application/json', '.md': 'text/markdown' };
-const ALLOWED = /^\/(dashboard\/index\.html|data\/latest\/[\w.-]+\.(json|md))$/;
+const TYPES = { '.html': 'text/html', '.json': 'application/json', '.mjs': 'text/javascript', '.md': 'text/markdown' };
+const ALLOWED = /^\/(dashboard\/index\.html|src\/lib\/site-brief\.mjs|data\/latest\/[\w.-]+\.(json|md))$/;
 
 function handle(root, req, res) {
   const send = (status, body, headers = {}) => {

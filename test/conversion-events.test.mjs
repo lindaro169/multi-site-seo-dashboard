@@ -74,7 +74,7 @@ test('GET /api/stats：返回事件汇总，转化路径取同一天同一访客
     }),
     batch: async (stmts) => {
       batched.push(...stmts);
-      return [{ results: [{ path: '/', source: 'ai:chatgpt' }, { path: '/pricing', source: 'direct' }, { path: '/pricing', source: 'direct' }, { path: '/contact', source: 'direct' }] }];
+      return [{ results: [{ path: '/', source: 'ai:chatgpt', created_at: 1766400000 - 95 }, { path: '/pricing', source: 'direct' }, { path: '/pricing', source: 'direct' }, { path: '/contact', source: 'direct' }] }];
     },
   };
   const res = await worker.fetch(
@@ -96,7 +96,7 @@ test('GET /api/stats：返回事件汇总，转化路径取同一天同一访客
   assert.equal(site.conversion_paths.length, 1);
   assert.deepEqual(site.conversion_paths[0], {
     event: 'form_submit', at: new Date(1766400000 * 1000).toISOString(), country: 'DE',
-    landing_source: 'ai:chatgpt', pages: ['/', '/pricing', '/contact'],
+    landing_source: 'ai:chatgpt', seconds_to_event: 95, pages: ['/', '/pricing', '/contact'],
   });
   assert.deepEqual(batched[0].args, ['a', '2026-12-22', 'h1']);
 });

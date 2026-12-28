@@ -103,14 +103,22 @@ test('GA4：汇总指标、前 10 着陆页以及按渠道拆分的转化率（�
     assert.match(url, /analyticsdata\.googleapis\.com\/v1beta\/properties\/123:runReport$/);
     const body = JSON.parse(init.body);
     if (!body.dimensions) {
-      assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'activeUsers', 'engagementRate', 'keyEvents', 'sessionKeyEventRate']);
-      return json({ rows: [{ metricValues: [{ value: '120' }, { value: '90' }, { value: '0.61234' }, { value: '12' }, { value: '0.1' }] }] });
+      assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'activeUsers', 'engagementRate', 'keyEvents', 'sessionKeyEventRate', 'averageSessionDuration']);
+      return json({ rows: [{ metricValues: [{ value: '120' }, { value: '90' }, { value: '0.61234' }, { value: '12' }, { value: '0.1' }, { value: '83.4' }] }] });
+    }
+    const dims = body.dimensions.map((d) => d.name).join(',');
+    if (dims === 'eventName,landingPage,sessionSource,sessionDefaultChannelGroup') {
+      assert.equal(body.metricFilter.filter.fieldName, 'keyEvents');
+      return json({ rows: [{ dimensionValues: [{ value: 'generate_lead' }, { value: '/pricing' }, { value: 'google' }, { value: 'Organic Search' }], metricValues: [{ value: '3' }] }] });
+    }
+    if (dims === 'landingPage,sessionSource,sessionDefaultChannelGroup') {
+      return json({ rows: [{ dimensionValues: [{ value: '/pricing' }, { value: 'google' }, { value: 'Organic Search' }], metricValues: [{ value: '3' }, { value: '142.6' }] }] });
     }
     if (body.dimensions[0].name === 'landingPage') {
-      assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'engagementRate', 'keyEvents', 'sessionKeyEventRate']);
+      assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'engagementRate', 'keyEvents', 'sessionKeyEventRate', 'averageSessionDuration']);
       return json({ rows: [{ dimensionValues: [{ value: '/pricing' }], metricValues: [{ value: '40' }, { value: '0.5' }, { value: '4' }, { value: '0.1' }] }] });
     }
-    assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'engagementRate', 'keyEvents', 'sessionKeyEventRate']);
+    assert.deepEqual(body.metrics.map((m) => m.name), ['sessions', 'engagementRate', 'keyEvents', 'sessionKeyEventRate', 'averageSessionDuration']);
     return json({
       rows: [
         { dimensionValues: [{ value: 'google' }, { value: 'Organic Search' }], metricValues: [{ value: '60' }, { value: '0.7' }, { value: '6' }, { value: '0.1' }] },
@@ -122,7 +130,10 @@ test('GA4：汇总指标、前 10 着陆页以及按渠道拆分的转化率（�
   const r = await fetchGa4Summary({ token: 't', propertyId: '123', fetchImpl });
   assert.equal(r.sessions7d, 120);
   assert.equal(r.conversionRate7d, 0.1);
-  assert.deepEqual(r.topLandingPages, [{ page: '/pricing', sessions: 40, engagementRate: 0.5, keyEvents: 4, conversionRate: 0.1 }]);
+  assert.deepEqual(r.topLandingPages, [{ page: '/pricing', sessions: 40, engagementRate: 0.5, keyEvents: 4, conversionRate: 0.1, avgSessionSec: null }]);
+  assert.equal(r.avgSessionSec7d, 83);
+  assert.equal(r.last28d.landingPages[0].page, '/pricing');
+  assert.deepEqual(r.conversions28d, [{ event: 'generate_lead', count: 3, page: '/pricing', source: 'google', channel: 'organic_search', avgSessionSec: 143 }]);
   const ai = r.channels.find((c) => c.channel === 'ai');
   const seo = r.channels.find((c) => c.channel === 'organic_search');
   assert.equal(ai.conversionRate, 0.25);

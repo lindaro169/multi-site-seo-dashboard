@@ -36,7 +36,7 @@
     .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .lang-btn:hover { background: var(--border-soft); color: var(--text); }
     .lang-btn[aria-pressed="true"] { background: var(--text); color: #FFFFFF; }
-    .lang-btn:focus-visible, .filter-pill:focus-visible, .source-panel :is(a, summary):focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible, .opp-tab:focus-visible, .search-input:focus-visible, .site-select:focus-visible, .link-btn:focus-visible {
+    .lang-btn:focus-visible, .filter-pill:focus-visible, .source-panel :is(a, summary):focus-visible, .site-brief :is(summary, pre):focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible, .opp-tab:focus-visible, .search-input:focus-visible, .site-select:focus-visible, .link-btn:focus-visible {
       outline: 2px solid var(--text);
       outline-offset: 2px;
     }
@@ -68,6 +68,17 @@
     .source-panel code { overflow-wrap: anywhere; }
     .source-panel summary { cursor: pointer; font-weight: 500; }
     .source-panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
+
+    /* 单站一键复制：放在最上面 */
+    .site-brief { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 20px; background: var(--surface); border: 1px solid #A1A1AA; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .site-brief h2 { margin: 0 0 4px; font-size: 16px; }
+    .site-brief p { margin: 0; font-size: 13px; line-height: 1.6; color: #52525B; }
+    .site-brief-main { flex: 1 1 320px; min-inline-size: 0; }
+    .site-brief .copy-btn { padding: 10px 18px; min-block-size: 40px; font-size: 14px; }
+    .site-brief details { flex-basis: 100%; min-inline-size: 0; font-size: 13px; }
+    .site-brief summary { cursor: pointer; color: #52525B; }
+    .site-brief pre { margin: 10px 0 0; max-block-size: 420px; overflow: auto; background: #FAFAFA; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font: inherit; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .site-brief-hint { margin: 0 0 16px; font-size: 13px; color: #52525B; }
 
     /* Dual-track empty onboarding */
     .onboarding-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
@@ -231,6 +242,7 @@
       <section id="onboarding-empty" class="onboarding-card hidden" aria-live="polite"></section>
       <div id="copy-status" class="sr-only" role="status"></div>
       <div id="dashboard-content">
+      <section id="site-brief" class="hidden" aria-label="Copy everything for AI"></section>
       <section class="kpi-grid" data-sources="gsc ga4 cookieless" aria-label="Key metrics">
         <div class="kpi-card" data-sources="gsc">
           <div class="kpi-label" data-i18n="kpiClicks">GSC Clicks (90d)</div>
@@ -748,6 +760,11 @@
         },
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
+        briefTitle: '{domain}: {n} things to optimize',
+        briefTitleNone: '{domain}: nothing urgent to optimize',
+        briefCopy: 'Copy all for AI',
+        briefPreview: 'See what gets copied',
+        briefHint: 'Pick a site to copy all its data and optimization tasks for AI in one click.',
         sourceLabel: 'Data:',
         sourceAll: 'All',
         sourceConnect: '+ Connect',
@@ -1013,6 +1030,11 @@
         },
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
+        briefTitle: '{domain}：{n} 项要优化',
+        briefTitleNone: '{domain}：暂时没有要优化的',
+        briefCopy: '一键复制，全部交给 AI',
+        briefPreview: '看看会复制什么',
+        briefHint: '选中一个网站，就能一键复制它的全部数据和优化内容，直接交给 AI。',
         sourceLabel: '数据：',
         sourceAll: '全部',
         sourceConnect: '＋接入',
@@ -1181,6 +1203,8 @@
     let lastChartWidth = 0;
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
+    let buildSiteBrief = null;
+    let briefPreviewOpen = false;
     let overviewSortState = { colIndex: null, direction: null };
     const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const copyTimers = new WeakMap();
@@ -1577,6 +1601,28 @@
         </div>`;
       const sites = st.off.length ? st.off : st.err;
       bindCopyButton(panel.querySelector('.copy-btn'), src.prompt + fillTpl(t.sourcePromptSites, { sites: sites.join(', ') }));
+    }
+
+    function renderSiteBrief(ovFiltered) {
+      const t = I18N[lang];
+      const box = document.getElementById('site-brief');
+      const d = cachedData;
+      const single = ovFiltered.length === 1 ? ovFiltered[0] : null;
+      const brief = single && buildSiteBrief ? buildSiteBrief({
+        overview: d.ov, issues: d.issues, questions: d.qs, ga4: d.ga4, trends: d.trends, cookieless: d.cl,
+        bing: d.bing, hygiene: d.hygiene, optimizations: d.optimizations,
+      }, single.domain, lang) : null;
+      box.className = brief ? 'site-brief' : (!single && buildSiteBrief ? 'site-brief-hint' : 'hidden');
+      if (!brief) {
+        box.textContent = t.briefHint;
+        return;
+      }
+      const title = fillTpl(brief.taskCount ? t.briefTitle : t.briefTitleNone, { domain: brief.domain, n: brief.taskCount });
+      box.innerHTML = `<div class="site-brief-main"><h2>${esc(title)}</h2><p>${esc(brief.headline.join(' · '))}</p></div>
+        <button type="button" class="copy-btn batch-btn">${esc(t.briefCopy)}</button>
+        <details${briefPreviewOpen ? ' open' : ''}><summary>${esc(t.briefPreview)}</summary><pre tabindex="0">${esc(brief.markdown)}</pre></details>`;
+      box.querySelector('details').addEventListener('toggle', (e) => { briefPreviewOpen = e.target.open; });
+      bindCopyButton(box.querySelector('.copy-btn'), brief.markdown);
     }
 
     function bindCopyButton(btn, promptText) {
@@ -2679,6 +2725,7 @@
       });
 
       renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl, sourceView.active);
+      renderSiteBrief(ovF);
       renderKpis(ovF, ga4F, gscDaily, cl);
       renderGscChart(gscDaily);
       renderPriorityActions(issuesF.filter((i) => showSource(issueSource(i.issueType))));
@@ -3233,12 +3280,14 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations, trends] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
         'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-daily.json', 'gsc-extra-types.json',
-        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing.json', 'bing-ai.json', 'optimizations.json',
+        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing.json', 'bing-ai.json', 'optimizations.json', 'keyword-trends.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations };
+      // 加载失败时只少一个“一键复制”，看板照常显示
+      buildSiteBrief = await import('../src/lib/site-brief.mjs').then((m) => m.buildSiteBrief).catch(() => null);
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations, trends };
       render();
     }
     load();

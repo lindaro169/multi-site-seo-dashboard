@@ -65,7 +65,7 @@ A Google sign-in page opens in your browser. Access is read-only; keep **both** 
 
 | You say | MCP tool used |
 |---|---|
-| "Show me all data and optimization opportunities for `example.com`." | `get_site_report` (also opens the dashboard filtered to that site) |
+| "How is `example.com` doing, and what should I optimize?" | `get_site_report`: search, traffic and time on site, where inquiries come from, keywords up and down, then a prioritized task list (also opens the dashboard for that site) |
 | "Refresh my SEO data." | `refresh_snapshots` |
 | "Why did my traffic drop last week?" | `run_drop_diagnosis` |
 | "Audit `https://example.com/pricing`." | `get_page_audit_context` |
