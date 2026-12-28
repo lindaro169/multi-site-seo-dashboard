@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - The Astro `/s/t` snippet now reads variables from `cloudflare:workers`, so it works on Astro 6+ where `locals.runtime.env` was removed.
 
+### Added
+- Data source bar on the dashboard: filter cards by Google Search, GA4, cookieless, Bing, Clarity or AI crawlers. Sources that are not connected open setup steps with a copyable AI prompt (replaces the note under Sites Overview), and sources with errors show how many sites are affected. The choice is kept in `?source=`.
+- Bing Search Performance card: indexed pages, clicks, impressions, crawl errors and inbound links per site.
+
 ### Changed
 - Keyword Opportunities now groups queries by page: one row and one "Ask AI" button per page, expandable to its queries, plus a button that hands the top 5 pages to AI in one prompt.
 - GA4 channel comparison can switch between 7 and 28 days (default 28).

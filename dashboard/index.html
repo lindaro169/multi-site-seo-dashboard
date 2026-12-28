@@ -36,13 +36,14 @@
     .lang-btn { background: transparent; border: 0; color: #52525B; border-radius: 5px; padding: 5px 11px; min-block-size: 28px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .lang-btn:hover { background: var(--border-soft); color: var(--text); }
     .lang-btn[aria-pressed="true"] { background: var(--text); color: #FFFFFF; }
-    .lang-btn:focus-visible, .filter-pill:focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible, .opp-tab:focus-visible, .search-input:focus-visible, .site-select:focus-visible, .link-btn:focus-visible {
+    .lang-btn:focus-visible, .filter-pill:focus-visible, .source-panel :is(a, summary):focus-visible, .seg-btn:focus-visible, .metric-chip:focus-visible, .copy-btn:focus-visible, .table-wrap:focus-visible, .opp-tab:focus-visible, .search-input:focus-visible, .site-select:focus-visible, .link-btn:focus-visible {
       outline: 2px solid var(--text);
       outline-offset: 2px;
     }
 
     /* Site switcher */
     .site-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+    .site-bar:has(+ .source-bar:not(.hidden)) { margin-bottom: 10px; }
     .site-bar-label { font-size: 12px; color: var(--muted); margin-right: 4px; font-weight: 500; }
     .filter-pill { background: var(--surface); border: 1px solid var(--border); color: #3F3F46; border-radius: 999px; padding: 5px 12px; min-block-size: 30px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
     .filter-pill:hover { background: var(--border-soft); border-color: #A1A1AA; }
@@ -51,6 +52,22 @@
     .search-input { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 6px 10px; min-block-size: 32px; font-size: 13px; min-width: 190px; }
     .search-input::placeholder { color: #A1A1AA; }
     .site-select { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 6px 10px; min-block-size: 32px; font-size: 13px; max-width: 100%; min-width: 220px; }
+
+    /* 数据源筛选：已接入的筛选卡片，未接入的展开接入步骤 */
+    .src-mark { margin-inline-start: 5px; font-weight: 600; }
+    .src-mark.is-ok { color: #15803D; }
+    .src-mark.is-err { color: #B45309; }
+    .filter-pill[aria-pressed="true"] .src-mark { color: inherit; }
+    .filter-pill.src-off-pill { border-style: dashed; border-color: #A1A1AA; color: #52525B; }
+    .filter-pill.src-off-pill[aria-expanded="true"] { background: #DBEAFE; border-color: #1E40AF; color: #1E40AF; }
+    .src-hidden { display: none !important; }
+    .source-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 13px; line-height: 1.6; }
+    .source-panel h2 { margin: 0 0 4px; font-size: 15px; }
+    .source-panel p { margin: 0 0 8px; }
+    .source-panel ol { margin: 8px 0; padding-inline-start: 20px; }
+    .source-panel code { overflow-wrap: anywhere; }
+    .source-panel summary { cursor: pointer; font-weight: 500; }
+    .source-panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
 
     /* Dual-track empty onboarding */
     .onboarding-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
@@ -110,8 +127,6 @@
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
     .card-title-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
     .card-note { color: var(--muted); font-size: 12px; }
-    .card-foot { margin-top: 10px; font-size: 12px; color: var(--muted); }
-    .more-source { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
     .table-wrap { overflow-x: auto; max-inline-size: 100%; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -207,6 +222,8 @@
     </header>
 
     <nav id="site-bar" class="site-bar hidden" aria-label="Filter by site"></nav>
+    <nav id="source-bar" class="site-bar source-bar hidden" aria-label="Filter by data source"></nav>
+    <section id="source-panel" class="source-panel hidden" aria-labelledby="source-panel-title"></section>
     <div id="status-banner" class="status-banner hidden" role="alert"></div>
 
     <main>
@@ -214,36 +231,36 @@
       <section id="onboarding-empty" class="onboarding-card hidden" aria-live="polite"></section>
       <div id="copy-status" class="sr-only" role="status"></div>
       <div id="dashboard-content">
-      <section class="kpi-grid" aria-label="Key metrics">
-        <div class="kpi-card">
+      <section class="kpi-grid" data-sources="gsc ga4 cookieless" aria-label="Key metrics">
+        <div class="kpi-card" data-sources="gsc">
           <div class="kpi-label" data-i18n="kpiClicks">GSC Clicks (90d)</div>
           <div class="kpi-val" id="kpi-clicks">—</div>
           <div class="kpi-sub" id="kpi-impressions">—</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" data-sources="gsc">
           <div class="kpi-label" data-i18n="kpiPos">GSC Avg Position (90d)</div>
           <div class="kpi-val" id="kpi-pos">—</div>
           <div class="kpi-sub" id="kpi-genai">—</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" data-sources="ga4">
           <div class="kpi-label" data-i18n="kpiGa4">GA4 Sessions (7d)</div>
           <div class="kpi-val" id="kpi-ga4">—</div>
           <div class="kpi-sub" id="kpi-ga4-sub">—</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" data-sources="cookieless">
           <div class="kpi-label" data-i18n="kpiCookieless">Cookieless PV / UV (7d UTC)</div>
           <div class="kpi-val" id="kpi-cookieless">—</div>
           <div class="kpi-sub" id="kpi-cookieless-sub">—</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" data-sources="gsc">
           <div class="kpi-label" data-i18n="kpiIssues">Priority Opportunities</div>
           <div class="kpi-val" id="kpi-issues">—</div>
           <div class="kpi-sub" id="kpi-issues-sub">—</div>
         </div>
       </section>
-      <p class="source-note" id="source-period-note" data-i18n="sourcePeriodNote">GSC (90d, 2–3d lag), GA4 (7d), and Cookieless (7d UTC, daily-hashed UV) use different windows and counting methods — do not subtract across sources.</p>
+      <p class="source-note" data-sources="" id="source-period-note" data-i18n="sourcePeriodNote">GSC (90d, 2–3d lag), GA4 (7d), and Cookieless (7d UTC, daily-hashed UV) use different windows and counting methods — do not subtract across sources.</p>
 
-      <section id="gsc-chart-card" class="card">
+      <section id="gsc-chart-card" data-sources="gsc" class="card">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="gsc-chart-title" data-i18n="gscChartTitle">GSC Performance Trend</strong>
@@ -274,7 +291,7 @@
         <div id="gsc-chart-box" class="chart-box"></div>
       </section>
 
-      <section id="actions-card" class="card hidden">
+      <section id="actions-card" data-sources="gsc bing clarity" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong data-i18n="actionsTitle">Top 5 Priority Actions</strong>
@@ -284,14 +301,14 @@
         <div id="actions-list" class="actions-list"></div>
       </section>
 
-      <section id="cockpit-card" class="card hidden">
+      <section id="cockpit-card" data-sources="" class="card hidden">
         <div class="card-head"><strong id="cockpit-heading" data-i18n="cockpitTitle">Read-Only Business Cockpit (Optional Plugin)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cockpit-heading">
           <table id="cockpit"><thead><tr><th scope="col" data-i18n="thSite">Site</th><th scope="col" data-i18n="thType">Type</th><th scope="col" data-i18n="thRevenue">Today Revenue</th><th scope="col" data-i18n="thCost">Upstream Cost</th><th scope="col" data-i18n="thOrders">Orders/Leads</th><th scope="col" data-i18n="thFailed">Failed 24h</th><th scope="col" data-i18n="thAdmin">Admin</th></tr></thead><tbody></tbody></table>
         </div>
       </section>
 
-      <section id="overview-card" class="card">
+      <section id="overview-card" data-sources="gsc" class="card">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="overview-heading" data-i18n="overviewTitle">Sites Overview</strong>
@@ -323,10 +340,9 @@
             </tr></thead><tbody></tbody>
           </table>
         </div>
-        <div id="overview-unconfigured" class="card-foot hidden"></div>
       </section>
 
-      <section id="opportunities-card" class="card hidden">
+      <section id="opportunities-card" data-sources="gsc" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="opportunities-heading" data-i18n="opportunitiesTitle">Keyword Opportunities</strong>
@@ -362,7 +378,7 @@
         </div>
       </section>
 
-      <section id="ai-unified-card" class="card hidden">
+      <section id="ai-unified-card" data-sources="bots" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="ai-unified-heading" data-i18n="aiUnifiedTitle">Unified AI &amp; GEO Funnel</strong>
@@ -381,7 +397,7 @@
         </div>
       </section>
 
-      <section id="ga4-card" class="card hidden">
+      <section id="ga4-card" data-sources="ga4" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="ga4-heading" data-i18n="ga4Title">GA4 Channel Conversion (SEO vs AI vs Social vs Direct)</strong>
@@ -404,7 +420,7 @@
         </div>
       </section>
 
-      <section id="genai-card" class="card hidden">
+      <section id="genai-card" data-sources="gsc" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="genai-heading" data-i18n="genAiTitle">GSC Generative AI Performance (AI Overviews / AI Mode)</strong>
@@ -424,7 +440,26 @@
         </div>
       </section>
 
-      <section id="bingai-card" class="card hidden">
+      <section id="bing-card" data-sources="bing" class="card hidden">
+        <div class="card-head">
+          <div class="card-title-group">
+            <strong id="bing-heading" data-i18n="bingTitle">Bing Search Performance</strong>
+            <span class="card-note" data-i18n="bingNote">From Bing Webmaster Tools</span>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="bing-heading">
+          <table id="bing-sites" class="hide-domain-col"><thead><tr>
+            <th scope="col" data-i18n="thDomain">Domain</th>
+            <th scope="col" data-i18n="thBingIndexed">Indexed Pages (14d Δ)</th>
+            <th scope="col" data-i18n="thBing7d">7d (Clk / Imp)</th>
+            <th scope="col" data-i18n="thBing30d">30d (Clk / Imp)</th>
+            <th scope="col" data-i18n="thBingErrors">Crawl Errors (Latest Day)</th>
+            <th scope="col" data-i18n="thBingLinks">Inbound Links</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section id="bingai-card" data-sources="bing" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="bingai-heading" data-i18n="bingAiTitle">Bing AI Performance (Copilot / Bing AI Answers)</strong>
@@ -456,7 +491,7 @@
         </div>
       </section>
 
-      <section id="extra-types-card" class="card hidden">
+      <section id="extra-types-card" data-sources="gsc" class="card hidden">
         <div class="card-head"><strong id="extra-heading" data-i18n="extraTypesTitle">GSC Extra Search Types (webMultimodal / News / Discover)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="extra-heading">
           <table id="extra-types" class="hide-domain-col"><thead><tr>
@@ -470,7 +505,7 @@
         </div>
       </section>
 
-      <section id="clarity-card" class="card hidden">
+      <section id="clarity-card" data-sources="clarity" class="card hidden">
         <div class="card-head"><strong id="clarity-heading" data-i18n="clarityTitle">Microsoft Clarity Multi-Dim UX &amp; Channel Behavior (3d + Local History)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="clarity-heading">
           <table id="clarity-friction" class="hide-domain-col"><thead><tr>
@@ -498,7 +533,7 @@
         </div>
       </section>
 
-      <section id="cookieless-card" class="card hidden">
+      <section id="cookieless-card" data-sources="cookieless" class="card hidden">
         <div class="card-head"><strong id="cookieless-heading" data-i18n="cookielessTitle">Cookieless Analytics (7 days)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cookieless-heading">
           <table id="cookieless" class="hide-domain-col"><thead><tr>
@@ -526,7 +561,7 @@
         </div>
       </section>
 
-      <section id="hygiene-card" class="card hidden">
+      <section id="hygiene-card" data-sources="" class="card hidden">
         <div class="card-head"><strong id="hygiene-heading" data-i18n="hygieneTitle">GEO Infrastructure Hygiene &amp; Index Coverage</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="hygiene-heading">
           <table id="hygiene" class="hide-domain-col"><thead><tr>
@@ -540,7 +575,7 @@
         </div>
       </section>
 
-      <section id="history-card" class="card hidden">
+      <section id="history-card" data-sources="" class="card hidden">
         <div class="card-head"><strong id="history-heading" data-i18n="historyTitle">Historical Trends (Local JSONL Snapshots)</strong></div>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="history-heading">
           <table id="history" class="hide-domain-col"><thead><tr>
@@ -555,7 +590,7 @@
         </div>
       </section>
 
-      <section id="optimizations-card" class="card hidden">
+      <section id="optimizations-card" data-sources="gsc" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong id="optimizations-heading" data-i18n="optimizationsTitle">Optimization Reviews (Isolated 28d Before vs After)</strong>
@@ -713,13 +748,60 @@
         },
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
-        moreSourcesTitle: 'Want to see more data?',
-        moreBing: 'Bing index coverage, clicks and page-drop alerts',
-        moreBingPrompt: 'Help me connect Bing Webmaster to my SEO dashboard: show me where to get the API key and which file to put it in (I will paste the key myself), then refresh the data.',
-        moreBots: 'Which AI and search crawlers visit your pages (Cloudflare sites)',
-        moreBotsPrompt: 'Help me connect the Cloudflare AI crawler monitor to my SEO dashboard: show me how to create a read-only token and where to put it (I will paste it myself), add the zone IDs, then refresh the data.',
-        moreClarity: 'Rage clicks, dead clicks and script errors (Microsoft Clarity)',
-        moreClarityPrompt: 'Help me connect Microsoft Clarity to my SEO dashboard: show me where to get each project token and which file to put it in (I will paste it myself), then refresh the data.',
+        sourceLabel: 'Data:',
+        sourceAll: 'All',
+        sourceConnect: '+ Connect',
+        sourceOkSr: 'connected',
+        sourceErrSr: 'sites with errors: {n}',
+        sourceSetupTitle: 'Connect {name}',
+        sourceFailedTitle: '{name}: no data came back',
+        sourceMissing: '{name}: no data yet for {sites}',
+        sourceHowTo: 'How to connect',
+        sourceOpen: 'Open {name} ↗',
+        sourceKeySafe: 'Keys go only into the .env file on your computer. Do not paste them into a chat; this page cannot read them.',
+        sourcePromptSites: ' Only these sites: {sites}.',
+        errNoAccess: 'the connected Google account has no access to this site',
+        sources: {
+          gsc: {
+            name: 'Google Search', url: 'https://search.google.com/search-console', urlName: 'Search Console',
+            desc: 'Clicks, impressions, rankings and keyword opportunities from Google Search Console.',
+            steps: ['Check that your Google account can see the site in Search Console. If not, ask the owner to add you as a user.', 'Ask your AI to "connect Google" and choose that account.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me connect Google Search Console to my SEO dashboard: check that my Google account has access to the sites, then refresh the data.',
+          },
+          ga4: {
+            name: 'GA4', url: 'https://analytics.google.com/', urlName: 'Google Analytics',
+            desc: 'Sessions, key events and conversion rate by channel from Google Analytics.',
+            steps: ['Install the GA4 tag on the site, and check that your connected Google account can see the property.', 'Copy the numeric property ID from Admin → Property settings into ga4PropertyId for that site in sites.json.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me connect GA4 to my SEO dashboard: find the property ID for each site, add it to sites.json as ga4PropertyId, then refresh the data.',
+          },
+          cookieless: {
+            name: 'Cookieless', url: 'https://github.com/lindaro169/multi-site-seo-dashboard/tree/main/collector', urlName: 'the collector guide',
+            desc: 'Visits, sources and AI referrals without cookies. A site also shows up here when it had no visits in the last 7 days.',
+            steps: ['Deploy the collector once to your own Cloudflare account.', 'Put its address and stats token into .env as ANALYTICS_STATS_URL and ANALYTICS_STATS_TOKEN.', 'Add the tracking snippet to each website and publish it.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me set up cookieless analytics for my SEO dashboard: check whether the collector is deployed, tell me what to add to each website, and where to put the token (I will paste it myself), then refresh the data.',
+          },
+          bing: {
+            name: 'Bing', url: 'https://www.bing.com/webmasters', urlName: 'Bing Webmaster Tools',
+            desc: 'Pages indexed by Bing, clicks, impressions and alerts when pages drop out. One key covers every site in the same Bing account.',
+            steps: ['Sign in to Bing Webmaster Tools and add your sites (you can import them from Google Search Console).', 'Create an API key in Settings → API access.', 'Put it into .env as BING_WEBMASTER_API_KEY=your key.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me connect Bing Webmaster to my SEO dashboard: check that my sites are added there, show me where to get the API key and which file to put it in (I will paste the key myself), then refresh the data.',
+          },
+          clarity: {
+            name: 'Clarity', url: 'https://clarity.microsoft.com/projects', urlName: 'Clarity',
+            desc: 'Rage clicks, dead clicks, scroll depth and script errors from Microsoft Clarity. Each site needs its own token.',
+            steps: ['Create a Clarity project for the site and install its tag (skip this if you already have one).', 'In that project, open Settings → Data Export and generate an API token.', 'Put each token on its own line in .env, for example CLARITY_TOKEN_SITE_1=your token, and set clarityTokenEnv to that name for the site in sites.json.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me connect Microsoft Clarity to my SEO dashboard: show me where to get each project token and which file to put it in (I will paste it myself), add clarityTokenEnv to sites.json, then refresh the data.',
+          },
+          bots: {
+            name: 'AI crawlers', url: 'https://dash.cloudflare.com/profile/api-tokens', urlName: 'Cloudflare API tokens',
+            desc: 'Which AI and search crawlers visit your pages. Only for sites on Cloudflare.',
+            steps: ['Create a Cloudflare API token with the read-only permission Zone → Analytics → Read.', 'Put it into .env as CLOUDFLARE_API_TOKEN=your token.', 'Copy each site\'s Zone ID from its Cloudflare overview page into cfZoneId in sites.json.', 'Ask your AI to "refresh my SEO data", then reload this page.'],
+            prompt: 'Help me connect the Cloudflare AI crawler monitor to my SEO dashboard: show me how to create a read-only token and where to put it (I will paste it myself), add the zone IDs, then refresh the data.',
+          },
+        },
+        bingTitle: 'Bing Search Performance',
+        bingNote: 'From Bing Webmaster Tools',
+        thBingIndexed: 'Indexed Pages (14d Δ)', thBing7d: '7d (Clk / Imp)', thBing30d: '30d (Clk / Imp)', thBingErrors: 'Crawl Errors (Latest Day)', thBingLinks: 'Inbound Links',
         edgeTitle: 'High-Impression Near-Zero-Click Opportunities (Rank 7–20)',
         edgeNote: 'Clicks ≤ 1 or CTR < 1% (GSC impressions, not total search volume) · Pages marked Core already bring steady clicks — edit carefully',
         ga4Title: 'GA4 Channel Conversion (SEO vs AI vs Social vs Direct)',
@@ -931,13 +1013,60 @@
         },
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
-        moreSourcesTitle: '想多看这些数据？',
-        moreBing: 'Bing 收录页数、点击和掉页告警',
-        moreBingPrompt: '帮我给 SEO 看板接入 Bing Webmaster：告诉我去哪里拿 API key、填到哪个文件（key 我自己填），然后刷新数据。',
-        moreBots: '哪些 AI 和搜索爬虫在抓你的页面（限 Cloudflare 站点）',
-        moreBotsPrompt: '帮我给 SEO 看板接入 Cloudflare AI 爬虫监控：告诉我怎么创建只读 token、填到哪里（token 我自己填），补上各站 Zone ID，然后刷新数据。',
-        moreClarity: '暴躁点击、无效点击和脚本错误（Microsoft Clarity）',
-        moreClarityPrompt: '帮我给 SEO 看板接入 Microsoft Clarity：告诉我去哪里拿各项目的 token、填到哪个文件（token 我自己填），然后刷新数据。',
+        sourceLabel: '数据：',
+        sourceAll: '全部',
+        sourceConnect: '＋接入',
+        sourceOkSr: '已接入',
+        sourceErrSr: '{n} 个站出错',
+        sourceSetupTitle: '接入 {name}',
+        sourceFailedTitle: '{name}：没有取到数据',
+        sourceMissing: '{name}：这些站还没有数据：{sites}',
+        sourceHowTo: '怎么接入',
+        sourceOpen: '打开 {name} ↗',
+        sourceKeySafe: '密钥只写进你电脑上的 .env 文件，不要发到聊天里。这个页面读不到密钥。',
+        sourcePromptSites: '只需要处理这些站：{sites}。',
+        errNoAccess: '当前连接的 Google 账号没有这个站的权限',
+        sources: {
+          gsc: {
+            name: 'Google 搜索', url: 'https://search.google.com/search-console', urlName: 'Search Console',
+            desc: '来自 Google Search Console 的点击、曝光、排名和关键词机会。',
+            steps: ['确认你的 Google 账号能在 Search Console 里看到这个站。看不到的话，请站点所有者把你加为用户。', '对 AI 说“连接 Google”，选这个账号登录。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入 Google Search Console：先确认我的 Google 账号有这些站的权限，然后刷新数据。',
+          },
+          ga4: {
+            name: 'GA4', url: 'https://analytics.google.com/', urlName: 'Google Analytics',
+            desc: '来自 Google Analytics 的各渠道会话、关键事件和转化率。',
+            steps: ['给网站装上 GA4 代码，并确认当前连接的 Google 账号能看到这个媒体资源。', '在“管理 → 媒体资源设置”里复制数字 ID，填到 sites.json 里这个站的 ga4PropertyId。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入 GA4：找到各站的媒体资源 ID，填到 sites.json 的 ga4PropertyId，然后刷新数据。',
+          },
+          cookieless: {
+            name: '免 Cookie 统计', url: 'https://github.com/lindaro169/multi-site-seo-dashboard/tree/main/collector', urlName: '收集端说明',
+            desc: '不用 Cookie 统计访问量、来路和 AI 带来的访客。近 7 天没有访问的站也会显示为没有数据。',
+            steps: ['把收集端部署到你自己的 Cloudflare 账号，只需要做一次。', '把收集端地址和统计 token 填进 .env 的 ANALYTICS_STATS_URL 和 ANALYTICS_STATS_TOKEN。', '给每个网站加上统计代码并发布。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入免 Cookie 统计：检查收集端有没有部署，告诉我每个网站要加什么代码、token 填到哪里（token 我自己填），然后刷新数据。',
+          },
+          bing: {
+            name: 'Bing', url: 'https://www.bing.com/webmasters', urlName: 'Bing Webmaster',
+            desc: 'Bing 收录页数、点击、曝光，以及收录下跌提醒。同一个 Bing 账号下的站共用一个 key。',
+            steps: ['登录 Bing Webmaster，把网站加进去（可以从 Google Search Console 导入）。', '在“设置 → API 访问”里生成 API key。', '填进 .env：BING_WEBMASTER_API_KEY=你的 key。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入 Bing Webmaster：先确认我的站都加进去了，告诉我去哪里拿 API key、填到哪个文件（key 我自己填），然后刷新数据。',
+          },
+          clarity: {
+            name: 'Clarity', url: 'https://clarity.microsoft.com/projects', urlName: 'Clarity',
+            desc: '来自 Microsoft Clarity 的暴躁点击、无效点击、滚动深度和脚本错误。每个站各需要一个 token。',
+            steps: ['在 Clarity 里给网站建项目并装上代码，已经装过的跳过。', '进入这个项目的“设置 → 数据导出”，生成 API token。', '每个 token 在 .env 里写一行，例如 CLARITY_TOKEN_SITE_1=你的 token，再把这个名字填到 sites.json 里对应站的 clarityTokenEnv。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入 Microsoft Clarity：告诉我去哪里拿各项目的 token、填到哪个文件（token 我自己填），在 sites.json 里补上 clarityTokenEnv，然后刷新数据。',
+          },
+          bots: {
+            name: 'AI 爬虫', url: 'https://dash.cloudflare.com/profile/api-tokens', urlName: 'Cloudflare API 令牌',
+            desc: '哪些 AI 和搜索爬虫在抓你的页面。只支持接在 Cloudflare 上的站。',
+            steps: ['在 Cloudflare 创建只读 API token，权限选 Zone → Analytics → Read。', '填进 .env：CLOUDFLARE_API_TOKEN=你的 token。', '在 Cloudflare 各站的概览页复制 Zone ID，填到 sites.json 里对应站的 cfZoneId。', '对 AI 说“刷新我的 SEO 数据”，再刷新本页。'],
+            prompt: '帮我给 SEO 看板接入 Cloudflare AI 爬虫监控：告诉我怎么创建只读 token、填到哪里（token 我自己填），补上各站 Zone ID，然后刷新数据。',
+          },
+        },
+        bingTitle: 'Bing 搜索表现',
+        bingNote: '数据来自 Bing Webmaster',
+        thBingIndexed: '收录页数（14 天变化）', thBing7d: '近 7 天（点击 / 曝光）', thBing30d: '近 30 天（点击 / 曝光）', thBingErrors: '抓取错误（最近一天）', thBingLinks: '外链数',
         edgeTitle: '高曝光极低点击机会页（排名 7–20）',
         edgeNote: '口径：点击 ≤ 1 或 CTR < 1%（展示量为本站 GSC 曝光，非全网搜索量）· 标注核心页的页面已有稳定点击，修改时请谨慎',
         ga4Title: 'GA4 渠道转化对比（SEO vs AI vs 社媒 vs 直接）',
@@ -1030,6 +1159,16 @@
     const normalizeSiteReq = (raw) => String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     const initialSiteParam = normalizeSiteReq(initialSiteRaw) || 'all';
     let selectedDomain = initialSiteParam;
+    const SOURCE_KEYS = ['gsc', 'ga4', 'cookieless', 'bing', 'clarity', 'bots'];
+    let sourceFilter = (() => {
+      try {
+        const raw = new URLSearchParams(location.search).get('source');
+        return SOURCE_KEYS.includes(raw) ? raw : 'all';
+      } catch {
+        return 'all';
+      }
+    })();
+    let setupSource = null;
     let invalidSiteParam = null;
     let siteSearchQuery = '';
     let activeOppTab = 'decay';
@@ -1209,11 +1348,11 @@
       });
     }
 
-    function syncSiteQueryParam(siteVal) {
+    function syncQueryParam(name, val) {
       try {
         const u = new URL(location.href);
-        if (!siteVal || siteVal === 'all') u.searchParams.delete('site');
-        else u.searchParams.set('site', siteVal);
+        if (!val || val === 'all') u.searchParams.delete(name);
+        else u.searchParams.set(name, val);
         history.replaceState(null, '', u.pathname + u.search + u.hash);
       } catch { /* ignore */ }
     }
@@ -1223,7 +1362,8 @@
       selectedDomain = siteVal || 'all';
       oppTabUserChosen = false;
       oppShowAll = false;
-      syncSiteQueryParam(selectedDomain);
+      setupSource = null;
+      syncQueryParam('site', selectedDomain);
       render();
     }
 
@@ -1326,6 +1466,118 @@
       });
     }
 
+    /** 单个站在某个数据源上的状态：ok 有数据，err 接入了但出错，off 未接入 */
+    function siteSourceState(source, s, cl) {
+      if (source === 'cookieless') {
+        if (cl?.error) return 'err';
+        return (cl?.sites || []).some((x) => x.site_id === s.siteId) ? 'ok' : 'off';
+      }
+      if (source === 'gsc') {
+        if (s.gscDataSource === 'not_configured') return 'off';
+        const failed = [s.gscDataSource, s.gscDailyDataSource].some((x) => x === 'error' || x === 'stale_cache');
+        return failed || isErrStr(s.gscStatus) || isErrStr(s.gscDailyStatus) ? 'err' : 'ok';
+      }
+      if (source === 'clarity') {
+        if (!s.clarityStatus || s.clarityStatus === 'not_configured') return 'off';
+        // 额度用完时仍可能带着缓存数据，有数据就算正常
+        const hasData = s.clarityFrictionPagesCount !== null && s.clarityFrictionPagesCount !== undefined;
+        return hasData || ['ok', 'cached'].includes(s.clarityStatus) ? 'ok' : 'err';
+      }
+      const status = { ga4: s.ga4Status, bing: s.bingStatus, bots: s.cfBotsStatus }[source];
+      // Bing AI 引用来自手动 CSV，没有 API key 也算有 Bing 数据
+      if (source === 'bing' && status !== 'ok' && !isErrStr(status) && s.bingAiCitations != null) return 'ok';
+      if (!status || status === 'not_configured') return 'off';
+      return isErrStr(status) ? 'err' : 'ok';
+    }
+
+    function summarizeSources(ovFiltered, cl) {
+      return Object.fromEntries(SOURCE_KEYS.map((source) => {
+        const by = { ok: [], err: [], off: [] };
+        for (const s of ovFiltered) by[siteSourceState(source, s, cl)].push(s.domain);
+        return [source, { ...by, state: by.err.length ? 'err' : (by.ok.length ? 'ok' : 'off') }];
+      }));
+    }
+
+    /** 算出实际筛选的来源和要展开的说明。选中的来源在当前站未接入时，照常显示全部卡片，只展开接入步骤 */
+    function resolveSourceView(states, filter, setup) {
+      if (filter === 'all') return { active: 'all', panel: setup };
+      const st = states[filter];
+      if (st.state === 'off') return { active: 'all', panel: setup || filter };
+      return { active: filter, panel: setup || (st.off.length || !st.ok.length ? filter : null) };
+    }
+
+    function issueSource(issueType) {
+      const type = String(issueType || '');
+      if (type.startsWith('bing_')) return 'bing';
+      return type.startsWith('clarity_') ? 'clarity' : 'gsc';
+    }
+
+    function selectSource(source, states, view) {
+      if (source === 'all') {
+        sourceFilter = 'all';
+        setupSource = null;
+      } else if (states[source].state === 'off') {
+        const wasOpen = view.panel === source;
+        setupSource = wasOpen ? null : source;
+        if (wasOpen && sourceFilter === source) sourceFilter = 'all';
+      } else {
+        sourceFilter = sourceFilter === source ? 'all' : source;
+        setupSource = null;
+      }
+      syncQueryParam('source', sourceFilter);
+      render();
+    }
+
+    function renderSourceBar(states, view) {
+      const t = I18N[lang];
+      const bar = document.getElementById('source-bar');
+      const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.source : null;
+      const pills = SOURCE_KEYS.map((key) => {
+        const st = states[key];
+        const name = esc(t.sources[key].name);
+        if (st.state === 'off') {
+          return `<button type="button" class="filter-pill src-off-pill" data-source="${key}" aria-expanded="${view.panel === key}" aria-controls="source-panel">${name}<span class="src-mark">${esc(t.sourceConnect)}</span></button>`;
+        }
+        const mark = st.state === 'err'
+          ? `<span class="src-mark is-err" aria-hidden="true">⚠ ${st.err.length}</span><span class="sr-only">, ${esc(fillTpl(t.sourceErrSr, { n: st.err.length }))}</span>`
+          : `<span class="src-mark is-ok" aria-hidden="true">✓</span><span class="sr-only">, ${esc(t.sourceOkSr)}</span>`;
+        return `<button type="button" class="filter-pill" data-source="${key}" aria-pressed="${view.active === key}">${name}${mark}</button>`;
+      }).join('');
+      bar.innerHTML = `<span class="site-bar-label">${esc(t.sourceLabel)}</span><button type="button" class="filter-pill" data-source="all" aria-pressed="${view.active === 'all'}">${esc(t.sourceAll)}</button>${pills}`;
+      bar.classList.remove('hidden');
+      bar.querySelectorAll('[data-source]').forEach((btn) => {
+        btn.addEventListener('click', () => selectSource(btn.dataset.source, states, view));
+      });
+      if (focused) bar.querySelector(`[data-source="${focused}"]`)?.focus();
+    }
+
+    function renderSourcePanel(states, view) {
+      const panel = document.getElementById('source-panel');
+      panel.classList.toggle('hidden', !view.panel);
+      if (!view.panel) {
+        panel.innerHTML = '';
+        return;
+      }
+      const t = I18N[lang];
+      const src = t.sources[view.panel];
+      const st = states[view.panel];
+      const partial = st.ok.length > 0;
+      const setup = `<ol>${src.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+        <p class="muted">${esc(t.sourceKeySafe)}</p>`;
+      const title = partial
+        ? fillTpl(t.sourceMissing, { name: src.name, sites: st.off.join(lang === 'zh' ? '、' : ', ') })
+        : fillTpl(st.state === 'err' ? t.sourceFailedTitle : t.sourceSetupTitle, { name: src.name });
+      panel.innerHTML = `<h2 id="source-panel-title">${esc(title)}</h2>
+        <p class="muted">${esc(src.desc)}</p>
+        ${partial ? `<details><summary>${esc(t.sourceHowTo)}</summary>${setup}</details>` : setup}
+        <div class="source-panel-actions">
+          <button type="button" class="copy-btn">${esc(t.copyCmd)}</button>
+          <a href="${safeUrl(src.url)}" target="_blank" rel="noopener">${esc(fillTpl(t.sourceOpen, { name: src.urlName }))}</a>
+        </div>`;
+      const sites = st.off.length ? st.off : st.err;
+      bindCopyButton(panel.querySelector('.copy-btn'), src.prompt + fillTpl(t.sourcePromptSites, { sites: sites.join(', ') }));
+    }
+
     function bindCopyButton(btn, promptText) {
       const t = I18N[lang];
       const origText = btn.textContent;
@@ -1415,7 +1667,7 @@
       return true;
     }
 
-    function renderFreshnessAndStatus(ovFiltered, ga4Filtered, gscDaily, cl) {
+    function renderFreshnessAndStatus(ovFiltered, ga4Filtered, gscDaily, cl, activeSource) {
       const t = I18N[lang];
       const metaEl = document.getElementById('snapshot-meta');
       const timestamps = [
@@ -1476,58 +1728,36 @@
       }
 
       const problems = [];
-      let hasHardError = false;
+      const addProblem = (source, text, hard = true) => {
+        if (activeSource === 'all' || activeSource === source) problems.push({ text, hard });
+      };
+      const reasonOf = (raw) => {
+        const msg = String(raw || '').replace(/^error:\s*/i, '');
+        return /sufficient permission/i.test(msg) ? t.errNoAccess : msg;
+      };
       for (const s of (ovFiltered || [])) {
         if (s.gscDataSource === 'error' || isErrStr(s.gscStatus)) {
-          const msg = s.gscError || String(s.gscStatus || '').replace(/^error:\s*/i, '');
-          if (s.gscDataSource === 'stale_cache') {
-            problems.push(`${s.domain} GSC (${t.staleCacheTag}: ${msg})`);
-          } else {
-            hasHardError = true;
-            problems.push(`${s.domain} GSC (${msg})`);
-          }
+          const msg = reasonOf(s.gscError || s.gscStatus);
+          const stale = s.gscDataSource === 'stale_cache';
+          addProblem('gsc', `${s.domain} GSC (${stale ? `${t.staleCacheTag}: ` : ''}${msg})`, !stale);
         } else if (s.gscDailyDataSource === 'stale_cache' || s.gscDailyDataSource === 'error' || isErrStr(s.gscDailyStatus)) {
-          const msg = s.gscDailyError || String(s.gscDailyStatus || '').replace(/^error:\s*/i, '');
-          if (s.gscDailyDataSource === 'stale_cache') {
-            problems.push(`${s.domain} GSC Daily (${t.staleCacheTag}: ${msg})`);
-          } else {
-            hasHardError = true;
-            problems.push(`${s.domain} GSC Daily (${msg})`);
-          }
+          const msg = reasonOf(s.gscDailyError || s.gscDailyStatus);
+          const stale = s.gscDailyDataSource === 'stale_cache';
+          addProblem('gsc', `${s.domain} GSC Daily (${stale ? `${t.staleCacheTag}: ` : ''}${msg})`, !stale);
         }
-        if (isErrStr(s.ga4Status)) {
-          hasHardError = true;
-          problems.push(`${s.domain} GA4 (${String(s.ga4Status).replace(/^error:\s*/i, '')})`);
-        }
-        if (isErrStr(s.cfBotsStatus)) {
-          hasHardError = true;
-          problems.push(`${s.domain} Cloudflare (${String(s.cfBotsStatus).replace(/^error:\s*/i, '')})`);
-        }
-        if (isErrStr(s.bingStatus)) {
-          hasHardError = true;
-          problems.push(`${s.domain} Bing (${String(s.bingStatus).replace(/^error:\s*/i, '')})`);
-        }
-        if (isErrStr(s.clarityStatus)) {
-          hasHardError = true;
-          problems.push(`${s.domain} Clarity (${String(s.clarityStatus).replace(/^error:\s*/i, '')})`);
-        }
+        const ga4Error = isErrStr(s.ga4Status) ? s.ga4Status : (ga4Filtered || []).find((g) => g?.error && g.domain === s.domain)?.error;
+        if (ga4Error) addProblem('ga4', `${s.domain} GA4 (${reasonOf(ga4Error)})`);
+        if (isErrStr(s.cfBotsStatus)) addProblem('bots', `${s.domain} Cloudflare (${reasonOf(s.cfBotsStatus)})`);
+        if (isErrStr(s.bingStatus)) addProblem('bing', `${s.domain} Bing (${reasonOf(s.bingStatus)})`);
+        if (siteSourceState('clarity', s) === 'err') addProblem('clarity', `${s.domain} Clarity (${reasonOf(s.clarityStatus)})`);
       }
-      for (const g of (ga4Filtered || [])) {
-        if (g?.error && !problems.some((p) => p.includes(`${g.domain} GA4`))) {
-          hasHardError = true;
-          problems.push(`${g.domain} GA4 (${g.error})`);
-        }
-      }
-      if (cl?.error) {
-        hasHardError = true;
-        problems.push(`Cookieless (${cl.error})`);
-      }
+      if (cl?.error) addProblem('cookieless', `Cookieless (${cl.error})`);
 
       const banner = document.getElementById('status-banner');
       if (problems.length > 0) {
         banner.classList.remove('hidden');
-        banner.classList.toggle('warn', !hasHardError);
-        banner.innerHTML = `<strong>${esc(t.sourceErrorsTitle)}</strong>${problems.map((p) => `<code>${esc(p)}</code>`).join(' · ')}`;
+        banner.classList.toggle('warn', !problems.some((p) => p.hard));
+        banner.innerHTML = `<strong>${esc(t.sourceErrorsTitle)}</strong>${problems.map((p) => `<code>${esc(p.text)}</code>`).join(' · ')}`;
       } else {
         banner.classList.add('hidden');
         banner.innerHTML = '';
@@ -2403,7 +2633,7 @@
         return;
       }
       const t = I18N[lang];
-      const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations } = cachedData;
+      const { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations } = cachedData;
 
       renderSiteFilter(ov || []);
       applyStaticI18n();
@@ -2411,12 +2641,16 @@
         document.getElementById('onboarding-empty').classList.add('hidden');
         document.getElementById('snapshot-meta').classList.add('hidden');
         document.getElementById('status-banner').classList.add('hidden');
+        document.getElementById('source-bar').classList.add('hidden');
+        document.getElementById('source-panel').classList.add('hidden');
         return;
       }
       if (renderOnboardingEmpty(ov || [])) {
         document.getElementById('site-bar').classList.add('hidden');
         document.getElementById('snapshot-meta').classList.add('hidden');
         document.getElementById('status-banner').classList.add('hidden');
+        document.getElementById('source-bar').classList.add('hidden');
+        document.getElementById('source-panel').classList.add('hidden');
         return;
       }
 
@@ -2433,10 +2667,20 @@
       const historyF = bySite(history);
       const bingAiF = bySite(bingAi);
 
-      renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl);
+      const sourceStates = summarizeSources(ovF, cl);
+      const sourceView = resolveSourceView(sourceStates, sourceFilter, setupSource);
+      const showSource = (key) => sourceView.active === 'all' || sourceView.active === key;
+      renderSourceBar(sourceStates, sourceView);
+      renderSourcePanel(sourceStates, sourceView);
+      // 先定卡片显隐再画图：图表按容器实际宽度绘制
+      document.querySelectorAll('[data-sources]').forEach((el) => {
+        el.classList.toggle('src-hidden', sourceView.active !== 'all' && !el.dataset.sources.split(' ').includes(sourceView.active));
+      });
+
+      renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl, sourceView.active);
       renderKpis(ovF, ga4F, gscDaily, cl);
       renderGscChart(gscDaily);
-      renderPriorityActions(issuesF);
+      renderPriorityActions(issuesF.filter((i) => showSource(issueSource(i.issueType))));
 
       const selectedSiteIds = new Set(ovF.map((s) => s.siteId));
 
@@ -2461,12 +2705,12 @@
       // Sites Overview：自动隐藏全员未配置的可选数据源列（但保留同索引 hidden 单元格以保证表头排序 cellIndex 对齐）
       const hasDelta7Col = ovF.some((s) => s.gscClicksDeltaPct7d !== null && s.gscClicksDeltaPct7d !== undefined);
       const hasDelta28Col = ovF.some((s) => s.gscClicksDeltaPct28d !== null && s.gscClicksDeltaPct28d !== undefined);
-      const hasGa4Col = ovF.some((s) => (s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined) || isErrStr(s.ga4Status));
-      const hasBingCol = ovF.some((s) => (s.bingInIndex !== null && s.bingInIndex !== undefined) || isErrStr(s.bingStatus));
-      const hasBingAiCol = ovF.some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
-      const hasHygieneCol = ovF.some((s) => s.geoHygieneScore !== null && s.geoHygieneScore !== undefined);
-      const hasBotsCol = ovF.some((s) => (s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined) || isErrStr(s.cfBotsStatus));
-      const hasClarityCol = ovF.some((s) => s.clarityStatus && s.clarityStatus !== 'not_configured');
+      const hasGa4Col = showSource('ga4') && ovF.some((s) => (s.ga4Sessions7d !== null && s.ga4Sessions7d !== undefined) || isErrStr(s.ga4Status));
+      const hasBingCol = showSource('bing') && ovF.some((s) => (s.bingInIndex !== null && s.bingInIndex !== undefined) || isErrStr(s.bingStatus));
+      const hasBingAiCol = showSource('bing') && ovF.some((s) => s.bingAiStatus && s.bingAiStatus !== 'no_export');
+      const hasHygieneCol = showSource('hygiene') && ovF.some((s) => s.geoHygieneScore !== null && s.geoHygieneScore !== undefined);
+      const hasBotsCol = showSource('bots') && ovF.some((s) => (s.aiSearchBotHits7d !== null && s.aiSearchBotHits7d !== undefined) || isErrStr(s.cfBotsStatus));
+      const hasClarityCol = showSource('clarity') && ovF.some((s) => s.clarityStatus && s.clarityStatus !== 'not_configured');
 
       document.getElementById('th-delta7').classList.toggle('hidden', !hasDelta7Col);
       document.getElementById('th-delta28').classList.toggle('hidden', !hasDelta28Col);
@@ -2537,17 +2781,6 @@
 
       renderOpportunitiesCard(issuesF, qsF);
       renderAiUnifiedCard({ ovF, ga4F, genAiF, bingAiF, cl, hygieneF });
-
-      const moreSources = [
-        !hasBingCol && { name: t.thBing, desc: t.moreBing, prompt: t.moreBingPrompt },
-        !hasBotsCol && { name: t.thBots, desc: t.moreBots, prompt: t.moreBotsPrompt },
-        !hasClarityCol && { name: t.thClarity, desc: t.moreClarity, prompt: t.moreClarityPrompt },
-      ].filter(Boolean);
-      const footEl = document.getElementById('overview-unconfigured');
-      footEl.classList.toggle('hidden', ovF.length === 0 || moreSources.length === 0);
-      footEl.innerHTML = `<strong>${esc(t.moreSourcesTitle)}</strong>` + moreSources.map((m) =>
-        `<div class="more-source"><span>${esc(m.name)}: ${esc(m.desc)}</span><button type="button" class="copy-btn row-copy-btn" aria-label="${esc(`${t.copyCmd}: ${m.name}`)}">${esc(t.copyCmd)}</button></div>`).join('');
-      footEl.querySelectorAll('.copy-btn').forEach((btn, i) => bindCopyButton(btn, moreSources[i].prompt));
 
       // GA4 grouped by site, sorted by sessions desc
       document.querySelectorAll('.seg-btn[data-ga4-range]').forEach((btn) => {
@@ -2624,6 +2857,22 @@
           </tr>`;
         }).join('');
       }
+
+      // Bing Webmaster
+      const bingSites = bySite(bing).filter((b) => b && !b.error);
+      document.getElementById('bing-card').classList.toggle('hidden', bingSites.length === 0);
+      document.querySelector('#bing-sites tbody').innerHTML = bingSites.map((b) => {
+        const traffic = (clicks, imp) => (clicks === null || clicks === undefined ? na(null) : `${esc(fmtNum(clicks))} / <span class="muted">${esc(fmtNum(imp))}</span>`);
+        const errors = Number(b.crawlErrorsLatest) > 0 ? `<span class="alert">${esc(fmtNum(b.crawlErrorsLatest))}</span>` : na(b.crawlErrorsLatest);
+        return `<tr>
+          <td><code>${esc(b.domain)}</code>${b.latestDate ? `<div class="site-meta">${esc(b.latestDate)}</div>` : ''}</td>
+          <td>${b.inIndex === null || b.inIndex === undefined ? na(null) : esc(fmtNum(b.inIndex))}${b.indexDropAlert ? ' <span class="pill pill-warn">DROP</span>' : ''}${fmtDelta(b.inIndexDelta14d)}</td>
+          <td>${traffic(b.clicks7d, b.impressions7d)}</td>
+          <td>${traffic(b.clicks30d, b.impressions30d)}</td>
+          <td>${errors}</td>
+          <td>${b.inLinks === null || b.inLinks === undefined ? na(null) : esc(fmtNum(b.inLinks))}</td>
+        </tr>`;
+      }).join('');
 
       // Bing AI
       const bingAiSites = bingAiF.filter((b) => b.available);
@@ -2983,12 +3232,12 @@
 
     async function load() {
       applyStaticI18n();
-      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations] = await Promise.all([
+      const [ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations] = await Promise.all([
         'overview.json', 'priority-issues.json', 'question-gaps.json', 'business-cockpit.json',
         'cookieless-stats.json', 'ga4.json', 'gsc-genai.json', 'gsc-daily.json', 'gsc-extra-types.json',
-        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing-ai.json', 'optimizations.json',
+        'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing.json', 'bing-ai.json', 'optimizations.json',
       ].map(getJson));
-      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bingAi, optimizations };
+      cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations };
       render();
     }
     load();
