@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildSiteBrief, toPagePath } from '../src/lib/site-brief.mjs';
+import { buildSiteBrief, describeFakeTraffic, toPagePath } from '../src/lib/site-brief.mjs';
 import { summarizeKeywordTrends } from '../src/lib/gsc-rules.mjs';
 
 const kw = (page, query, issueType, extra = {}) => ({
@@ -121,4 +121,18 @@ test('关键词升降：跨页面合并，排除品牌词；没有上一周期�
   assert.deepEqual(r.falling.map((x) => [x.query, x.vanished]), [['gone', true]]);
   assert.equal(r.pageQueries['/p'][0].query, 'acme');
   assert.deepEqual(summarizeKeywordTrends(cur, []).rising, []);
+});
+
+test('免 Cookie：跨几小时的触发时间按小时写；可疑流量写成中文说明', () => {
+  const data = base();
+  data.cookieless = { days: 7, sites: [{
+    site_id: 'a', pv: 50, uv: 20, ai_visitors: 0, sources: [{ source: 'search', visitors: 4 }], events: [{ name: 'rfq_submit', count: 1, visitors: 1 }],
+    conversion_paths: [{ event: 'rfq_submit', landing_source: 'search', pages: ['/p', '/contact'], seconds_to_event: 32184 }],
+  }] };
+  const alert = { type: 'datacenter_traffic', share: 0.288, message: '29% of views come from cloud' };
+  data.issues = [{ domain: 'a.com', issueType: 'fake_traffic:datacenter_traffic', ...alert }];
+  const b = buildSiteBrief(data, 'a.com', 'zh');
+  assert.match(b.situation, /rfq_submit：来自 自然搜索，路径 \/p → \/contact，当天首次进站后 8 小时 56 分触发/);
+  assert.match(b.plan, /29% 的浏览来自云服务器机房/);
+  assert.equal(describeFakeTraffic({ type: 'new_type', message: 'raw' }, 'zh'), 'raw');
 });

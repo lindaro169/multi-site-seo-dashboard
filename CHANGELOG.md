@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Bing Search Performance card: indexed pages, clicks, impressions, crawl errors and inbound links per site.
 
 ### Changed
+- Suspicious traffic alerts are explained in plain English or Chinese instead of raw network names.
 - `get_site_report` returns a finished report with a prioritized task list instead of raw rows. Pass `include_raw: true` for the raw rows and `lang: "zh"` for Chinese.
 - Keyword Opportunities now groups queries by page: one row and one "Ask AI" button per page, expandable to its queries, plus a button that hands the top 5 pages to AI in one prompt.
 - GA4 channel comparison can switch between 7 and 28 days (default 28).

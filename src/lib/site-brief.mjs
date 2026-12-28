@@ -40,7 +40,7 @@ const TEXT = {
     noQueries: '这个页面没有可用的搜索词数据',
     clTotal: (pv, uv, ai) => `浏览 ${pv}，访客 ${uv}，AI 带来的访客 ${ai}`,
     clSources: '来源', clEvents: '事件（次数 / 人数）',
-    clPath: (e, s, p, t) => `${e}：来自 ${s}，路径 ${p}${t ? `，从进站到触发用了 ${t}` : ''}`,
+    clPath: (e, s, p, t) => `${e}：来自 ${s}，路径 ${p}${t ? `，当天首次进站后 ${t}触发` : ''}`,
     rising: '上升', falling: '下降', none: '没有明显变化',
     noPrevious: '没有上一周期的数据，暂时比不出升降',
     needRefresh: '还没有升降数据，刷新数据后再看',
@@ -96,7 +96,13 @@ const TEXT = {
       '不要编造参数、认证、客户、价格或案例。缺资料就列出来问我。',
       '改完并上线后，如果能调用 log_optimization，把每个页面改了什么记下来，方便 28 天后对比。',
     ],
-    dur: (s) => (s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`), unknown: '未知', sep: '；', comma: '、', colon: '：',
+    dur: (s) => (s >= 3600 ? `${Math.floor(s / 3600)} 小时 ${Math.floor((s % 3600) / 60)} 分` : (s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`)),
+    fake: {
+      datacenter_traffic: (a, p) => `${p} 的浏览来自云服务器机房，多半是爬虫、脚本或 VPN，不是真实访客`,
+      headless_fingerprint: (a, p) => `${p} 的浏览像是自动化浏览器`,
+      legal_page_spike: (a, p) => `${p} 的浏览集中在隐私政策和条款页，真实访客很少这样看`,
+      suspicious_referrer: (a) => `来自 ${a.host} 的浏览大多像自动化浏览器`,
+    }, unknown: '未知', sep: '；', comma: '、', colon: '：',
     headConv: (n, src) => `近 28 天 ${n} 次转化${src ? `，主要来自${src}` : ''}`,
     headClicks: (c, d) => `Google 近 28 天点击 ${c}${d ? `（${d}）` : ''}`,
     headKw: (u, d) => `关键词 ${u} 个上升，${d} 个下降`,
@@ -123,7 +129,7 @@ const TEXT = {
     noQueries: 'no query data for this page',
     clTotal: (pv, uv, ai) => `${pv} views, ${uv} visitors, ${ai} visitors from AI assistants`,
     clSources: 'Sources', clEvents: 'Events (count / visitors)',
-    clPath: (e, s, p, t) => `${e}: from ${s}, path ${p}${t ? `, ${t} from arrival to event` : ''}`,
+    clPath: (e, s, p, t) => `${e}: from ${s}, path ${p}${t ? `, ${t} after the first visit that day` : ''}`,
     rising: 'Rising', falling: 'Falling', none: 'no clear change',
     noPrevious: 'No data for the previous period, so changes cannot be compared yet',
     needRefresh: 'No keyword movement yet; refresh the data first',
@@ -179,7 +185,13 @@ const TEXT = {
       'Do not invent specs, certifications, customers, prices or case studies. List what is missing and ask me.',
       'After the changes are live, record them per page with log_optimization if you can call it, so we can compare after 28 days.',
     ],
-    dur: (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`), unknown: 'unknown', sep: '; ', comma: ', ', colon: ': ',
+    dur: (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`)),
+    fake: {
+      datacenter_traffic: (a, p) => `${p} of views come from cloud servers, most likely crawlers, scripts or VPNs rather than real visitors`,
+      headless_fingerprint: (a, p) => `${p} of views look like automated browsers`,
+      legal_page_spike: (a, p) => `${p} of views are on privacy and terms pages, which is unusual for real visitors`,
+      suspicious_referrer: (a) => `Most views from ${a.host} look like automated browsers`,
+    }, unknown: 'unknown', sep: '; ', comma: ', ', colon: ': ',
     headConv: (n, src) => `${n} conversions in 28 days${src ? `, mostly from ${src}` : ''}`,
     headClicks: (c, d) => `${c} Google clicks in 28 days${d ? ` (${d})` : ''}`,
     headKw: (u, d) => `${u} keywords up, ${d} down`,
@@ -191,6 +203,12 @@ const isErr = (s) => typeof s === 'string' && /^(error|HTTP \d)/i.test(s.trim())
 const has = (v) => v !== null && v !== undefined;
 const list = (v) => (Array.isArray(v) ? v : []);
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+/** 把可疑流量提醒写成看得懂的一句话；不认识的类型用原文 */
+export function describeFakeTraffic(alert, lang = 'en') {
+  const say = (TEXT[lang] || TEXT.en).fake[alert?.type];
+  return say ? say(alert, `${Math.round((alert.share || 0) * 100)}%`) : oneLine(alert?.message);
+}
 
 /**
  * @param data 各快照的内容：overview、issues、questions、ga4、genAi、trends、cookieless、bing、bingAi、clarity、hygiene、optimizations
@@ -320,6 +338,7 @@ export function buildSiteBrief(data, domain, lang = 'en') {
     if (type === 'traffic_drop_cliff') add(null, type, t.cliff(i), 0, s.gscClicksDeltaPct28d > 0 ? 62 : WEIGHT[type]);
     else if (type === 'genai_high_imp_low_ctr') add(i.page, type, t.aiPageStat(i), i.impressions || 0);
     else if (type === 'decay_90d') add(i.page, type, t.decayStat({ ...i, query: oneLine(i.query) }), i.prevImpressions || 0);
+    else if (type === 'fake_traffic') add(null, type, describeFakeTraffic(i, lang));
     else if (i.query && has(i.impressions)) add(i.page, type, queryStat(i), i.impressions || 0);
     else if (t.issues[type]) add(i.page, type, oneLine(i.message), i.sessions || 0);
   }

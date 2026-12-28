@@ -557,7 +557,7 @@
             <th scope="col" data-i18n="thDc">Datacenter</th>
             <th scope="col" data-i18n="thAiVisitors">AI Referral Visitors</th>
             <th scope="col" data-i18n="thAiLandings">AI Landing Pages</th>
-            <th scope="col" data-i18n="thFake">Fake Traffic</th>
+            <th scope="col" data-i18n="thFake">Suspicious Traffic</th>
             <th scope="col" data-i18n="thLanding">Top Landing Pages</th>
           </tr></thead><tbody></tbody></table>
         </div>
@@ -860,7 +860,7 @@
         thChannel: 'Channel', thSessions: 'Sessions', thEngage: 'Engagement', thEvents: 'Key Events', thCvr: 'CVR',
         thAiImp: 'AI Impressions', thAiClicks: 'AI Clicks', thAiCtr: 'AI CTR', thAiShare: 'AI Imp Share', thHighImpLowCtr: 'High-AI-Imp Low-CTR', thTopAiPages: 'Top AI-Cited Pages',
         thDevice: 'Device', thScroll: 'Scroll Depth', thFriction: 'Dead / Rage / Quickback / JS Err', thActiveTime: 'Active Time', thQuickback: 'Quickback', thDeadRage: 'Dead / Rage',
-        thPvUv: 'PV / UV', thDc: 'Datacenter', thAiVisitors: 'AI Referral Visitors', thAiLandings: 'AI Landing Pages', thFake: 'Fake Traffic', thLanding: 'Top Landing Pages',
+        thPvUv: 'PV / UV', thDc: 'Datacenter', thAiVisitors: 'AI Referral Visitors', thAiLandings: 'AI Landing Pages', thFake: 'Suspicious Traffic', thLanding: 'Top Landing Pages',
         thScore: 'Score', thRobots: 'robots.txt AI Bots', thLlms: '/llms.txt', thOrgSchema: 'Organization + sameAs', thCoverage: 'Sitemap / GSC Pages / Bing Index',
         thSnapshots: 'Snapshots', thGscPages: 'GSC Pages (Δ)',
         openAdmin: 'Open /admin',
@@ -1130,7 +1130,7 @@
         thChannel: '渠道', thSessions: '会话数', thEngage: '互动率', thEvents: '关键事件', thCvr: '转化率',
         thAiImp: 'AI 展示', thAiClicks: 'AI 点击', thAiCtr: 'AI CTR', thAiShare: 'AI 展示占比', thHighImpLowCtr: '高展低点页', thTopAiPages: '热门 AI 引用页',
         thDevice: '设备', thScroll: '滚动深度', thFriction: '死点 / 怒点 / 秒退 / JS报错', thActiveTime: '活跃时长', thQuickback: '秒退率', thDeadRage: '死点 / 怒点',
-        thPvUv: 'PV / UV', thDc: '机房占比', thAiVisitors: 'AI 引荐访客', thAiLandings: 'AI 落地页', thFake: '假流量告警', thLanding: '热门着陆页',
+        thPvUv: 'PV / UV', thDc: '机房占比', thAiVisitors: 'AI 引荐访客', thAiLandings: 'AI 落地页', thFake: '可疑流量', thLanding: '热门着陆页',
         thScore: '得分', thRobots: 'robots.txt AI 爬虫', thLlms: '/llms.txt', thOrgSchema: 'Organization + sameAs', thCoverage: 'Sitemap / GSC 页 / Bing 收录',
         thSnapshots: '快照数', thGscPages: 'GSC 曝光页 (Δ)',
         openAdmin: '打开 /admin',
@@ -1204,6 +1204,7 @@
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
     let buildSiteBrief = null;
+    let describeFakeTraffic = null;
     let briefPreviewOpen = false;
     let overviewSortState = { colIndex: null, direction: null };
     const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -2261,13 +2262,14 @@
       listEl.innerHTML = ranked.map((grp, idx) => {
         const item = grp.primary;
         const badges = grp.issueTypes.slice(0, 3).map((tp) => {
-          const badgeLabel = t.issueLabels[tp] || tp;
+          const badgeLabel = t.issueLabels[tp] || (tp.startsWith('fake_traffic') ? t.thFake : tp);
           const badgeCls = tp === 'traffic_drop_cliff' || tp === 'decay_90d' || tp.includes('drop') || tp.startsWith('fake_traffic')
             ? 'pill-warn'
             : (tp === 'edge_7_20_zero_click' ? 'pill-info' : 'pill-core');
           return `<span class="pill ${badgeCls}">${esc(badgeLabel)}</span>`;
         }).join(' ');
-        const detailBase = item.message
+        const isFake = String(item.issueType || '').startsWith('fake_traffic');
+        const detailBase = isFake && describeFakeTraffic ? describeFakeTraffic(item, lang) : item.message
           || (item.vanished
             ? `"${item.query}" · ${fmtNum(item.prevClicks)} → 0 clk / ${fmtNum(item.prevImpressions)} → 0 imp${item.page ? ` → ${item.page}` : ''}`
             : (item.query
@@ -3026,7 +3028,7 @@
           const ai = (s.ai_sources || []).map((a) => `${esc(a.source)} ${esc(a.visitors)}`).join(', ');
           const aiPages = (s.ai_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           const alerts = (s.fake_traffic_alerts || []).length
-            ? s.fake_traffic_alerts.map((a) => `<div class="alert">⚠ ${esc(a.message)}</div>`).join('')
+            ? s.fake_traffic_alerts.map((a) => `<div class="alert">⚠ ${esc(describeFakeTraffic ? describeFakeTraffic(a, lang) : a.message)}</div>`).join('')
             : `<span class="ok">${t.clean}</span>`;
           const pages = (s.top_landing_pages || []).slice(0, 5).map((p) => `<div><code>${esc(p.path)}</code> ${esc(p.visitors)}</div>`).join('');
           return `<tr>
@@ -3286,7 +3288,7 @@
         'clarity.json', 'geo-hygiene.json', 'history-trends.json', 'bing.json', 'bing-ai.json', 'optimizations.json', 'keyword-trends.json',
       ].map(getJson));
       // 加载失败时只少一个“一键复制”，看板照常显示
-      buildSiteBrief = await import('../src/lib/site-brief.mjs').then((m) => m.buildSiteBrief).catch(() => null);
+      ({ buildSiteBrief = null, describeFakeTraffic = null } = await import('../src/lib/site-brief.mjs').catch(() => ({})));
       cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations, trends };
       render();
     }
