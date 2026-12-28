@@ -1,3 +1,5 @@
+import { toPagePath } from './site-brief.mjs';
+
 export const QUESTION_REGEX =
   /^(who|what|where|when|why|how|can|could|does|do|is|are|should|will|which|much|many)\b|\?$/i;
 
@@ -210,6 +212,76 @@ export function classifyOpportunities(currentRows, previousRows = [], brandTerms
     buckets,
     top20Seeds8to20: buckets.striking_distance_8_20.slice(0, 20),
     questionQueries: extractQuestionQueries(currentRows),
+  };
+}
+
+/**
+ * 按搜索词汇总两个周期，找出上升、下降的词；另给出指定页面（通常是有转化的落地页）的主要搜索词。
+ */
+export function summarizeKeywordTrends(currentRows, previousRows = [], brandTerms = [], { pages = [], limit = 20 } = {}) {
+  const byQuery = (rows) => {
+    const map = new Map();
+    for (const r of rows) {
+      const query = (r.query || '').trim();
+      if (!query || isBrandQuery(query, brandTerms)) continue;
+      const key = query.toLowerCase();
+      const acc = map.get(key) || { query, clicks: 0, impressions: 0, posSum: 0, page: '', pageImp: -1 };
+      const imp = r.impressions || 0;
+      acc.clicks += r.clicks || 0;
+      acc.impressions += imp;
+      acc.posSum += (r.position || 0) * imp;
+      if (imp > acc.pageImp) Object.assign(acc, { page: r.page || '', pageImp: imp });
+      map.set(key, acc);
+    }
+    return map;
+  };
+  const avgPos = (x) => (x && x.impressions > 0 ? Number((x.posSum / x.impressions).toFixed(1)) : null);
+  const cur = byQuery(currentRows);
+  const prev = byQuery(previousRows);
+  const rising = [];
+  const falling = [];
+  // 没有上一周期数据时无从比较，不能把所有词都算成新词
+  for (const key of previousRows.length ? new Set([...cur.keys(), ...prev.keys()]) : []) {
+    const c = cur.get(key);
+    const p = prev.get(key);
+    const item = {
+      query: (c || p).query,
+      page: (c || p).page,
+      clicks: c?.clicks || 0,
+      prevClicks: p?.clicks || 0,
+      impressions: c?.impressions || 0,
+      prevImpressions: p?.impressions || 0,
+      position: avgPos(c),
+      prevPosition: avgPos(p),
+    };
+    const clickDelta = item.clicks - item.prevClicks;
+    const impDelta = item.impressions - item.prevImpressions;
+    const posGain = c && p ? item.prevPosition - item.position : 0;
+    const isUp = clickDelta > 0 || (clickDelta === 0 && ((impDelta >= 20 && item.impressions >= item.prevImpressions * 1.3) || (posGain >= 2 && item.impressions >= 20)));
+    const isDown = clickDelta < 0 || (clickDelta === 0 && ((impDelta <= -20 && item.impressions <= item.prevImpressions * 0.7) || (posGain <= -2 && item.prevImpressions >= 20)));
+    if (isUp && !isDown) rising.push({ ...item, isNew: !p });
+    else if (isDown && !isUp) falling.push({ ...item, vanished: !c });
+  }
+  const gain = (x) => (x.clicks - x.prevClicks) * 1000 + (x.impressions - x.prevImpressions);
+  rising.sort((a, b) => gain(b) - gain(a));
+  falling.sort((a, b) => gain(a) - gain(b));
+
+  const pageQueries = {};
+  for (const path of new Set(pages.map(toPagePath))) {
+    const rows = currentRows
+      .filter((r) => r.query && toPagePath(r.page) === path)
+      .sort((a, b) => (b.clicks || 0) - (a.clicks || 0) || (b.impressions || 0) - (a.impressions || 0))
+      .slice(0, 5)
+      .map((r) => ({ query: r.query, clicks: r.clicks || 0, impressions: r.impressions || 0, position: Number((r.position || 0).toFixed(1)) }));
+    if (rows.length) pageQueries[path] = rows;
+  }
+  return {
+    hasPrevious: previousRows.length > 0,
+    risingCount: rising.length,
+    fallingCount: falling.length,
+    rising: rising.slice(0, limit),
+    falling: falling.slice(0, limit),
+    pageQueries,
   };
 }
 

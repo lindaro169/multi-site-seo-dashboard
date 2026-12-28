@@ -3,6 +3,7 @@ node_modules/
 .dev.vars
 sites.json
 data/
+context/optimizations.jsonl
 .wrangler/
 collector/.wrangler/
 *.local.json

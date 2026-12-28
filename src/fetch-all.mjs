@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType } from './lib/gsc-rules.mjs';
+import { analyzeGenerativeAi, classifyOpportunities, mergeSnowballKeywords, normalizeSiteType, summarizeKeywordTrends } from './lib/gsc-rules.mjs';
 import { fetchCloudflareBots } from './lib/cloudflare-bots.mjs';
 import { fetchGa4Summary, fetchGscDaily, fetchGscGenerativeAi, fetchGscRows, fetchJson, GSC_SEARCH_TYPES, gscWindows } from './lib/google.mjs';
 import { buildGscDailyReport, normalizeDailyRows, summarizeDailySeries, summarizePeriodComparison } from './lib/gsc-daily.mjs';
@@ -148,6 +148,7 @@ async function main() {
   const historyTrends = [];
   const gscExtraTypesReport = [];
   const gscDailySites = [];
+  const keywordTrends = [];
 
   // 登录过（npm run login）用登录；否则用服务账号；都没有就用手动导出的文件
   const googleToken = await resolveGoogleToken();
@@ -224,6 +225,13 @@ async function main() {
       ? await fetchGa4Summary({ token: googleToken, propertyId: site.ga4PropertyId }).catch((e) => ({ error: errMsg(e) }))
       : null;
     if (ga4) ga4Report.push({ siteId: site.id, domain: site.domain, ...ga4 });
+    keywordTrends.push({
+      siteId: site.id,
+      domain: site.domain,
+      ...summarizeKeywordTrends(gscCurrent, gscPrev, site.brandTerms || [], {
+        pages: (ga4?.conversions28d || []).filter((c) => c.channel === 'organic_search').map((c) => c.page),
+      }),
+    });
 
     const clarityToken = process.env[site.clarityTokenEnv || ''];
     const clarity = clarityToken
@@ -463,6 +471,7 @@ async function main() {
   writeJson(path.join(DATA_DIR, 'business-cockpit.json'), businessCockpit);
   writeJson(path.join(DATA_DIR, 'ga4.json'), ga4Report);
   writeJson(path.join(DATA_DIR, 'gsc-genai.json'), genAiReport);
+  writeJson(path.join(DATA_DIR, 'keyword-trends.json'), keywordTrends);
   writeJson(path.join(DATA_DIR, 'gsc-daily.json'), gscDailyReport);
   writeJson(path.join(DATA_DIR, 'clarity.json'), clarityReport);
   writeJson(path.join(DATA_DIR, 'bing.json'), bingReport);

@@ -65,7 +65,7 @@ args = ["/ABS/PATH/TO/multi-site-seo-dashboard/src/mcp-server.mjs"]
 
 | 你说 | 调用的 MCP 工具 |
 |---|---|
-| “给我看 `example.com` 的全部数据和优化机会。” | `get_site_report`（同时打开只看该站点的看板） |
+| “`example.com` 现在怎么样，要优化什么？” | `get_site_report`：搜索表现、流量和停留时长、询盘从哪来、关键词升降，再按优先级列出要优化的内容（同时打开该站点的看板） |
 | “刷新我的 SEO 数据。” | `refresh_snapshots` |
 | “上周流量为什么掉了？” | `run_drop_diagnosis` |
 | “审查一下 `https://example.com/pricing`。” | `get_page_audit_context` |

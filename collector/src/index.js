@@ -188,7 +188,7 @@ async function stats(request, env, url) {
   }
   const pageRows = picked.length
     ? await db.batch(picked.map((e) => db.prepare(
-      `SELECT path, source FROM page_events WHERE site_id = ?1 AND day = ?2 AND visitor_hash = ?3 ORDER BY id LIMIT ${PATH_PAGES_MAX}`,
+      `SELECT path, source, created_at FROM page_events WHERE site_id = ?1 AND day = ?2 AND visitor_hash = ?3 ORDER BY id LIMIT ${PATH_PAGES_MAX}`,
     ).bind(e.site_id, e.day, e.visitor_hash)))
     : [];
   const conversionPaths = picked.map((e, i) => {
@@ -199,6 +199,8 @@ async function stats(request, env, url) {
       at: new Date(e.created_at * 1000).toISOString(),
       country: e.country,
       landing_source: rows[0]?.source || '',
+      // 从当天第一次打开页面到触发事件的秒数
+      seconds_to_event: rows[0]?.created_at ? Math.max(0, e.created_at - rows[0].created_at) : null,
       pages: rows.map((r) => r.path).filter((path, k, arr) => k === 0 || path !== arr[k - 1]),
     };
   });

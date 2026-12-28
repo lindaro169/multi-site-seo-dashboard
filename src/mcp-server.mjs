@@ -9,6 +9,7 @@ import { recordOptimization, reviewOptimizations } from './lib/optimizations.mjs
 import { runDoctor } from './lib/doctor.mjs';
 import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
 import { startServer } from './serve.mjs';
+import { buildSiteBrief } from './lib/site-brief.mjs';
 
 const DEFAULT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
@@ -42,11 +43,13 @@ export const TOOLS = [
   },
   {
     name: 'get_site_report',
-    description: 'Primary one-shot tool when a user asks "show me the data for this site" or "how is my site doing". Returns ALL local metrics for a site (or all sites) in one call — GSC 90d/7d/28d & WoW/MoM deltas, rank 7-20 zero-click keywords, vanished & decaying keywords, low-CTR pages, question gaps, GA4 channels & sessionKeyEventRate CVR, cookieless full channels/referrers/countries, AI & GEO funnel, Clarity UX — AND automatically opens the visual dashboard pre-filtered to that site (`?site=<domain>`).',
+    description: 'Call this first whenever a user asks about one of their sites ("show me the data for this site", "how is my site doing", "where do my inquiries come from", "what should I optimize"). For one site it returns `report`, a finished Markdown report: Google Search totals and changes, traffic and time on site by channel, where conversions/inquiries came from (source, landing page, time on site, likely queries), rising and falling keywords, AI/Bing/Clarity data, missing data, and the full prioritized optimization list. Follow `howToAnswer` when replying. Without a domain it returns a short summary per site. Also opens the dashboard filtered to that site.',
     inputSchema: {
       type: 'object',
       properties: {
         domain: { type: 'string', description: 'Target site domain (e.g. example.com) or site_id. Omit for all sites.' },
+        lang: { type: 'string', enum: ['zh', 'en'], description: 'Report language: zh when the user writes Chinese, otherwise en (default).' },
+        include_raw: { type: 'boolean', description: 'Also return the raw snapshot rows (large). Default false; use only when the report lacks a detail you need.' },
         refresh: { type: 'boolean', description: 'When true, run refresh_snapshots first to pull fresh data before building the report. Default false.' },
         open_dashboard: { type: 'boolean', description: 'Start the local dashboard and return/open the pre-filtered URL. Default true.' },
         open_browser: { type: 'boolean', description: 'When open_dashboard is true, also launch the browser automatically. Default true.' },
@@ -434,8 +437,32 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         });
       }
 
+      const briefData = {
+        overview: allOverview,
+        issues: readJson('priority-issues.json', []),
+        questions: readJson('question-gaps.json', []),
+        ga4: readJson('ga4.json', []),
+        trends: readJson('keyword-trends.json', []),
+        cookieless: clStats,
+        bing: readJson('bing.json', []),
+        hygiene: readJson('geo-hygiene.json', []),
+        optimizations: readJson('optimizations.json', null),
+      };
+      const lang = args.lang === 'zh' ? 'zh' : 'en';
+      const briefs = matchedSites.map((s) => buildSiteBrief(briefData, s.domain, lang)).filter(Boolean);
+      const summary = matchedSites.length === 1
+        ? {
+          report: `${briefs[0].situation}\n\n${briefs[0].plan}`,
+          howToAnswer: 'Reply in the user\'s language. Give the whole picture before any advice: search performance, traffic and time on site, where conversions or inquiries came from (source, landing page, time on site, likely queries), and rising and falling keywords. Then list what to optimize in the given priority order, with a concrete change for each. Keep the numbers from the report, say plainly which data is missing, and never present inferred queries as confirmed conversions. Offer to start on the top tasks.',
+        }
+        : {
+          sites: briefs.map((b) => ({ domain: b.domain, headline: b.headline, taskCount: b.taskCount, topTasks: b.tasks.slice(0, 3) })),
+          howToAnswer: 'Reply in the user\'s language with a short comparison of the sites, then name the ones that need attention first. Call this tool again with a domain for the full report.',
+        };
+
       return {
         found: true,
+        ...summary,
         scope: matchedSites.length === 1 ? matchedSites[0].domain : `all (${matchedSites.length} sites)`,
         snapshotUpdatedAt: snapshotGeneratedAt,
         snapshotGeneratedAt,
@@ -443,32 +470,34 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         dataFreshness,
         stale: staleReasons.length > 0,
         dashboard,
-        overview: matchedSites,
-        opportunities: {
-          trafficCliffDrops: issues.filter((i) => i.issueType === 'traffic_drop_cliff'),
-          decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').slice(0, 50),
-          rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 50),
-          highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').slice(0, 50),
-          strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').slice(0, 50),
-          questionGaps,
-          totals: {
-            decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').length,
-            rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').length,
-            highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').length,
-            strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').length,
-            questionGaps: questionGapsAll.length,
+        ...(args.include_raw ? {
+          overview: matchedSites,
+          opportunities: {
+            trafficCliffDrops: issues.filter((i) => i.issueType === 'traffic_drop_cliff'),
+            decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').slice(0, 50),
+            rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').slice(0, 50),
+            highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').slice(0, 50),
+            strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').slice(0, 50),
+            questionGaps,
+            totals: {
+              decayAndVanished: issues.filter((i) => i.issueType === 'decay_90d').length,
+              rank7to20ZeroClick: issues.filter((i) => i.issueType === 'edge_7_20_zero_click').length,
+              highImpLowCtr: issues.filter((i) => i.issueType === 'high_imp_low_ctr').length,
+              strikingDistance: issues.filter((i) => i.issueType === 'striking_distance_8_20').length,
+              questionGaps: questionGapsAll.length,
+            },
           },
-        },
-        ga4,
-        cookieless,
-        aiAndGeo: {
-          gscGenAi: genAi,
-          bingAi,
-          bing,
-          clarity,
-          geoHygiene,
-        },
-        businessCockpit,
+          ga4,
+          cookieless,
+          aiAndGeo: {
+            gscGenAi: genAi,
+            bingAi,
+            bing,
+            clarity,
+            geoHygiene,
+          },
+          businessCockpit,
+        } : {}),
       };
     }
 

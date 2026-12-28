@@ -207,7 +207,7 @@ test('MCP get_site_report：一句话拿全 GSC/GA4/免Cookie/机会词，并自
     assert.equal(miss.availableSites.length, 2);
 
     // 3. 支持带 https://www. 前缀匹配单站，自动附带 ?site=alpha.example
-    const rep = await mcp.handleTool('get_site_report', { domain: 'https://www.alpha.example/pricing', open_browser: true });
+    const rep = await mcp.handleTool('get_site_report', { domain: 'https://www.alpha.example/pricing', open_browser: true, include_raw: true });
     assert.equal(rep.found, true);
     assert.equal(rep.scope, 'alpha.example');
     assert.equal(rep.stale, false);
@@ -222,6 +222,16 @@ test('MCP get_site_report：一句话拿全 GSC/GA4/免Cookie/机会词，并自
     assert.equal(rep.ga4[0].conversionRate7d, 0.12);
     assert.equal(rep.cookieless.length, 1);
     assert.equal(rep.cookieless[0].sources.length, 2);
+
+    // 4. 默认只给整理好的报告，不带原始数据；不指定站点时给各站摘要
+    const slim = await mcp.handleTool('get_site_report', { domain: 'alpha.example', lang: 'zh', open_dashboard: false });
+    assert.match(slim.report, /^# alpha\.example 整站数据与优化任务/);
+    assert.match(slim.report, /old query/);
+    assert.ok(slim.howToAnswer);
+    assert.equal(slim.opportunities, undefined);
+    const all = await mcp.handleTool('get_site_report', { open_dashboard: false });
+    assert.deepEqual(all.sites.map((x) => x.domain), ['alpha.example', 'beta.example']);
+    assert.equal(all.report, undefined);
   } finally {
     mcp.close();
     fs.rmSync(root, { recursive: true, force: true });

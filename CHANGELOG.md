@@ -11,9 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - Data source bar on the dashboard: filter cards by Google Search, GA4, cookieless, Bing, Clarity or AI crawlers. Sources that are not connected open setup steps with a copyable AI prompt (replaces the note under Sites Overview), and sources with errors show how many sites are affected. The choice is kept in `?source=`.
+- One-click site brief: pick a site on the dashboard and copy its full situation plus every optimization task, merged by page and sorted by priority, as one AI prompt. Pages changed recently (from `log_optimization`) are listed as "leave alone" instead of tasks.
+- GA4 snapshots now include average session duration and `conversions28d` (event, count, source, landing page, time on site). New `keyword-trends.json` holds rising and falling queries and the main queries of converting landing pages.
+- Cookieless conversion paths include `seconds_to_event`, the time from arrival to event (needs a collector redeploy).
 - Bing Search Performance card: indexed pages, clicks, impressions, crawl errors and inbound links per site.
 
 ### Changed
+- Suspicious traffic alerts are explained in plain English or Chinese instead of raw network names.
+- `get_site_report` returns a finished report with a prioritized task list instead of raw rows. Pass `include_raw: true` for the raw rows and `lang: "zh"` for Chinese.
 - Keyword Opportunities now groups queries by page: one row and one "Ask AI" button per page, expandable to its queries, plus a button that hands the top 5 pages to AI in one prompt.
 - GA4 channel comparison can switch between 7 and 28 days (default 28).
 - Without `sites.json`, `npm run fetch` and MCP `refresh_snapshots` now ask you to connect Google instead of producing an `example.com` snapshot.

@@ -262,6 +262,39 @@ const resolveCvr = (rateCell, sessions, keyEvents) => (
     : (sessions > 0 ? clampRate(keyEvents / sessions) : 0)
 );
 
+const seconds = (cell) => (hasVal(cell) ? Math.round(num(cell)) : null);
+
+const parseLandingRows = (report) => (report.rows || []).map((r) => {
+  const sessions = num(r.metricValues?.[0]);
+  const keyEvents = num(r.metricValues?.[2]);
+  return {
+    page: r.dimensionValues?.[0]?.value || '',
+    sessions,
+    engagementRate: round3(num(r.metricValues?.[1])),
+    keyEvents,
+    conversionRate: resolveCvr(r.metricValues?.[3], sessions, keyEvents),
+    avgSessionSec: seconds(r.metricValues?.[4]),
+  };
+});
+
+/** 把“事件 × 落地页 × 来源”和“落地页 × 来源的平均停留”拼成转化明细 */
+export function summarizeGa4Conversions(eventRows, visitRows) {
+  const keyOf = (dims) => dims.map((d) => d?.value || '').join('||');
+  const durations = new Map((visitRows.rows || []).map((r) => [keyOf(r.dimensionValues || []), seconds(r.metricValues?.[1])]));
+  return (eventRows.rows || []).map((r) => {
+    const [event, ...visit] = r.dimensionValues || [];
+    const [page, source, group] = visit.map((d) => d?.value || '');
+    return {
+      event: event?.value || '',
+      count: num(r.metricValues?.[0]),
+      page,
+      source,
+      channel: classifyGa4Channel(source, group),
+      avgSessionSec: durations.get(keyOf(visit)) ?? null,
+    };
+  });
+}
+
 /** 解析一个时间窗口的合计与渠道行 */
 function summarizeGa4(totals, channelRows) {
   const t = totals.rows?.[0]?.metricValues || [];
@@ -273,6 +306,7 @@ function summarizeGa4(totals, channelRows) {
     engagementRate: round3(num(t[2])),
     keyEvents,
     conversionRate: resolveCvr(t[4], sessions, keyEvents),
+    avgSessionSec: seconds(t[5]),
   };
 
   const byChannel = new Map();
@@ -284,6 +318,7 @@ function summarizeGa4(totals, channelRows) {
     const eng = num(r.metricValues?.[1]);
     const keyEvents = num(r.metricValues?.[2]);
     const cvr = resolveCvr(r.metricValues?.[3], sessions, keyEvents);
+    const duration = seconds(r.metricValues?.[4]);
     const channel = classifyGa4Channel(source, group);
     sourceBreakdown.push({
       source,
@@ -292,8 +327,13 @@ function summarizeGa4(totals, channelRows) {
       engagementRate: round3(eng),
       keyEvents,
       conversionRate: cvr,
+      avgSessionSec: duration,
     });
-    const acc = byChannel.get(channel) || { channel, sessions: 0, engagedWeighted: 0, cvrWeighted: 0, keyEvents: 0 };
+    const acc = byChannel.get(channel) || { channel, sessions: 0, engagedWeighted: 0, cvrWeighted: 0, keyEvents: 0, secWeighted: 0, secSessions: 0 };
+    if (duration !== null) {
+      acc.secWeighted += duration * sessions;
+      acc.secSessions += sessions;
+    }
     acc.sessions += sessions;
     acc.engagedWeighted += eng * sessions;
     acc.cvrWeighted += cvr * sessions;
@@ -308,36 +348,49 @@ function summarizeGa4(totals, channelRows) {
       engagementRate: c.sessions > 0 ? round3(c.engagedWeighted / c.sessions) : 0,
       keyEvents: c.keyEvents,
       conversionRate: c.sessions > 0 ? clampRate(c.cvrWeighted / c.sessions) : 0,
+      avgSessionSec: c.secSessions > 0 ? Math.round(c.secWeighted / c.secSessions) : null,
     }))
     .sort((a, b) => b.sessions - a.sessions);
 
   return { ...summary, channels, sourceBreakdown: sourceBreakdown.slice(0, 15) };
 }
 
-/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 + 渠道转化率，另附 28 天渠道对比 last28d（用官方 sessionKeyEventRate，避免单会话多事件算出 >100%） */
+/** GA4 最近 7 天的基础指标 + 前 10 个着陆页 + 渠道转化率，另附 28 天对比 last28d 与转化明细 conversions28d（用官方 sessionKeyEventRate，避免单会话多事件算出 >100%） */
 export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}:runReport`;
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  const metricNames = ['sessions', 'activeUsers', 'engagementRate', 'keyEvents', 'sessionKeyEventRate'];
+  const metricNames = ['sessions', 'activeUsers', 'engagementRate', 'keyEvents', 'sessionKeyEventRate', 'averageSessionDuration'];
   const report = (days, extra) => fetchJson(url, {
     method: 'POST', headers,
     body: JSON.stringify({ dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'yesterday' }], ...extra }),
   }, { fetchImpl });
   const totalsQuery = { metrics: metricNames.map((name) => ({ name })) };
-  const rowMetrics = [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }];
+  const rowMetrics = [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }, { name: 'averageSessionDuration' }];
   const bySessions = [{ metric: { metricName: 'sessions' }, desc: true }];
   const channelQuery = {
     dimensions: [{ name: 'sessionSource' }, { name: 'sessionDefaultChannelGroup' }],
     metrics: rowMetrics, orderBys: bySessions, limit: 50,
   };
-  const [totals, landing, channelRows, last28d] = await Promise.all([
+  const landingQuery = { dimensions: [{ name: 'landingPage' }], metrics: rowMetrics, orderBys: bySessions, limit: 10 };
+  const visitDims = [{ name: 'landingPage' }, { name: 'sessionSource' }, { name: 'sessionDefaultChannelGroup' }];
+  const onlyConverted = {
+    metricFilter: { filter: { fieldName: 'keyEvents', numericFilter: { operation: 'GREATER_THAN', value: { int64Value: '0' } } } },
+    orderBys: [{ metric: { metricName: 'keyEvents' }, desc: true }],
+    limit: 50,
+  };
+  const [totals, landing, channelRows, last28d, conversions28d] = await Promise.all([
     report(7, totalsQuery),
-    report(7, { dimensions: [{ name: 'landingPage' }], metrics: rowMetrics, orderBys: bySessions, limit: 10 }),
+    report(7, landingQuery),
     report(7, channelQuery),
     // 28 天只用于看板对比，失败不影响 7 天数据
-    Promise.all([report(28, totalsQuery), report(28, channelQuery)])
-      .then(([t, c]) => summarizeGa4(t, c))
+    Promise.all([report(28, totalsQuery), report(28, channelQuery), report(28, { ...landingQuery, limit: 25 })])
+      .then(([t, c, l]) => ({ ...summarizeGa4(t, c), landingPages: parseLandingRows(l) }))
       .catch(() => null),
+    // 转化从哪来：失败时留 null，和“没有转化”（空数组）区分开
+    Promise.all([
+      report(28, { dimensions: [{ name: 'eventName' }, ...visitDims], metrics: [{ name: 'keyEvents' }], ...onlyConverted }),
+      report(28, { dimensions: visitDims, metrics: [{ name: 'keyEvents' }, { name: 'averageSessionDuration' }], ...onlyConverted }),
+    ]).then(([events, visits]) => summarizeGa4Conversions(events, visits)).catch(() => null),
   ]);
   const week = summarizeGa4(totals, channelRows);
 
@@ -347,19 +400,11 @@ export async function fetchGa4Summary({ token, propertyId, fetchImpl }) {
     engagementRate7d: week.engagementRate,
     keyEvents7d: week.keyEvents,
     conversionRate7d: week.conversionRate,
-    topLandingPages: (landing.rows || []).map((r) => {
-      const sessions = num(r.metricValues?.[0]);
-      const keyEvents = num(r.metricValues?.[2]);
-      return {
-        page: r.dimensionValues?.[0]?.value || '',
-        sessions,
-        engagementRate: round3(num(r.metricValues?.[1])),
-        keyEvents,
-        conversionRate: resolveCvr(r.metricValues?.[3], sessions, keyEvents),
-      };
-    }),
+    avgSessionSec7d: week.avgSessionSec,
+    topLandingPages: parseLandingRows(landing),
     channels: week.channels,
     sourceBreakdown: week.sourceBreakdown,
     last28d,
+    conversions28d,
   };
 }
