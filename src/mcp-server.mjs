@@ -5,7 +5,7 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './lib/cli.mjs';
 import { entryMatchesPage, entryMatchesSite, normalizeBareHost, normalizePageUrl, parseChangelogEntries } from './lib/changelog.mjs';
-import { recordOptimization, reviewOptimizations } from './lib/optimizations.mjs';
+import { loadOptimizations, recordOptimization, reviewOptimizations } from './lib/optimizations.mjs';
 import { runDoctor } from './lib/doctor.mjs';
 import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
 import { startServer } from './serve.mjs';
@@ -82,7 +82,7 @@ export const TOOLS = [
   },
   {
     name: 'get_page_audit_context',
-    description: 'Gather all local SEO, GEO, UX friction, AI visibility, question gaps, and 14-day changelog history for a specific page URL so you can audit and propose Title/Meta/H2/FAQ/CRO rewrites without manual CLI commands.',
+    description: 'Gather all local SEO, GEO, UX friction, AI visibility, question gaps, 14-day changelog history and logged optimizations for a specific page URL so you can audit and propose Title/Meta/H2/FAQ/CRO rewrites without manual CLI commands. When `optimizations.observing` is true the page was changed recently: do not propose another edit before `dataReadyDate`.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -160,7 +160,7 @@ export const TOOLS = [
   },
   {
     name: 'review_optimizations',
-    description: 'Review due (or specified) entries in context/optimizations.jsonl by fetching non-overlapping 28-day pre/post GSC windows, computing clicks/impressions/CTR/position deltas, and detecting confounders (site-wide shifts, other changelog edits, low sample). Updates data/latest/optimizations.json.',
+    description: 'Review due (or specified) entries in context/optimizations.jsonl by fetching non-overlapping 28-day pre/post GSC windows, computing clicks/impressions/CTR/position deltas, and detecting confounders (site-wide shifts, other edits to the same page or site, fewer than 100 impressions before or after). Updates data/latest/optimizations.json.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -453,7 +453,7 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const summary = matchedSites.length === 1
         ? {
           report: `${briefs[0].situation}\n\n${briefs[0].plan}`,
-          howToAnswer: 'Reply in the user\'s language. Give the whole picture before any advice: search performance, traffic and time on site, where conversions or inquiries came from (source, landing page, time on site, likely queries), and rising and falling keywords. Then list what to optimize in the given priority order, with a concrete change for each. Keep the numbers from the report, say plainly which data is missing, and never present inferred queries as confirmed conversions. Offer to start on the top tasks.',
+          howToAnswer: 'Reply in the user\'s language. Give the whole picture before any advice: search performance, traffic and time on site, where conversions or inquiries came from (source, landing page, time on site, likely queries), and rising and falling keywords. Then list what to optimize in the given priority order, with a concrete change for each. When you start on a page, work on one page at a time: compare its search queries with the page text, list the ones whose meaning never appears (different wordings of the same thing count as one), and say where and how to add those that fit naturally. Never invent features or facts the page does not have, leave pages under observation alone, and show the proposal before editing. Keep the numbers from the report, say plainly which data is missing, and never present inferred queries as confirmed conversions. Offer to start on the top page.',
         }
         : {
           sites: briefs.map((b) => ({ domain: b.domain, headline: b.headline, taskCount: b.taskCount, topTasks: b.tasks.slice(0, 3) })),
@@ -587,6 +587,9 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         siteId: site?.siteId || '',
         knownSites: overview,
       });
+      const logged = loadOptimizations(root)
+        .filter((o) => normalizeBareHost(o.domain) === target.host && matchesPage(o.page))
+        .map(({ id, date, action, status, dataReadyDate }) => ({ id, date, action, status, dataReadyDate }));
 
       return {
         url: String(args.url).trim(),
@@ -598,6 +601,7 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         clarityFriction,
         cookieless: { landing: cookielessLanding, aiLanding: cookielessAiLanding },
         changelog,
+        optimizations: { observing: logged.some((o) => o.status === 'observing'), entries: logged },
       };
     }
 

@@ -264,6 +264,8 @@ test('MCP get_page_audit_context：按 URL 打包异常、问句缺口、AI、GA
       sites: [{ site_id: 'alpha', top_landing_pages: [{ path: '/pricing', visitors: 40 }], ai_landing_pages: [{ path: '/pricing', visitors: 9 }] }],
     });
     fs.writeFileSync(path.join(root, 'context/changelog.md'), `- [${today}] [https://alpha.example/pricing] Updated pricing FAQ\n`);
+    const entry = (id, page) => JSON.stringify({ id, date: today, domain: 'alpha.example', page, action: 'New title' });
+    fs.writeFileSync(path.join(root, 'context/optimizations.jsonl'), `${entry('o1', 'https://alpha.example/pricing/')}\n${entry('o2', 'https://alpha.example/blog')}\n`);
 
     const mcp = createMcpServer({ root });
     const ctx = await mcp.handleTool('get_page_audit_context', { url: 'https://www.alpha.example/pricing' });
@@ -276,6 +278,8 @@ test('MCP get_page_audit_context：按 URL 打包异常、问句缺口、AI、GA
     assert.equal(ctx.clarityFriction.length, 1);
     assert.equal(ctx.cookieless.aiLanding.visitors, 9);
     assert.equal(ctx.changelog.inObservationWindow, true);
+    assert.equal(ctx.optimizations.observing, true);
+    assert.deepEqual(ctx.optimizations.entries.map((o) => o.id), ['o1']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -136,3 +136,10 @@ test('免 Cookie：跨几小时的触发时间按小时写；可疑流量写成�
   assert.match(b.plan, /29% 的浏览来自云服务器机房/);
   assert.equal(describeFakeTraffic({ type: 'new_type', message: 'raw' }, 'zh'), 'raw');
 });
+
+test('一键复制的要求：对照正文找漏掉的词、一次一页、不编造功能、样本少不下结论', () => {
+  const zh = buildSiteBrief(base(), 'a.com', 'zh').markdown;
+  for (const re of [/一次只做一页/, /一次都没提到/, /不用重复加/, /没有的功能/, /不到 100 次/, /先给我看/]) assert.match(zh, re);
+  const en = buildSiteBrief(base(), 'a.com', 'en').markdown;
+  for (const re of [/one page at a time/, /never appears/, /Do not invent features/, /fewer than 100 impressions/, /Show me first/]) assert.match(en, re);
+});

@@ -21,14 +21,16 @@ const ctx = vm.createContext({
     promptKwDecayLine: '"{query}": {prevClk}->{clk}',
     promptKwMore: '+{n} more',
     promptAuditGroup: 'GROUP {page} {issueLabel}\n{list}',
-    promptBatch: 'BATCH {n} {issueLabel}\n{list}',
+    promptBatch: 'BATCH {n} {issueLabel}\n{list}\n{bodyCheck}',
+    promptBodyCheck: 'CHECK BODY',
+    optConfounders: { same_page_changes: 'same {n}', other_site_changes: 'other {n}', low_sample: 'low {before}/{after}', site_wide_shift: 'shift {pct}' },
   } },
   fmtNum: String,
   promptForIssue: (i) => `SINGLE ${i.query}`,
 });
 vm.runInContext(`${extract('function groupOppByPage(', 'function renderOpportunitiesCard(')}
-  this.api = { groupOppByPage, promptForOppPage, promptForOppBatch };`, ctx);
-const { groupOppByPage, promptForOppPage, promptForOppBatch } = ctx.api;
+  this.api = { groupOppByPage, promptForOppPage, promptForOppBatch, confounderText };`, ctx);
+const { groupOppByPage, promptForOppPage, promptForOppBatch, confounderText } = ctx.api;
 
 const row = (page, query, impressions, extra = {}) => ({
   siteId: 's', domain: 's.com', issueType: 'striking_distance_8_20', page, query, impressions, clicks: 1, position: 10, ...extra,
@@ -73,4 +75,22 @@ test('关键词机会：单个词沿用原提示词，多个词合并成一条',
   const [multi, single] = groupOppByPage([row('/a', 'a1', 9), row('/a', 'a2', 8), row('/b', 'b1', 1)]);
   assert.equal(promptForOppPage(single), 'SINGLE b1');
   assert.match(promptForOppPage(multi), /^GROUP \/a Striking\n- "a1": 9\/1\/10\n- "a2"/);
+});
+
+test('AI 提示词都带“对照正文”要求；中英文模板齐全', () => {
+  const [multi] = groupOppByPage([row('/a', 'a1', 9), row('/a', 'a2', 8)]);
+  assert.ok(promptForOppPage(multi).endsWith('\nCHECK BODY'));
+  assert.ok(promptForOppBatch([multi]).endsWith('\nCHECK BODY'));
+  assert.equal(html.match(/promptBodyCheck: '/g).length, 2);
+  assert.equal(html.match(/\{bodyCheck\}/g).length, 2);
+  assert.equal(html.match(/optConfounders: \{/g).length, 2);
+});
+
+test('复查提醒：按类型显示，不认识的类型用原文', () => {
+  const o = { baseline: { impressions: 30 }, review: { post: { impressions: 240 }, delta: { siteClickDeltaPct: 0.6 } } };
+  assert.equal(confounderText({ type: 'same_page_changes', count: 2 }, o), 'same 2');
+  assert.equal(confounderText({ type: 'other_site_changes', entries: [1, 2, 3] }, o), 'other 3');
+  assert.equal(confounderText({ type: 'low_sample' }, o), 'low 30/240');
+  assert.equal(confounderText({ type: 'site_wide_shift' }, o), 'shift +60%');
+  assert.equal(confounderText({ type: 'new_type', message: 'raw' }, o), 'raw');
 });

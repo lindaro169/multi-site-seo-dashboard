@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - The Astro `/s/t` snippet now reads variables from `cloudflare:workers`, so it works on Astro 6+ where `locals.runtime.env` was removed.
+- `review_optimizations` now counts other logged optimizations as confounders, and flags several edits to the same page separately. Before, it only read `context/changelog.md`.
 
 ### Added
 - Data source bar on the dashboard: filter cards by Google Search, GA4, cookieless, Bing, Clarity or AI crawlers. Sources that are not connected open setup steps with a copyable AI prompt (replaces the note under Sites Overview), and sources with errors show how many sites are affected. The choice is kept in `?source=`.
@@ -17,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Bing Search Performance card: indexed pages, clicks, impressions, crawl errors and inbound links per site.
 
 ### Changed
+- AI prompts and `get_site_report` now ask the AI to compare each page's queries with its text, say where and how to add missing ones, work on one page at a time, and not invent features.
+- `get_page_audit_context` returns logged optimizations for the page and whether it is still under observation.
+- Optimization reviews warn when either the before or after period has fewer than 100 impressions (previously both), and the dashboard shows review warnings in the selected language.
 - Suspicious traffic alerts are explained in plain English or Chinese instead of raw network names.
 - `get_site_report` returns a finished report with a prioritized task list instead of raw rows. Pass `include_raw: true` for the raw rows and `lang: "zh"` for Chinese.
 - Keyword Opportunities now groups queries by page: one row and one "Ask AI" button per page, expandable to its queries, plus a button that hands the top 5 pages to AI in one prompt.
