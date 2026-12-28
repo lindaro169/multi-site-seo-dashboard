@@ -291,7 +291,7 @@
         <div id="gsc-chart-box" class="chart-box"></div>
       </section>
 
-      <section id="actions-card" data-sources="gsc bing clarity" class="card hidden">
+      <section id="actions-card" data-sources="gsc bing clarity cookieless" class="card hidden">
         <div class="card-head">
           <div class="card-title-group">
             <strong data-i18n="actionsTitle">Top 5 Priority Actions</strong>
@@ -1509,6 +1509,7 @@
     function issueSource(issueType) {
       const type = String(issueType || '');
       if (type.startsWith('bing_')) return 'bing';
+      if (type.startsWith('fake_traffic')) return 'cookieless';
       return type.startsWith('clarity_') ? 'clarity' : 'gsc';
     }
 

@@ -68,6 +68,7 @@ test('筛选：部分站没接入，或全部出错时，带出说明', () => {
 test('优先行动按来源归类', () => {
   assert.equal(issueSource('bing_index_drop'), 'bing');
   assert.equal(issueSource('clarity_ux_friction'), 'clarity');
+  assert.equal(issueSource('fake_traffic:datacenter_traffic'), 'cookieless');
   assert.equal(issueSource('decay_90d'), 'gsc');
 });
 
