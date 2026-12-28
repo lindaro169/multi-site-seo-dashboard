@@ -11,6 +11,7 @@ import { resolveGoogleToken } from './google-oauth.mjs';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_WINDOW_DAYS = 28;
 const DEFAULT_GSC_LAG_DAYS = 3;
+const MIN_IMPRESSIONS = 100;
 
 const round2 = (n) => Number(Number(n || 0).toFixed(2));
 const round4 = (n) => Number(Number(n || 0).toFixed(4));
@@ -143,7 +144,7 @@ export function aggregateOptimizationMetrics(rows = [], { page = '', query = '' 
 export function compareOptimizationMetrics(
   baseline,
   post,
-  { otherSiteChanges = [], baselineSource = 'live_api' } = {},
+  { otherSiteChanges = [], samePageChanges = [], baselineSource = 'live_api' } = {},
 ) {
   if (!baseline || !post) return null;
   const bClk = Number(baseline.clicks || 0) || 0;
@@ -174,10 +175,10 @@ export function compareOptimizationMetrics(
       message: `Baseline source is "${baselineSource}" instead of an isolated 28-day API window; re-run review with Google API access for an accurate comparison.`,
     });
   }
-  if (bImp < 100 && pImp < 100) {
+  if (bImp < MIN_IMPRESSIONS || pImp < MIN_IMPRESSIONS) {
     confounders.push({
       type: 'low_sample',
-      message: `Low impression sample (before: ${bImp}, after: ${pImp}); treat percentage swings cautiously.`,
+      message: `Fewer than ${MIN_IMPRESSIONS} impressions before or after (before: ${bImp}, after: ${pImp}); do not draw conclusions yet.`,
     });
   }
   if (bSiteClk >= 20 && siteClickDeltaPct !== null && Math.abs(siteClickDeltaPct) >= 0.2) {
@@ -186,10 +187,19 @@ export function compareOptimizationMetrics(
       message: `Site-wide clicks shifted ${siteClickDeltaPct > 0 ? '+' : ''}${Math.round(siteClickDeltaPct * 100)}% over the same period (${bSiteClk} -> ${pSiteClk}); seasonality or algorithm shifts may affect this result.`,
     });
   }
+  if (samePageChanges.length > 0) {
+    confounders.push({
+      type: 'same_page_changes',
+      count: samePageChanges.length,
+      message: `This page had ${samePageChanges.length} other edit(s) during the review window; their effects cannot be separated.`,
+      entries: samePageChanges.slice(0, 5),
+    });
+  }
   if (Array.isArray(otherSiteChanges) && otherSiteChanges.length > 0) {
     confounders.push({
       type: 'other_site_changes',
-      message: `${otherSiteChanges.length} other changelog edit(s) occurred on this site during the review window.`,
+      count: otherSiteChanges.length,
+      message: `${otherSiteChanges.length} other edit(s) occurred on this site during the review window.`,
       entries: otherSiteChanges.slice(0, 5),
     });
   }
@@ -259,6 +269,20 @@ function findOtherChangelogChanges(root, { domain, siteId, knownSites, startDate
   return out;
 }
 
+/** 同站同期的其他优化记录，按是否同一页面分开 */
+function findOtherLoggedChanges(entries, target, { startDate, endDate }) {
+  const host = normalizeBareHost(target.domain);
+  const pathOf = (raw) => normalizePageUrl(raw)?.pathname;
+  const samePage = [];
+  const otherPages = [];
+  for (const e of entries) {
+    if (e.id === target.id || normalizeBareHost(e.domain) !== host || e.date < startDate || e.date > endDate) continue;
+    (pathOf(e.page) === pathOf(target.page) ? samePage : otherPages)
+      .push({ date: e.date, page: e.page, summary: String(e.action || '').slice(0, 140) });
+  }
+  return { samePage, otherPages };
+}
+
 function enrichEntryStatus(entry, today) {
   const winDays = entry.windowDays || DEFAULT_WINDOW_DAYS;
   const computed = computeOptimizationWindows(entry.date, { today, windowDays: winDays });
@@ -278,10 +302,14 @@ function enrichEntryStatus(entry, today) {
   };
 }
 
+/** 读取全部优化记录并按今天的日期计算状态 */
+export function loadOptimizations(root, { today = new Date().toISOString().slice(0, 10) } = {}) {
+  return readOptimizations(optimizationsFilePath(root)).map((e) => enrichEntryStatus(e, today));
+}
+
 /** 同步生成只读快照 data/latest/optimizations.json 供看板直接读取 */
 export function syncOptimizationsSnapshot(root, { today = new Date().toISOString().slice(0, 10) } = {}) {
-  const entries = readOptimizations(optimizationsFilePath(root))
-    .map((e) => enrichEntryStatus(e, today))
+  const entries = loadOptimizations(root, { today })
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   const snapshot = {
     generatedAt: new Date().toISOString(),
@@ -473,15 +501,22 @@ export async function reviewOptimizations({
         endDate: enriched.postWindow[1],
       });
       const post = aggregateOptimizationMetrics(postRows, { page: raw.page, query: raw.query });
-      const otherSiteChanges = findOtherChangelogChanges(root, {
+      const reviewRange = { startDate: enriched.preWindow[0], endDate: enriched.postWindow[1] };
+      const logged = findOtherLoggedChanges(allEntries, raw, reviewRange);
+      const loggedTexts = [...logged.samePage, ...logged.otherPages].map((x) => x.summary.slice(0, 60).toLowerCase()).filter(Boolean);
+      // 同一次改动可能既写进 changelog 又有优化记录，只算一次
+      const fromChangelog = findOtherChangelogChanges(root, {
         domain: raw.domain,
         siteId: raw.siteId,
         knownSites: sites,
-        startDate: enriched.preWindow[0],
-        endDate: enriched.postWindow[1],
+        ...reviewRange,
         excludeText: raw.action,
+      }).filter((c) => !loggedTexts.some((x) => c.summary.toLowerCase().includes(x)));
+      const delta = compareOptimizationMetrics(baseline, post, {
+        samePageChanges: logged.samePage,
+        otherSiteChanges: [...logged.otherPages, ...fromChangelog],
+        baselineSource,
       });
-      const delta = compareOptimizationMetrics(baseline, post, { otherSiteChanges, baselineSource });
 
       const review = {
         reviewedAt: new Date().toISOString(),

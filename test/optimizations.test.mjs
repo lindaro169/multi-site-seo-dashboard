@@ -150,3 +150,38 @@ test('recordOptimization & reviewOptimizations：写入 JSONL、同步快照并�
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('compareOptimizationMetrics：改前或改后任意一边曝光不到 100 就提醒样本太少', () => {
+  const types = (before, after) => compareOptimizationMetrics({ clicks: 1, impressions: before }, { clicks: 1, impressions: after }).confounders.map((c) => c.type);
+  assert.deepEqual(types(30, 500), ['low_sample']);
+  assert.deepEqual(types(500, 30), ['low_sample']);
+  assert.deepEqual(types(100, 100), []);
+});
+
+test('reviewOptimizations：同页、同站的其他优化记录都算干扰，和 changelog 重复的只算一次', async () => {
+  const root = makeTempRepo();
+  const deps = {
+    resolveGoogleToken: async () => 'fake-token',
+    fetchGscRows: async () => [{ page: 'https://alpha.example/pricing', query: 'q', clicks: 5, impressions: 500, position: 6 }],
+  };
+  const log = (url, action, date) => recordOptimization({ root, today: '2026-11-20', deps, input: { url, action, date } });
+  try {
+    const target = await log('https://alpha.example/pricing', 'New title', '2026-11-20');
+    await log('https://www.alpha.example/pricing/', 'New H1', '2026-11-20');
+    await log('https://alpha.example/blog', 'Added FAQ', '2026-11-21');
+    await log('https://alpha.example/old', 'Too early', '2026-09-01');
+    await log('https://beta.example/x', 'Beta change', '2026-11-20');
+    fs.writeFileSync(path.join(root, 'context/changelog.md'), [
+      '- [2026-11-21] [alpha.example] Added FAQ',
+      '- [2026-11-22] [alpha.example] New footer',
+    ].join('\n') + '\n');
+    const rev = await reviewOptimizations({ root, id: target.entry.id, today: '2026-12-27', deps });
+    const by = Object.fromEntries(rev.results[0].delta.confounders.map((c) => [c.type, c]));
+    assert.deepEqual(by.same_page_changes.entries.map((e) => e.summary), ['New H1']);
+    assert.equal(by.other_site_changes.count, 2);
+    assert.ok(by.other_site_changes.entries.some((e) => e.summary === 'Added FAQ'));
+    assert.ok(by.other_site_changes.entries.some((e) => e.summary.includes('New footer')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
