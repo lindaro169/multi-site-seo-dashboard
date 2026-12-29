@@ -9,7 +9,7 @@ import { isMainModule } from './lib/cli.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4321;
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.mjs': 'text/javascript', '.md': 'text/markdown' };
-const ALLOWED = /^\/(dashboard\/index\.html|src\/lib\/site-brief\.mjs|data\/latest\/[\w.-]+\.(json|md))$/;
+const ALLOWED = /^\/(dashboard\/index\.html|src\/lib\/(site|geo)-brief\.mjs|data\/latest\/[\w.-]+\.(json|md))$/;
 
 function handle(root, req, res) {
   const send = (status, body, headers = {}) => {

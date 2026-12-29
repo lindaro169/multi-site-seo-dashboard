@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `review_optimizations` now counts other logged optimizations as confounders, and flags several edits to the same page separately. Before, it only read `context/changelog.md`.
 
 ### Added
+- AI search status (GEO / AEO) per site: can AI read the site, does it cite it or send visitors, and the top actions. Shown as a dashboard card when one site is selected and returned by the new `get_geo_report` MCP tool. Sources that are not connected are labelled as such, not as zero.
 - Data source bar on the dashboard: filter cards by Google Search, GA4, cookieless, Bing, Clarity or AI crawlers. Sources that are not connected open setup steps with a copyable AI prompt (replaces the note under Sites Overview), and sources with errors show how many sites are affected. The choice is kept in `?source=`.
 - One-click site brief: pick a site on the dashboard and copy its full situation plus every optimization task, merged by page and sorted by priority, as one AI prompt. Pages changed recently (from `log_optimization`) are listed as "leave alone" instead of tasks.
 - GA4 snapshots now include average session duration and `conversions28d` (event, count, source, landing page, time on site). New `keyword-trends.json` holds rising and falling queries and the main queries of converting landing pages.

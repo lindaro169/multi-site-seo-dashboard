@@ -10,6 +10,7 @@ import { runDoctor } from './lib/doctor.mjs';
 import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
 import { startServer } from './serve.mjs';
 import { buildSiteBrief } from './lib/site-brief.mjs';
+import { buildGeoBrief } from './lib/geo-brief.mjs';
 
 const DEFAULT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
@@ -110,6 +111,18 @@ export const TOOLS = [
     name: 'get_top_ai_crawled_pages',
     description: 'Return 7-day AI search crawler hits and top crawled URLs per site.',
     inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+  },
+  {
+    name: 'get_geo_report',
+    description: 'Call this when a user asks about AI search, GEO, AEO, AI Overviews, ChatGPT/Perplexity visibility or whether AI cites their site. Returns a finished report answering: can AI read the site, does AI cite it or send visitors, and what to change (top actions). Free, reads local snapshots only; it never calls paid endpoints.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: { type: 'string', description: 'Target site domain or site_id.' },
+        lang: { type: 'string', enum: ['zh', 'en'], description: 'Report language: zh when the user writes Chinese, otherwise en (default).' },
+      },
+      required: ['domain'],
+    },
   },
   {
     name: 'get_genai_report',
@@ -453,7 +466,7 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const summary = matchedSites.length === 1
         ? {
           report: `${briefs[0].situation}\n\n${briefs[0].plan}`,
-          howToAnswer: 'Reply in the user\'s language. Give the whole picture before any advice: search performance, traffic and time on site, where conversions or inquiries came from (source, landing page, time on site, likely queries), and rising and falling keywords. Then list what to optimize in the given priority order, with a concrete change for each. When you start on a page, work on one page at a time: compare its search queries with the page text, list the ones whose meaning never appears (different wordings of the same thing count as one), and say where and how to add those that fit naturally. Never invent features or facts the page does not have, leave pages under observation alone, and show the proposal before editing. Keep the numbers from the report, say plainly which data is missing, and never present inferred queries as confirmed conversions. Offer to start on the top page.',
+          howToAnswer: 'Reply in the user\'s language. Give the whole picture before any advice: search performance, traffic and time on site, where conversions or inquiries came from (source, landing page, time on site, likely queries), and rising and falling keywords. Then list what to optimize in the given priority order, with a concrete change for each. When you start on a page, work on one page at a time: compare its search queries with the page text, list the ones whose meaning never appears (different wordings of the same thing count as one), and say where and how to add those that fit naturally. Never invent features or facts the page does not have, leave pages under observation alone, and show the proposal before editing. Keep the numbers from the report, say plainly which data is missing, and never present inferred queries as confirmed conversions. Offer to start on the top page. If the user did not ask about AI search, end with one sentence offering the AI search report (get_geo_report).',
         }
         : {
           sites: briefs.map((b) => ({ domain: b.domain, headline: b.headline, taskCount: b.taskCount, topTasks: b.tasks.slice(0, 3) })),
@@ -624,6 +637,25 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
         aiReferralVisitors7d: s.aiReferralVisitors7d,
         topAiCrawledPages: s.topAiCrawledPages,
       }));
+    }
+    if (name === 'get_geo_report') {
+      const want = String(args.domain || '').toLowerCase();
+      const overview = readJson('overview.json', []);
+      const site = overview.find((s) => [s.domain, s.siteId].some((v) => String(v || '').toLowerCase() === want));
+      if (!site) return { found: false, availableSites: overview.map((s) => s.domain) };
+      const brief = buildGeoBrief({
+        overview,
+        genAi: readJson('gsc-genai.json', []),
+        hygiene: readJson('geo-hygiene.json', []),
+        questions: readJson('question-gaps.json', []),
+        cookieless: readJson('cookieless-stats.json', null),
+        optimizations: readJson('optimizations.json', null),
+      }, site.domain, args.lang === 'zh' ? 'zh' : 'en');
+      return {
+        found: true,
+        report: brief.markdown,
+        howToAnswer: 'Reply in the user\'s language. Answer the three questions in order, then recommend only the first action. Items marked not connected are unknown, never zero. Offer next steps: (1) work on that page: call get_page_audit_context, read the page, and show the edits before changing anything; (2) optionally, a paid live check of what AI assistants answer (npm run geo-probe, needs an AgentGate API key): first list the questions and the cost and run it only after the user agrees. Do not push the paid check.',
+      };
     }
     if (name === 'get_genai_report') {
       return filterByDomain(readJson('gsc-genai.json'));
