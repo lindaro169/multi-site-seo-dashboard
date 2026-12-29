@@ -14,11 +14,12 @@ function makeTempRepo() {
   return root;
 }
 
-test('MCP TOOLS：暴露 19 个工具，包含 9 个零终端引导/报告/优化复查工具与 10 个只读查询工具', () => {
+test('MCP TOOLS：暴露 20 个工具，包含 10 个零终端引导/报告/优化复查工具与 10 个只读查询工具', () => {
   const names = new Set(TOOLS.map((t) => t.name));
-  assert.equal(TOOLS.length, 19);
+  assert.equal(TOOLS.length, 20);
   for (const required of [
     'get_site_report',
+    'get_geo_report',
     'check_setup_status',
     'connect_google',
     'refresh_snapshots',

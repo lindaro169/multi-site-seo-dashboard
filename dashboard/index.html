@@ -79,6 +79,14 @@
     .site-brief summary { cursor: pointer; color: #52525B; }
     .site-brief pre { margin: 10px 0 0; max-block-size: 420px; overflow: auto; background: #FAFAFA; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font: inherit; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
     .site-brief-hint { margin: 0 0 16px; font-size: 13px; color: #52525B; }
+    .geo-brief { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+    .geo-brief h2 { margin: 0 0 12px; font-size: 16px; }
+    .geo-brief h3 { margin: 0 0 6px; font-size: 13px; }
+    .geo-brief-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+    .geo-brief ul, .geo-brief ol { margin: 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.7; color: #52525B; overflow-wrap: anywhere; }
+    .geo-brief-fix { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .geo-brief li p { margin: 2px 0 8px; }
+    .geo-brief .copy-btn { margin-inline-start: 8px; min-block-size: 28px; }
 
     /* Dual-track empty onboarding */
     .onboarding-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
@@ -243,6 +251,7 @@
       <div id="copy-status" class="sr-only" role="status"></div>
       <div id="dashboard-content">
       <section id="site-brief" class="hidden" aria-label="Copy everything for AI"></section>
+      <section id="geo-brief" class="geo-brief hidden" aria-labelledby="geo-brief-title"></section>
       <section class="kpi-grid" data-sources="gsc ga4 cookieless" aria-label="Key metrics">
         <div class="kpi-card" data-sources="gsc">
           <div class="kpi-label" data-i18n="kpiClicks">GSC Clicks (90d)</div>
@@ -764,6 +773,7 @@
         briefTitle: '{domain}: {n} things to optimize',
         briefTitleNone: '{domain}: nothing urgent to optimize',
         briefCopy: 'Copy all for AI',
+        geoCopy: 'Copy for AI',
         briefPreview: 'See what gets copied',
         briefHint: 'Pick a site to copy all its data and optimization tasks for AI in one click.',
         sourceLabel: 'Data:',
@@ -1042,6 +1052,7 @@
         briefTitle: '{domain}：{n} 项要优化',
         briefTitleNone: '{domain}：暂时没有要优化的',
         briefCopy: '一键复制，全部交给 AI',
+        geoCopy: '复制给 AI',
         briefPreview: '看看会复制什么',
         briefHint: '选中一个网站，就能一键复制它的全部数据和优化内容，直接交给 AI。',
         sourceLabel: '数据：',
@@ -1220,6 +1231,7 @@
     const activeMetrics = new Set(['clicks', 'impressions']);
     let cachedData = null;
     let buildSiteBrief = null;
+    let buildGeoBrief = null;
     let describeFakeTraffic = null;
     let briefPreviewOpen = false;
     let overviewSortState = { colIndex: null, direction: null };
@@ -1640,6 +1652,26 @@
         <details${briefPreviewOpen ? ' open' : ''}><summary>${esc(t.briefPreview)}</summary><pre tabindex="0">${esc(brief.markdown)}</pre></details>`;
       box.querySelector('details').addEventListener('toggle', (e) => { briefPreviewOpen = e.target.open; });
       bindCopyButton(box.querySelector('.copy-btn'), brief.markdown);
+    }
+
+    function renderGeoBrief(ovFiltered) {
+      const box = document.getElementById('geo-brief');
+      const d = cachedData;
+      const single = ovFiltered.length === 1 ? ovFiltered[0] : null;
+      const brief = single && buildGeoBrief ? buildGeoBrief({
+        overview: d.ov, genAi: d.genAi, hygiene: d.hygiene, questions: d.qs, cookieless: d.cl, optimizations: d.optimizations,
+      }, single.domain, lang) : null;
+      box.classList.toggle('hidden', !brief);
+      if (!brief) {
+        box.innerHTML = '';
+        return;
+      }
+      const columns = brief.sections.map((x) => `<div><h3>${esc(x.title)}</h3><ul>${x.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('');
+      const actions = brief.actions.length
+        ? `<ol>${brief.actions.map((a) => `<li><strong>${esc(a.title)}</strong> · ${esc(a.page || brief.site)}<button type="button" class="copy-btn geo-copy">${esc(I18N[lang].geoCopy)}</button><p>${esc(a.how)}</p></li>`).join('')}</ol>`
+        : `<ul><li>${esc(brief.nothing)}</li></ul>`;
+      box.innerHTML = `<h2 id="geo-brief-title">${esc(brief.title)}</h2><div class="geo-brief-cols">${columns}</div><div class="geo-brief-fix"><h3>${esc(brief.fixTitle)}</h3>${actions}</div>`;
+      box.querySelectorAll('.geo-copy').forEach((btn, i) => bindCopyButton(btn, brief.actions[i].prompt));
     }
 
     function bindCopyButton(btn, promptText) {
@@ -2755,6 +2787,7 @@
 
       renderFreshnessAndStatus(ovF, ga4F, gscDaily, cl, sourceView.active);
       renderSiteBrief(ovF);
+      renderGeoBrief(ovF);
       renderKpis(ovF, ga4F, gscDaily, cl);
       renderGscChart(gscDaily);
       renderPriorityActions(issuesF.filter((i) => showSource(issueSource(i.issueType))));
@@ -3316,6 +3349,7 @@
       ].map(getJson));
       // 加载失败时只少一个“一键复制”，看板照常显示
       ({ buildSiteBrief = null, describeFakeTraffic = null } = await import('../src/lib/site-brief.mjs').catch(() => ({})));
+      ({ buildGeoBrief = null } = await import('../src/lib/geo-brief.mjs').catch(() => ({})));
       cachedData = { ov, issues, qs, biz, cl, ga4, genAi, gscDaily, extraTypes, clarity, hygiene, history, bing, bingAi, optimizations, trends };
       render();
     }

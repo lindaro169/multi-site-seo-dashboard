@@ -10,6 +10,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'serve-'));
 for (const [file, body] of Object.entries({
   'dashboard/index.html': '<h1>ok</h1>',
   'src/lib/site-brief.mjs': 'export {}',
+  'src/lib/geo-brief.mjs': 'export {}',
   'src/lib/google.mjs': 'export {}',
   'data/latest/overview.json': '[]',
   'data/raw/a-gsc-90d.json': '[]',
@@ -45,6 +46,7 @@ test('serve：只监听本机，看板和 data/latest 可读', () => withServer(
   const data = await get(port, '/data/latest/overview.json');
   assert.equal(data.status, 200);
   assert.match(data.headers['content-type'], /application\/json/);
+  assert.equal((await get(port, '/src/lib/geo-brief.mjs')).status, 200);
   const brief = await get(port, '/src/lib/site-brief.mjs');
   assert.equal(brief.status, 200);
   assert.match(brief.headers['content-type'], /text\/javascript/);

@@ -229,8 +229,9 @@ The skills live in `.claude/skills/` and read the local snapshots.
 
 ## MCP tools
 
-Available MCP tools (19 total, all free & local):
+Available MCP tools (20 total, all free & local):
 - **Workflow, Reports & Tracking (9):** `get_site_report`, `check_setup_status`, `connect_google`, `refresh_snapshots`, `open_dashboard`, `run_drop_diagnosis`, `get_page_audit_context`, `log_optimization`, `review_optimizations`
+- **AI search report:** `get_geo_report` answers whether AI can read a site, whether it cites it or sends visitors, and what to change first. The same report is a card on the dashboard when one site is selected.
 - **Read-only Snapshot Queries (10):** `get_site_anomalies`, `get_question_gaps`, `get_cookieless_stats`, `get_top_ai_crawled_pages`, `get_genai_report`, `get_bing_ai_performance`, `get_clarity_insights`, `get_geo_hygiene`, `get_channel_conversions`, `get_drop_diagnosis`
 
 ## Commands
