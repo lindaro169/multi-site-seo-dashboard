@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `review_optimizations` now counts other logged optimizations as confounders, and flags several edits to the same page separately. Before, it only read `context/changelog.md`.
 
 ### Added
+- Ad-hoc read-only GSC MCP tools: `query_gsc` (custom dates, dimensions, filters, `web`/`generativeAi`, and two-window comparison) and `inspect_gsc_url` (single or batch up to 10 URLs with `referringUrls`, `sitemap`, and orphan-page signal).
+- Zero-extra-API anonymized query gap (`anonymizedClicks`, `anonymizedImpressions`, and shares) computed from `dailyTotals` vs `query×page` in `overview.json`, shown in site briefs and the dashboard.
+- GSC Sitemaps API integration (`fetchGscSitemaps` / `summarizeGscSitemaps` -> `data/latest/gsc-sitemaps.json`) with error, warning, and stale-download alerts.
+- Offline recomputation via `npm run fetch -- --from-raw` (rebuilds `data/latest/` from `data/raw/` without online API calls) and 3-retry exponential backoff with `429 Retry-After` support in `fetchJson`.
 - AI search status (GEO / AEO) per site: can AI read the site, does it cite it or send visitors, and the top actions. Shown as a dashboard card when one site is selected and returned by the new `get_geo_report` MCP tool. Sources that are not connected are labelled as such, not as zero.
 - Data source bar on the dashboard: filter cards by Google Search, GA4, cookieless, Bing, Clarity or AI crawlers. Sources that are not connected open setup steps with a copyable AI prompt (replaces the note under Sites Overview), and sources with errors show how many sites are affected. The choice is kept in `?source=`.
 - One-click site brief: pick a site on the dashboard and copy its full situation plus every optimization task, merged by page and sorted by priority, as one AI prompt. Pages changed recently (from `log_optimization`) are listed as "leave alone" instead of tasks.
