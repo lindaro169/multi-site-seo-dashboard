@@ -7,7 +7,8 @@ import { isMainModule } from './lib/cli.mjs';
 import { entryMatchesPage, entryMatchesSite, normalizeBareHost, normalizePageUrl, parseChangelogEntries } from './lib/changelog.mjs';
 import { loadOptimizations, recordOptimization, reviewOptimizations } from './lib/optimizations.mjs';
 import { runDoctor } from './lib/doctor.mjs';
-import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, runLogin } from './lib/google-oauth.mjs';
+import { browserOpenCommand, buildSitesDraft, discoverGoogleSites, resolveGoogleToken, runLogin } from './lib/google-oauth.mjs';
+import { compareGscWindows, inspectGscUrl, queryGscAnalytics } from './lib/google.mjs';
 import { startServer } from './serve.mjs';
 import { buildSiteBrief } from './lib/site-brief.mjs';
 import { buildGeoBrief } from './lib/geo-brief.mjs';
@@ -39,6 +40,7 @@ export const TOOLS = [
       properties: {
         force_clarity: { type: 'boolean', description: 'Bypass same-day Clarity cache (uses 2 of 10 daily requests per site). Default false.' },
         skip_hygiene: { type: 'boolean', description: 'Skip HTTP GEO hygiene checks (robots.txt, llms.txt, sitemap). Default false.' },
+        from_raw: { type: 'boolean', description: 'Skip online API calls and recompute data/latest/ from local data/raw/ snapshots. Default false.' },
       },
     },
   },
@@ -172,6 +174,56 @@ export const TOOLS = [
     },
   },
   {
+    name: 'query_gsc',
+    description: 'Run an ad-hoc read-only Google Search Console Search Analytics query. Supports custom start_date / end_date, dimensions (query, page, date, country, device), filters (page_prefix, country, device, query), scope (web or generativeAi), and optional compare_start_date / compare_end_date to compare two date windows (e.g. 14 days before vs after a Core Update).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: { type: 'string', description: 'Target site domain (e.g. example.com) from sites.json.' },
+        site_id: { type: 'string', description: 'Target site_id from sites.json (alternative to domain).' },
+        site_url: { type: 'string', description: 'Optional explicit GSC siteUrl (e.g. sc-domain:example.com).' },
+        start_date: { type: 'string', description: 'Primary window start date in YYYY-MM-DD.' },
+        end_date: { type: 'string', description: 'Primary window end date in YYYY-MM-DD.' },
+        compare_start_date: { type: 'string', description: 'Optional comparison window start date in YYYY-MM-DD.' },
+        compare_end_date: { type: 'string', description: 'Optional comparison window end date in YYYY-MM-DD.' },
+        dimensions: {
+          type: 'array',
+          items: { type: 'string', enum: ['query', 'page', 'date', 'country', 'device'] },
+          description: 'Dimensions to group by (default ["query"]). Note: scope="generativeAi" does not support "query".',
+        },
+        scope: { type: 'string', enum: ['web', 'generativeAi'], description: 'Search Console scope: "web" (default) or "generativeAi".' },
+        search_type: { type: 'string', description: 'Optional search type (default "web").' },
+        page_prefix: { type: 'string', description: 'Filter pages starting with this path or URL prefix (e.g. "/blog/" or "https://example.com/blog/").' },
+        country: { type: 'string', description: 'Filter by 3-letter ISO country code (e.g. "usa", "gbr").' },
+        device: { type: 'string', enum: ['DESKTOP', 'MOBILE', 'TABLET'], description: 'Filter by device type.' },
+        query: { type: 'string', description: 'Filter queries matching this text (not supported for scope="generativeAi").' },
+        query_operator: { type: 'string', enum: ['contains', 'equals', 'notContains', 'includingRegex', 'excludingRegex'], description: 'Operator for query filter (default "contains").' },
+        row_limit: { type: 'number', description: 'Max rows to return (default 100, max 1000).' },
+      },
+      required: ['start_date', 'end_date'],
+    },
+  },
+  {
+    name: 'inspect_gsc_url',
+    description: 'Inspect live Google Search Console index status for a single URL or a batch of up to 10 URLs. Returns verdict, coverageState, robotsTxtState, pageFetchState, canonical mismatch, sitemap, referringUrls, and orphanPageSignal (true when referringUrls.length <= 1).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Single full URL (https://...) to inspect.' },
+        urls: {
+          type: 'array',
+          items: { type: 'string' },
+          maxItems: 10,
+          description: 'Batch of up to 10 full URLs to inspect.',
+        },
+        domain: { type: 'string', description: 'Optional site domain from sites.json (auto-matched from URL host if omitted).' },
+        site_id: { type: 'string', description: 'Optional site_id from sites.json.' },
+        site_url: { type: 'string', description: 'Optional explicit GSC siteUrl (e.g. sc-domain:example.com).' },
+        language_code: { type: 'string', description: 'Optional BCP-47 language code (default "en-US").' },
+      },
+    },
+  },
+  {
     name: 'review_optimizations',
     description: 'Review due (or specified) entries in context/optimizations.jsonl by fetching non-overlapping 28-day pre/post GSC windows, computing clicks/impressions/CTR/position deltas, and detecting confounders (site-wide shifts, other edits to the same page or site, fewer than 100 impressions before or after). Updates data/latest/optimizations.json.',
     inputSchema: {
@@ -247,6 +299,43 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
   const startServerImpl = deps.startServer || startServer;
   const openUrlImpl = deps.openUrl || defaultOpenUrl;
   const runNodeScriptImpl = deps.runNodeScript || defaultRunNodeScript;
+  const resolveGoogleTokenImpl = deps.resolveGoogleToken || resolveGoogleToken;
+  const queryGscAnalyticsImpl = deps.queryGscAnalytics || queryGscAnalytics;
+  const inspectGscUrlImpl = deps.inspectGscUrl || inspectGscUrl;
+
+  const readSitesConfig = () => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(root, 'sites.json'), 'utf8'));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const resolveGscSite = ({ domain: reqDomain, site_id: reqSiteId, site_url: reqSiteUrl, fallbackUrl } = {}) => {
+    const sites = readSitesConfig();
+    const cleanHost = (raw) => String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    const explicitUrl = String(reqSiteUrl || '').trim();
+    if (explicitUrl) {
+      const matched = sites.find((s) => s.gscSiteUrl === explicitUrl) || null;
+      return { siteUrl: explicitUrl, site: matched };
+    }
+    const wantId = String(reqSiteId || '').trim().toLowerCase();
+    const wantHost = cleanHost(reqDomain || fallbackUrl || '');
+    const matched = sites.find((s) => {
+      if (wantId && String(s.id || '').toLowerCase() === wantId) return true;
+      if (wantHost && cleanHost(s.domain) === wantHost) return true;
+      return false;
+    });
+    if (!matched) {
+      const available = sites.map((s) => `${s.id} (${s.domain})`).join(', ');
+      throw new Error(`Site not found in sites.json.${available ? ` Available: ${available}` : ''}`);
+    }
+    if (!matched.gscSiteUrl) {
+      throw new Error(`Site "${matched.domain}" does not have gscSiteUrl configured in sites.json.`);
+    }
+    return { siteUrl: matched.gscSiteUrl, site: matched };
+  };
 
   let dashboardServer = null;
   let dashboardUrl = null;
@@ -319,6 +408,7 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const cliArgs = [];
       if (args.force_clarity) cliArgs.push('--force-clarity');
       if (args.skip_hygiene) cliArgs.push('--skip-hygiene');
+      if (args.from_raw) cliArgs.push('--from-raw');
       const scriptPath = path.join(root, 'src/fetch-all.mjs');
       const run = await runNodeScriptImpl(scriptPath, cliArgs, { cwd: root, env });
       const overview = readJson('overview.json', []);
@@ -670,6 +760,7 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       return {
         hygiene: filterByDomain(readJson('geo-hygiene.json')),
         bing: filterByDomain(readJson('bing.json')),
+        sitemaps: filterByDomain(readJson('gsc-sitemaps.json')),
       };
     }
     if (name === 'get_channel_conversions') {
@@ -679,6 +770,116 @@ export function createMcpServer({ root = DEFAULT_ROOT, env = process.env, deps =
       const id = String(args.site_id || '').replace(/[^a-z0-9._-]/gi, '');
       if (!id) throw new Error('site_id is required');
       return readJson(`${id}-drop-diagnosis.json`);
+    }
+    if (name === 'query_gsc') {
+      const { siteUrl, site } = resolveGscSite(args);
+      const token = await resolveGoogleTokenImpl({ env });
+      if (!token) {
+        throw new Error('Google auth is not configured. Call connect_google first or set GOOGLE_APPLICATION_CREDENTIALS.');
+      }
+      const hasCompareStart = Boolean(args.compare_start_date);
+      const hasCompareEnd = Boolean(args.compare_end_date);
+      if (hasCompareStart !== hasCompareEnd) {
+        throw new Error('Both compare_start_date and compare_end_date must be provided together.');
+      }
+      const rowLimit = Math.min(1000, Math.max(1, Math.round(Number(args.row_limit) || 100)));
+      const common = {
+        token,
+        siteUrl,
+        dimensions: Array.isArray(args.dimensions) && args.dimensions.length > 0 ? args.dimensions : ['query'],
+        scope: args.scope || 'web',
+        searchType: args.search_type || 'web',
+        filters: {
+          pagePrefix: args.page_prefix,
+          country: args.country,
+          device: args.device,
+          query: args.query,
+          queryOperator: args.query_operator,
+        },
+        rowLimit,
+      };
+      if (!hasCompareStart) {
+        const res = await queryGscAnalyticsImpl({ ...common, startDate: args.start_date, endDate: args.end_date });
+        return {
+          domain: site?.domain || null,
+          siteId: site?.id || null,
+          ...res,
+        };
+      }
+      const [current, previous] = await Promise.all([
+        queryGscAnalyticsImpl({ ...common, startDate: args.start_date, endDate: args.end_date }),
+        queryGscAnalyticsImpl({ ...common, startDate: args.compare_start_date, endDate: args.compare_end_date }),
+      ]);
+      const comparison = compareGscWindows(current, previous, { limit: rowLimit });
+      return {
+        domain: site?.domain || null,
+        siteId: site?.id || null,
+        siteUrl,
+        scope: current.scope,
+        searchType: current.searchType,
+        dimensions: current.dimensions,
+        filters: current.filters,
+        compared: true,
+        ...comparison,
+      };
+    }
+    if (name === 'inspect_gsc_url') {
+      const rawUrls = [];
+      if (typeof args.url === 'string' && args.url.trim()) rawUrls.push(args.url.trim());
+      if (Array.isArray(args.urls)) {
+        for (const u of args.urls) {
+          if (typeof u === 'string' && u.trim()) rawUrls.push(u.trim());
+        }
+      }
+      const uniqueUrls = [...new Set(rawUrls)];
+      if (uniqueUrls.length === 0) {
+        throw new Error('Provide "url" or a non-empty "urls" array (up to 10 URLs).');
+      }
+      if (uniqueUrls.length > 10) {
+        throw new Error(`Maximum 10 URLs per inspect_gsc_url call (received ${uniqueUrls.length}).`);
+      }
+      for (const u of uniqueUrls) {
+        if (!normalizePageUrl(u)) throw new Error(`Invalid URL: ${u}`);
+      }
+      const token = await resolveGoogleTokenImpl({ env });
+      if (!token) {
+        throw new Error('Google auth is not configured. Call connect_google first or set GOOGLE_APPLICATION_CREDENTIALS.');
+      }
+      const results = [];
+      for (const inspectionUrl of uniqueUrls) {
+        let resolved;
+        try {
+          resolved = resolveGscSite({ ...args, fallbackUrl: inspectionUrl });
+        } catch (err) {
+          results.push({ url: inspectionUrl, error: String(err?.message || err).slice(0, 200) });
+          continue;
+        }
+        try {
+          const item = await inspectGscUrlImpl({
+            token,
+            siteUrl: resolved.siteUrl,
+            inspectionUrl,
+            languageCode: args.language_code || 'en-US',
+          });
+          results.push({ ...item, siteUrl: resolved.siteUrl });
+        } catch (err) {
+          results.push({ url: inspectionUrl, siteUrl: resolved.siteUrl, error: String(err?.message || err).slice(0, 200) });
+        }
+      }
+      const valid = results.filter((r) => !r.error);
+      const issues = valid.filter((r) => r.verdict !== 'PASS' || r.robotsTxtState === 'DISALLOWED' || (r.pageFetchState && r.pageFetchState !== 'SUCCESSFUL') || r.canonicalMismatch);
+      const orphanSignals = valid.filter((r) => r.orphanPageSignal);
+      return {
+        count: results.length,
+        summary: {
+          checked: valid.length,
+          passed: valid.length - issues.length,
+          issues: issues.length,
+          orphanSignals: orphanSignals.length,
+          failed: results.length - valid.length,
+        },
+        results,
+      };
     }
     if (name === 'log_optimization') {
       return recordOptimization({ root, env, input: args, deps });

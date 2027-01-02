@@ -143,3 +143,26 @@ test('一键复制的要求：对照正文找漏掉的词、一次一页、不�
   const en = buildSiteBrief(base(), 'a.com', 'en').markdown;
   for (const re of [/one page at a time/, /never appears/, /Do not invent features/, /fewer than 100 impressions/, /Show me first/]) assert.match(en, re);
 });
+
+test('整站报告：展示匿名长尾词差额与 GSC Sitemaps 巡检告警（中英文均正常）', () => {
+  const data = base();
+  data.overview[0].anonymizedClicks = 360;
+  data.overview[0].anonymizedImpressions = 9000;
+  data.overview[0].anonymizedClickShare = 0.3;
+  data.overview[0].anonymizedImpressionShare = 0.3;
+  data.overview[0].gscSitemapCount = 1;
+  data.overview[0].gscSitemapSubmitted = 120;
+  data.overview[0].gscSitemapIndexed = 100;
+  data.overview[0].gscSitemapErrors = 2;
+  data.issues = [{ domain: 'a.com', issueType: 'gsc_sitemap_error', message: 'GSC Sitemaps reported 2 error(s)' }];
+
+  const zh = buildSiteBrief(data, 'a.com', 'zh');
+  assert.match(zh.situation, /匿名长尾词差额（近 90 天）：点击 360（占 30\.0%），曝光 9,000（占 30\.0%）/);
+  assert.match(zh.situation, /GSC Sitemap：已提交 1 个，网址 120，已收录 100，2 个错误/);
+  assert.equal(zh.tasks[0].problems[0], 'gsc_sitemap_error');
+
+  const en = buildSiteBrief(data, 'a.com', 'en');
+  assert.match(en.situation, /Anonymized query gap \(last 90 days\): 360 clicks \(30\.0%\), 9,000 impressions \(30\.0%\)/);
+  assert.match(en.situation, /GSC sitemaps: 1 submitted, 120 URLs, 100 indexed, 2 error\(s\)/);
+  assert.doesNotMatch(en.markdown, /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/);
+});
