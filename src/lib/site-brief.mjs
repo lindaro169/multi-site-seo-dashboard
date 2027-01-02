@@ -12,8 +12,8 @@ const KEYWORD_LIMIT = 5;
 const TREND_LIMIT = 10;
 // 数值越大越先做；同一页有多个问题时取最高的，再按问题数略加
 const WEIGHT = {
-  traffic_drop_cliff: 110, decay_90d: 100, bing_index_drop: 95, ga4_empty: 93, no_conversions: 92, bing_ai_citation_drop: 90,
-  edge_7_20_zero_click: 80, high_imp_low_ctr: 75, genai_high_imp_low_ctr: 70, hygiene: 68, clarity_ux_friction: 65,
+  traffic_drop_cliff: 110, decay_90d: 100, gsc_sitemap_error: 96, bing_index_drop: 95, ga4_empty: 93, no_conversions: 92, bing_ai_citation_drop: 90,
+  edge_7_20_zero_click: 80, high_imp_low_ctr: 75, genai_high_imp_low_ctr: 70, hygiene: 68, gsc_sitemap_warning: 66, clarity_ux_friction: 65, gsc_sitemap_stale: 64,
   traffic_no_conversion: 60, suspicious_direct: 58, fake_traffic: 55, striking_distance_8_20: 50,
   bing_ai_low_citation_share: 45, question_gap: 40,
 };
@@ -26,6 +26,8 @@ const TEXT = {
     search: '### Google 搜索', traffic: '### 流量和停留（GA4，近 28 天）', conversions: '### 转化和询盘从哪来', cookieless: (n) => `### 免 Cookie 统计（近 ${n} 天）`,
     keywords: '### 关键词升降（近 90 天对比前 90 天）', ai: '### AI 与其他来源', gaps: '### 缺少的数据',
     gscTotal: (c, i, p) => `近 90 天：点击 ${c}，曝光 ${i}，平均排名 ${p}`,
+    gscAnon: (c, cs, i, is) => `匿名长尾词差额（近 90 天）：点击 ${c}（占 ${cs}），曝光 ${i}（占 ${is}）`,
+    gscSitemaps: (n, sub, idx, err, warn) => `GSC Sitemap：已提交 ${n} 个，网址 ${sub}${idx !== null ? `，已收录 ${idx}` : ''}${err > 0 ? `，${err} 个错误` : ''}${warn > 0 ? `，${warn} 个警告` : ''}`,
     gscRecent: (n, c, d) => `近 ${n} 天：点击 ${c}${d ? `，比前 ${n} 天 ${d}` : ''}`,
     gscThrough: (d) => `数据截至 ${d}`,
     stale: '注意：这次没有拉到新的 Google 搜索数据，用的是旧数据',
@@ -78,6 +80,9 @@ const TEXT = {
       suspicious_direct: ['直接访问多但几乎没有互动', '可能混入机器流量，看转化率前先排除；检查这些访问的国家、设备和落地页'],
       hygiene: ['AI 收录基础项没做好', '补齐下面缺的项目'],
       bing_index_drop: ['Bing 收录下跌', '检查 sitemap、robots.txt 和页面能否正常打开，再重新提交网址'],
+      gsc_sitemap_error: ['GSC Sitemap 报错', '在 Search Console Sitemaps 报告查看报错 URL，修复 4xx/5xx、XML 格式或抓取问题后重新提交'],
+      gsc_sitemap_warning: ['GSC Sitemap 有警告', '在 Search Console Sitemaps 报告检查警告项，清理重定向或被 robots 拦截的网址'],
+      gsc_sitemap_stale: ['GSC Sitemap 长时间未抓取', '确认 sitemap.xml 可正常访问且内容已更新，必要时在 Search Console 重新提交'],
       bing_ai_citation_drop: ['Bing AI 引用下跌', '对比被引用页面最近的改动，补回清楚的事实和数据'],
       bing_ai_low_citation_share: ['Bing AI 多引用竞品', '补充能被引用的明确数据和对比'],
       fake_traffic: ['可能有假流量', '分析数据时排除这些访问'],
@@ -117,6 +122,8 @@ const TEXT = {
     search: '### Google Search', traffic: '### Traffic and time on site (GA4, last 28 days)', conversions: '### Where conversions and inquiries come from', cookieless: (n) => `### Cookieless analytics (last ${n} days)`,
     keywords: '### Keyword movement (last 90 days vs previous 90)', ai: '### AI and other sources', gaps: '### Missing data',
     gscTotal: (c, i, p) => `Last 90 days: ${c} clicks, ${i} impressions, average position ${p}`,
+    gscAnon: (c, cs, i, is) => `Anonymized query gap (last 90 days): ${c} clicks (${cs}), ${i} impressions (${is})`,
+    gscSitemaps: (n, sub, idx, err, warn) => `GSC sitemaps: ${n} submitted, ${sub} URLs${idx !== null ? `, ${idx} indexed` : ''}${err > 0 ? `, ${err} error(s)` : ''}${warn > 0 ? `, ${warn} warning(s)` : ''}`,
     gscRecent: (n, c, d) => `Last ${n} days: ${c} clicks${d ? `, ${d} vs previous ${n} days` : ''}`,
     gscThrough: (d) => `Data through ${d}`,
     stale: 'Note: no new Google Search data came back this time, so these are older numbers',
@@ -169,6 +176,9 @@ const TEXT = {
       suspicious_direct: ['Much direct traffic, hardly any engagement', 'May include bots; exclude it before judging conversion rate, and check countries, devices and landing pages'],
       hygiene: ['AI readiness items missing', 'Add the missing items below'],
       bing_index_drop: ['Bing index dropped', 'Check sitemap, robots.txt and whether pages load, then resubmit URLs'],
+      gsc_sitemap_error: ['GSC sitemap errors', 'Check the Sitemaps report in Search Console, fix broken URLs or XML errors, and resubmit'],
+      gsc_sitemap_warning: ['GSC sitemap warnings', 'Review warnings in the Search Console Sitemaps report and clean up redirected or blocked URLs'],
+      gsc_sitemap_stale: ['GSC sitemap not downloaded recently', 'Verify sitemap.xml is reachable and up to date, then resubmit in Search Console if needed'],
       bing_ai_citation_drop: ['Bing AI citations dropped', 'Compare recent changes on cited pages and restore clear facts and data'],
       bing_ai_low_citation_share: ['Bing AI mostly cites competitors', 'Add specific, quotable data and comparisons'],
       fake_traffic: ['Possible fake traffic', 'Exclude these visits when reading the numbers'],
@@ -252,6 +262,8 @@ export function buildSiteBrief(data, domain, lang = 'en') {
   if (gscOk) {
     section(t.search, bullets([
       t.gscTotal(fmt(s.gscClicks90d), fmt(s.gscImpressions90d), s.avgPosition ?? t.unknown),
+      has(s.anonymizedClicks) && has(s.anonymizedImpressions) && t.gscAnon(fmt(s.anonymizedClicks), rate(s.anonymizedClickShare), fmt(s.anonymizedImpressions), rate(s.anonymizedImpressionShare)),
+      has(s.gscSitemapCount) && t.gscSitemaps(fmt(s.gscSitemapCount), fmt(s.gscSitemapSubmitted ?? 0), has(s.gscSitemapIndexed) ? fmt(s.gscSitemapIndexed) : null, s.gscSitemapErrors || 0, s.gscSitemapWarnings || 0),
       has(s.gscClicks28d) && t.gscRecent(28, fmt(s.gscClicks28d), change(s.gscClicksDeltaPct28d)),
       has(s.gscClicks7d) && t.gscRecent(7, fmt(s.gscClicks7d), change(s.gscClicksDeltaPct7d)),
       s.gscDailyEndDate && t.gscThrough(s.gscDailyEndDate),

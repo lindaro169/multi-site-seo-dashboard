@@ -14,9 +14,9 @@ function makeTempRepo() {
   return root;
 }
 
-test('MCP TOOLS：暴露 20 个工具，包含 10 个零终端引导/报告/优化复查工具与 10 个只读查询工具', () => {
+test('MCP TOOLS：暴露 22 个工具，包含即席查询 query_gsc 与独立索引检查 inspect_gsc_url', () => {
   const names = new Set(TOOLS.map((t) => t.name));
-  assert.equal(TOOLS.length, 20);
+  assert.equal(TOOLS.length, 22);
   for (const required of [
     'get_site_report',
     'get_geo_report',
@@ -26,6 +26,8 @@ test('MCP TOOLS：暴露 20 个工具，包含 10 个零终端引导/报告/优�
     'open_dashboard',
     'run_drop_diagnosis',
     'get_page_audit_context',
+    'query_gsc',
+    'inspect_gsc_url',
     'log_optimization',
     'review_optimizations',
     'get_site_anomalies',
@@ -397,6 +399,112 @@ test('MCP refresh_snapshots：没有 sites.json 时提示连接 Google，不拉�
     assert.equal(res.ok, false);
     assert.match(res.nextAction, /connect_google/);
     assert.equal(ran, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP query_gsc：支持单窗口过滤查询与双时间窗对比', async () => {
+  const root = makeTempRepo();
+  try {
+    fs.writeFileSync(path.join(root, 'sites.json'), JSON.stringify([
+      { id: 'alpha', domain: 'alpha.example', gscSiteUrl: 'sc-domain:alpha.example' },
+    ]));
+    const calls = [];
+    const mcp = createMcpServer({
+      root,
+      deps: {
+        resolveGoogleToken: async () => 'tok',
+        queryGscAnalytics: async (opts) => {
+          calls.push(opts);
+          const isCurrent = opts.startDate === '2026-11-15';
+          return {
+            available: true,
+            siteUrl: opts.siteUrl,
+            startDate: opts.startDate,
+            endDate: opts.endDate,
+            scope: opts.scope,
+            searchType: opts.searchType,
+            dimensions: opts.dimensions,
+            filters: opts.filters,
+            rowCount: 1,
+            rows: [{ query: 'seo tool', clicks: isCurrent ? 30 : 20, impressions: isCurrent ? 500 : 400, ctr: 0.06, position: isCurrent ? 5 : 7 }],
+            totals: { clicks: isCurrent ? 30 : 20, impressions: isCurrent ? 500 : 400, ctr: 0.06, avgPosition: isCurrent ? 5 : 7 },
+          };
+        },
+      },
+    });
+
+    const single = await mcp.handleTool('query_gsc', {
+      domain: 'alpha.example',
+      start_date: '2026-11-15',
+      end_date: '2026-11-28',
+      dimensions: ['query'],
+      page_prefix: '/blog/',
+      country: 'usa',
+      device: 'MOBILE',
+    });
+    assert.equal(single.domain, 'alpha.example');
+    assert.equal(single.totals.clicks, 30);
+    assert.equal(calls[0].filters.pagePrefix, '/blog/');
+
+    const compared = await mcp.handleTool('query_gsc', {
+      site_id: 'alpha',
+      start_date: '2026-11-15',
+      end_date: '2026-11-28',
+      compare_start_date: '2026-11-01',
+      compare_end_date: '2026-11-14',
+      dimensions: ['query'],
+    });
+    assert.equal(compared.compared, true);
+    assert.equal(compared.totals.clickDelta, 10);
+    assert.equal(compared.rows[0].posDelta, -2);
+
+    await assert.rejects(
+      mcp.handleTool('query_gsc', { domain: 'alpha.example', start_date: '2026-11-15', end_date: '2026-11-28', compare_start_date: '2026-11-01' }),
+      /compare_start_date and compare_end_date/,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP inspect_gsc_url：支持单页与批量（最多 10 个）检查并汇总孤岛页信号', async () => {
+  const root = makeTempRepo();
+  try {
+    fs.writeFileSync(path.join(root, 'sites.json'), JSON.stringify([
+      { id: 'alpha', domain: 'alpha.example', gscSiteUrl: 'sc-domain:alpha.example' },
+    ]));
+    const mcp = createMcpServer({
+      root,
+      deps: {
+        resolveGoogleToken: async () => 'tok',
+        inspectGscUrl: async ({ inspectionUrl }) => ({
+          url: inspectionUrl,
+          verdict: inspectionUrl.endsWith('/orphan') ? 'PASS' : 'NEUTRAL',
+          coverageState: 'Submitted and indexed',
+          robotsTxtState: 'ALLOWED',
+          pageFetchState: 'SUCCESSFUL',
+          canonicalMismatch: false,
+          referringUrls: inspectionUrl.endsWith('/orphan') ? [] : ['https://alpha.example/', 'https://alpha.example/nav'],
+          referringUrlCount: inspectionUrl.endsWith('/orphan') ? 0 : 2,
+          sitemap: ['https://alpha.example/sitemap.xml'],
+          orphanPageSignal: inspectionUrl.endsWith('/orphan'),
+        }),
+      },
+    });
+
+    const batch = await mcp.handleTool('inspect_gsc_url', {
+      urls: ['https://alpha.example/orphan', 'https://alpha.example/excluded'],
+    });
+    assert.equal(batch.count, 2);
+    assert.equal(batch.summary.orphanSignals, 1);
+    assert.equal(batch.summary.issues, 1);
+    assert.equal(batch.results[0].orphanPageSignal, true);
+    assert.deepEqual(batch.results[0].sitemap, ['https://alpha.example/sitemap.xml']);
+
+    const tooMany = Array.from({ length: 11 }, (_, i) => `https://alpha.example/p-${i}`);
+    await assert.rejects(mcp.handleTool('inspect_gsc_url', { urls: tooMany }), /Maximum 10 URLs/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

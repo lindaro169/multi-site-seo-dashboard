@@ -764,10 +764,14 @@
           question_gap: 'Question queries (FAQ opportunity)',
           genai_high_imp_low_ctr: 'GSC AI Low CTR',
           bing_index_drop: 'Bing Index Drop',
+          gsc_sitemap_error: 'GSC Sitemap Error',
+          gsc_sitemap_warning: 'GSC Sitemap Warning',
+          gsc_sitemap_stale: 'GSC Sitemap Stale',
           bing_ai_citation_drop: 'Bing AI Drop',
           bing_ai_low_citation_share: 'Bing AI Low Share',
           clarity_ux_friction: 'Clarity UX Friction',
         },
+        anonGapTag: 'anon',
         cockpitTitle: 'Read-Only Business Cockpit (Optional Plugin)',
         overviewTitle: 'Sites Overview',
         briefTitle: '{domain}: {n} things to optimize',
@@ -1043,10 +1047,14 @@
           question_gap: '问句关键词（FAQ 机会）',
           genai_high_imp_low_ctr: 'GSC AI 低点击率',
           bing_index_drop: 'Bing 收录下跌',
+          gsc_sitemap_error: 'GSC Sitemap 报错',
+          gsc_sitemap_warning: 'GSC Sitemap 警告',
+          gsc_sitemap_stale: 'GSC Sitemap 久未抓取',
           bing_ai_citation_drop: 'Bing AI 引用下跌',
           bing_ai_low_citation_share: 'Bing AI 引用份额偏低',
           clarity_ux_friction: 'Clarity 体验摩擦',
         },
+        anonGapTag: '匿名词',
         cockpitTitle: '只读经营驾驶舱（可选插件）',
         overviewTitle: '站点总览',
         briefTitle: '{domain}：{n} 项要优化',
@@ -2250,12 +2258,15 @@
       const weight = {
         traffic_drop_cliff: 110,
         decay_90d: 100,
+        gsc_sitemap_error: 96,
         bing_index_drop: 95,
         bing_ai_citation_drop: 90,
         edge_7_20_zero_click: 80,
         high_imp_low_ctr: 75,
         genai_high_imp_low_ctr: 70,
+        gsc_sitemap_warning: 66,
         clarity_ux_friction: 65,
+        gsc_sitemap_stale: 64,
       };
       const scoreOf = (item) => (weight[item.issueType] || 50) + (item.isCorePage ? 10 : 0) + (item.vanished ? 5 : 0);
       const impactOf = (item) => Math.abs(item.clickDelta || 0) * 20 + Math.abs(item.impDelta || 0) + (item.impressions || item.prevImpressions || item.sessions || 0);
@@ -2311,7 +2322,7 @@
         const item = grp.primary;
         const badges = grp.issueTypes.slice(0, 3).map((tp) => {
           const badgeLabel = t.issueLabels[tp] || (tp.startsWith('fake_traffic') ? t.thFake : tp);
-          const badgeCls = tp === 'traffic_drop_cliff' || tp === 'decay_90d' || tp.includes('drop') || tp.startsWith('fake_traffic')
+          const badgeCls = tp === 'traffic_drop_cliff' || tp === 'decay_90d' || tp === 'gsc_sitemap_error' || tp.includes('drop') || tp.startsWith('fake_traffic')
             ? 'pill-warn'
             : (tp === 'edge_7_20_zero_click' ? 'pill-info' : 'pill-core');
           return `<span class="pill ${badgeCls}">${esc(badgeLabel)}</span>`;
@@ -2835,11 +2846,17 @@
       document.querySelector('#overview tbody').innerHTML = ovF.map((s) => {
         const gscErr = s.gscDataSource === 'error' || (isErrStr(s.gscStatus) && s.gscClicks90d === null);
         const gscStale = s.gscDataSource === 'stale_cache';
+        const gscAnonSub = s.anonymizedImpressionShare !== null && s.anonymizedImpressionShare !== undefined
+          ? `<div class="muted" style="font-size:11px;" title="${esc(`${t.anonGapTag}: ${fmtNum(s.anonymizedClicks ?? 0)} clk (${Math.round((s.anonymizedClickShare || 0) * 100)}%) / ${fmtNum(s.anonymizedImpressions ?? 0)} imp (${Math.round((s.anonymizedImpressionShare || 0) * 100)}%)`)}">${esc(t.anonGapTag)} ${Math.round((s.anonymizedClickShare || 0) * 100)}% / ${Math.round((s.anonymizedImpressionShare || 0) * 100)}%</div>`
+          : '';
+        const gscSitemapWarn = s.gscSitemapErrors > 0
+          ? ` <span class="pill pill-warn" title="GSC sitemap errors">SM ${esc(s.gscSitemapErrors)} err</span>`
+          : '';
         const gscCell = gscErr
           ? `<span class="pill pill-warn" title="${esc(s.gscError || s.gscStatus)}">${esc(t.errorTag)}</span>`
           : (s.gscClicks90d === null || s.gscClicks90d === undefined
             ? '<span class="muted">N/A</span>'
-            : `${esc(fmtNum(s.gscClicks90d))} / <span class="muted">${esc(fmtNum(s.gscImpressions90d ?? 0))}</span>${gscStale ? ` <span class="pill pill-core" title="${esc(s.gscError || '')}">${esc(t.staleCacheTag)}</span>` : ''}${s.trafficDropAlert?.detected ? ' <span class="pill pill-warn">DROP</span>' : ''}`);
+            : `${esc(fmtNum(s.gscClicks90d))} / <span class="muted">${esc(fmtNum(s.gscImpressions90d ?? 0))}</span>${gscStale ? ` <span class="pill pill-core" title="${esc(s.gscError || '')}">${esc(t.staleCacheTag)}</span>` : ''}${s.trafficDropAlert?.detected ? ' <span class="pill pill-warn">DROP</span>' : ''}${gscSitemapWarn}${gscAnonSub}`);
         const genCell = s.genAiImpressions90d !== null && s.genAiImpressions90d !== undefined
           ? `${esc(fmtNum(s.genAiImpressions90d))} / ${esc(fmtNum(s.genAiClicks90d))}`
           : '<span class="muted">N/A</span>';
